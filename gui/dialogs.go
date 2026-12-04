@@ -59,11 +59,11 @@ func (a *App) exportDialog() {
 		gen()
 	})
 	sel.SetSelected(cur.label)
-	copyBtn := widget.NewButton(i18n.T("common.copy"), func() {
+	copyBtn := tipButton(i18n.T("common.copy"), i18n.T("gui.tip.copy_clip"), func() {
 		a.app.Clipboard().SetContent(text.Text)
 		a.setStatus(i18n.T("gui.status.export_copied"))
 	})
-	saveBtn := widget.NewButton(i18n.T("common.save_dots"), func() {
+	saveBtn := tipButton(i18n.T("common.save_dots"), i18n.T("gui.tip.save_file"), func() {
 		if cur.dir {
 			a.saveStepsTo(cur)
 			return

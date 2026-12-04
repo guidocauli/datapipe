@@ -103,7 +103,7 @@ func copyExamples(t *testing.T, names ...string) string {
 	t.Helper()
 	dir := t.TempDir()
 	for _, f := range names {
-		b, err := os.ReadFile(filepath.Join("..", "examples", f))
+		b, err := os.ReadFile(filepath.Join("..", "examples", "it", f))
 		if err != nil {
 			t.Fatal(err)
 		}

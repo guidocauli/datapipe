@@ -5,6 +5,7 @@ package main
 
 import (
 	"errors"
+	"github.com/guidocauli/datapipe/docs"
 	"github.com/guidocauli/datapipe/i18n"
 
 	"context"
@@ -72,6 +73,8 @@ func main() {
 		err = cmdSchedule(args)
 	case "cache":
 		err = cmdCache(args)
+	case "manual":
+		err = cmdManual(args)
 	case "version", "--version", "-v":
 		fmt.Println(credits)
 	case "help", "-h", "--help":
@@ -760,5 +763,17 @@ func cmdCache(args []string) error {
 	}
 	b, n := dc.Stats()
 	fmt.Printf(i18n.T("cli.cache.stats"), dc.Dir(), n, float64(b)/(1<<20))
+	return nil
+}
+
+// cmdManual stampa il manuale d'uso (Markdown) nella lingua attiva o in --lang.
+func cmdManual(args []string) error {
+	fs := flag.NewFlagSet("manual", flag.ExitOnError)
+	lang := fs.String("lang", "", "it | en")
+	fs.Usage = usage
+	if _, err := parse(fs, args); err != nil {
+		return err
+	}
+	fmt.Print(docs.Manual(i18n.Normalize(*lang)))
 	return nil
 }

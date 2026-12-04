@@ -43,7 +43,7 @@ func (a *App) execFields(box *fyne.Container, n *engine.Node) {
 			case "ssh":
 				n.Container = ""
 				if n.Host == "" {
-					n.Host = "utente@host"
+					n.Host = i18n.T("gui.exec.host_ph")
 				}
 			case "container":
 				n.Host = ""
@@ -57,19 +57,16 @@ func (a *App) execFields(box *fyne.Container, n *engine.Node) {
 	switch execOf(n) {
 	case "ssh":
 		box.Add(row(
-			field(i18n.T("gui.exec.host"), entry(n.Host, "utente@pve01.elixirservices.lan", true, func(s string) { n.Host = s; a.onEdit(true) }), ""),
+			field(i18n.T("gui.exec.host"), entry(n.Host, i18n.T("gui.exec.host_ph"), true, func(s string) { n.Host = s; a.onEdit(true) }), i18n.T("gui.exec.ssh_help")+i18n.T("gui.exec.ssh_help2")),
 			field(i18n.T("gui.exec.ssh_command"), entry(n.SSHCommand, "ssh", true, func(s string) { n.SSHCommand = s; a.onEdit(true) }), "")))
-		box.Add(help(i18n.T("gui.exec.ssh_help") +
-			i18n.T("gui.exec.ssh_help2")))
 	case "container":
-		box.Add(field(i18n.T("gui.exec.image"), entry(n.Container, "docker.io/library/python:3.12-slim", true, func(s string) { n.Container = s; a.onEdit(true) }), ""))
-		netw := widget.NewCheck(i18n.T("gui.exec.network"), nil)
+		box.Add(field(i18n.T("gui.exec.image"), entry(n.Container, "docker.io/library/python:3.12-slim", true, func(s string) { n.Container = s; a.onEdit(true) }), i18n.T("gui.exec.container_help")))
+		netw := tipCheck(i18n.T("gui.exec.network"), i18n.T("gui.tip.network"), nil)
 		netw.SetChecked(n.ContainerNet)
 		netw.OnChanged = func(on bool) { n.ContainerNet = on; a.onEdit(true) }
 		box.Add(row(
 			field(i18n.T("gui.exec.runtime"), choice([]opt{{"", i18n.T("common.automatic")}, {"podman", "podman"}, {"docker", "docker"}}, n.Runtime, func(v string) { n.Runtime = v; a.onEdit(true) }), ""),
 			container.NewVBox(fieldLabel(" "), netw)))
-		box.Add(help(i18n.T("gui.exec.container_help")))
 	}
 }
 
@@ -172,8 +169,8 @@ func (a *App) scheduleDialog() {
 	}
 	onlyErr.OnChanged = func(bool) { gen() }
 	freq.SetSelected(i18n.T("gui.schedule.daily"))
-	copyBtn := widget.NewButton(i18n.T("common.copy"), func() { a.app.Clipboard().SetContent(out.Text); a.setStatus(i18n.T("gui.status.schedule_copied")) })
-	install := widget.NewButton(i18n.T("gui.schedule.install"), func() {
+	copyBtn := tipButton(i18n.T("common.copy"), i18n.T("gui.tip.copy_clip"), func() { a.app.Clipboard().SetContent(out.Text); a.setStatus(i18n.T("gui.status.schedule_copied")) })
+	install := tipButton(i18n.T("gui.schedule.install_short"), i18n.T("gui.schedule.install"), func() {
 		cfg, err := os.UserConfigDir()
 		if err != nil {
 			dialog.ShowError(err, a.win)

@@ -25,7 +25,7 @@ import (
 
 func (a *App) pipelineField(n *engine.Node) fyne.CanvasObject {
 	pathE := entry(n.Pipeline, "altra.pipe.yaml", true, func(s string) { n.Pipeline = s; a.onEdit(true) })
-	browse := widget.NewButton(i18n.T("common.browse"), func() {
+	browse := tipButton(i18n.T("common.browse"), i18n.T("gui.tip.browse"), func() {
 		d := dialog.NewFileOpen(func(r fyne.URIReadCloser, err error) {
 			if err != nil || r == nil {
 				return
@@ -107,9 +107,8 @@ func (a *App) forEachInspector(box *fyne.Container, n *engine.Node) {
 			box.Add(o)
 		}
 	} else {
-		box.Add(row(field(i18n.T("gui.field.parallel"), numEntry(float64(n.Workers), "1", func(v float64, _ bool) { n.Workers = int(v); a.onEdit(true) }), ""), widget.NewLabel("")))
+		box.Add(row(field(i18n.T("gui.field.parallel"), numEntry(float64(n.Workers), "1", func(v float64, _ bool) { n.Workers = int(v); a.onEdit(true) }), i18n.T("gui.foreach.concat_help")), widget.NewLabel("")))
 	}
-	box.Add(help(i18n.T("gui.foreach.concat_help")))
 }
 
 func splitOf(n *engine.Node) string {
@@ -131,7 +130,7 @@ func (a *App) subInspector(box *fyne.Container, n *engine.Node) {
 	box.Add(field(i18n.T("gui.sub.output_node"), entry(n.OutputNode, i18n.T("gui.sub.output_node_ph"), true, func(s string) { n.OutputNode = s; a.onEdit(true) }), ""))
 	box.Add(a.setVarsField(n))
 	if n.Pipeline != "" {
-		box.Add(widget.NewButton(i18n.T("gui.sub.open"), func() {
+		box.Add(tipButton(i18n.T("common.open"), i18n.T("gui.sub.open"), func() {
 			path := n.Pipeline
 			if !filepath.IsAbs(path) {
 				path = filepath.Join(a.p.Dir, path)
@@ -229,7 +228,7 @@ func (a *App) renderTemplates(q string) {
 			cat = t.Category
 			a.tplBox.Add(styledText(strings.ToUpper(cat), 10, colFaint, fyne.TextStyle{Bold: true}))
 		}
-		b := widget.NewButton(clip(t.Name+" · "+t.Desc, 30), func() {
+		b := tipButton(t.Name, t.Desc, func() {
 			n := t.Node
 			c := clone(&n)
 			if c.Label == "" {

@@ -53,6 +53,8 @@ build() { # os arch gui(1/0) out [ldflags extra]
 pkg() { # nome sistema
   local name=$1 dir="$OUT/$1"
   cp README.md README.it.md "$dir/"
+  cp docs/manual/en.md "$dir/MANUAL.md"
+  cp docs/manual/it.md "$dir/MANUALE.md"
   cp -r examples "$dir/"
   case "$name" in
     *linux*) tar -C "$OUT" -czf "$OUT/$name.tar.gz" "$name" ;;

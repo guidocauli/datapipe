@@ -40,7 +40,7 @@ func (a *App) openDiskCache() {
 func (a *App) cacheSetting(box *fyne.Container) {
 	box.Add(widget.NewSeparator())
 	box.Add(fieldLabel(i18n.T("gui.cache.section")))
-	on := widget.NewCheck(i18n.T("gui.cache.persist"), nil)
+	on := tipCheck(i18n.T("gui.cache.persist"), i18n.T("gui.cache.help"), nil)
 	on.SetChecked(a.cache.Disk() != nil)
 	if os.Getenv("DATAPIPE_NO_DISK_CACHE") != "" {
 		on.Disable()
@@ -66,7 +66,7 @@ func (a *App) cacheSetting(box *fyne.Container) {
 		a.openDiskCache()
 		refresh()
 	}
-	clear := widget.NewButton(i18n.T("gui.cache.clear"), func() {
+	clear := tipButton(i18n.T("gui.cache.clear_short"), i18n.T("gui.cache.clear"), func() {
 		dialog.ShowConfirm(i18n.T("gui.cache.clear"), i18n.T("gui.cache.clear_confirm"), func(ok bool) {
 			if !ok {
 				return
@@ -84,6 +84,5 @@ func (a *App) cacheSetting(box *fyne.Container) {
 	box.Add(on)
 	box.Add(info)
 	box.Add(clear)
-	box.Add(help(i18n.T("gui.cache.help")))
 	refresh()
 }

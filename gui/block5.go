@@ -36,13 +36,12 @@ func (a *App) securityInspector(box *fyne.Container) {
 		func(v string) { set.Sandbox = v; a.onEdit(true) }), note))
 	a.maxCPUSetting(box)
 	a.streamSetting(box)
-	hist := widget.NewCheck(i18n.T("gui.security.history"), nil)
+	hist := tipCheck(i18n.T("gui.security.history_short"), i18n.T("gui.security.history_help"), nil)
 	hist.SetChecked(!set.NoHistory)
 	hist.OnChanged = func(on bool) { set.NoHistory = !on; a.markDirty() }
 	box.Add(hist)
 	defer a.languageSetting(box)
 	defer a.cacheSetting(box)
-	box.Add(help(i18n.T("gui.security.history_help")))
 }
 
 // recordRun registra un run completo nello storico (in background).
@@ -182,7 +181,7 @@ func (a *App) historyDialog() {
 			o.(*widget.Label).SetText(mark + " " + r.Start.Format("02/01 15:04:05"))
 		})
 	list.OnSelected = func(i widget.ListItemID) { showRun(runs[i]) }
-	verify := widget.NewButton(i18n.T("gui.history.verify"), func() {
+	verify := tipButton(i18n.T("gui.history.verify_short"), i18n.T("gui.history.verify"), func() {
 		if cur == nil {
 			return
 		}
@@ -192,7 +191,7 @@ func (a *App) historyDialog() {
 			dialog.ShowInformation(i18n.T("gui.history.integrity"), i18n.T("gui.history.integrity_ok"), a.win)
 		}
 	})
-	compare := widget.NewButton(i18n.T("gui.history.compare"), func() {
+	compare := tipButton(i18n.T("gui.history.compare_short"), i18n.T("gui.history.compare"), func() {
 		if cur == nil || curNode == "" {
 			return
 		}
@@ -207,7 +206,7 @@ func (a *App) historyDialog() {
 		a.pv.update()
 		a.setStatus(i18n.T("gui.history.ref_prefix") + cur.ID)
 	})
-	restore := widget.NewButton(i18n.T("gui.history.open_pipeline"), func() {
+	restore := tipButton(i18n.T("gui.history.restore_short"), i18n.T("gui.history.open_pipeline"), func() {
 		if cur == nil {
 			return
 		}
@@ -261,7 +260,7 @@ func nodeTitlePipelineOr(a *App) string {
 // ------------------------------------------------------------------ variabili segrete
 
 func (a *App) secretControls(v *engine.Var, val *widget.Entry) fyne.CanvasObject {
-	sec := widget.NewCheck(i18n.T("gui.vars.secret"), nil)
+	sec := tipCheck(i18n.T("gui.vars.secret"), i18n.T("gui.tip.secret"), nil)
 	sec.SetChecked(v.Secret)
 	state := widget.NewLabel("")
 	state.Importance = widget.LowImportance
@@ -276,7 +275,7 @@ func (a *App) secretControls(v *engine.Var, val *widget.Entry) fyne.CanvasObject
 			state.SetText(i18n.T("gui.secret.not_set"))
 		}
 	}
-	save := widget.NewButton(i18n.T("common.save"), func() {
+	save := tipButton(i18n.T("common.save"), i18n.T("gui.tip.secret_save"), func() {
 		if err := engine.SetSecret(v.Name, val.Text); err != nil {
 			dialog.ShowError(err, a.win)
 			return

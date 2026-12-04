@@ -4,6 +4,7 @@
 package gui
 
 import (
+	ttwidget "github.com/dweymouth/fyne-tooltip/widget"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -59,7 +60,7 @@ func loadExample(t *testing.T, name string) (*App, string) {
 	test.NewTempApp(t)
 	dir := t.TempDir()
 	for _, f := range []string{"auth-esempio.log", "accessi-falliti.pipe.yaml", "confronto-config.pipe.yaml", "estrai-ip.pipe.yaml", "riepilogo-log.pipe.yaml"} {
-		b, err := os.ReadFile(filepath.Join("..", "examples", f))
+		b, err := os.ReadFile(filepath.Join("..", "examples", "it", f))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -538,13 +539,13 @@ func TestDiskCacheSetting(t *testing.T) {
 	}
 	box := container.NewVBox()
 	a.cacheSetting(box)
-	var on *widget.Check
-	var clear *widget.Button
+	var on *ttwidget.Check
+	var clear *ttwidget.Button
 	for _, o := range box.Objects {
 		switch w := o.(type) {
-		case *widget.Check:
+		case *ttwidget.Check:
 			on = w
-		case *widget.Button:
+		case *ttwidget.Button:
 			clear = w
 		}
 	}

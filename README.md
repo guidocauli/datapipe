@@ -6,7 +6,7 @@
 
 DataPipe is a graphical editor of node pipelines for Linux, Windows and macOS. Each node is an installed program (a binary, a bash or python script, any interpreter) or a construct: condition, merge, "for each" loop, sub-pipeline. The output preview of every node updates live while you edit.
 
-The interface is available in **English** and **Italian**.
+The interface is available in **English** and **Italian**, with a user manual built into the program: **?** in the toolbar or F1 (in the browser editor, **?** opens it in a new tab; from the terminal, `datapipe manual`). Every button explains itself in a tooltip.
 
 ## Download
 
@@ -25,7 +25,7 @@ Release packages, one per system, each with an `amd64/` and an `arm64/` folder:
 
 ```sh
 datapipe                                   # native interface with a new pipeline
-datapipe examples/accessi-falliti.pipe.yaml
+datapipe examples/en/failed-logins.pipe.yaml
 datapipe serve file.pipe.yaml              # editor in the browser (also remotely with an SSH tunnel)
 ```
 
@@ -68,6 +68,7 @@ datapipe watch    file.pipe.yaml --dir /srv/incoming [--pattern '*.csv'] [--inte
 datapipe schedule file.pipe.yaml --every hourly|daily|weekly|"<OnCalendar>" [--install]
 datapipe history  file.pipe.yaml [--show id] [--verify id]
 datapipe cache    [--clear] [--prune]
+datapipe manual   [--lang it|en]
 datapipe version
 ```
 
@@ -128,11 +129,13 @@ A variable marked as secret is never written to the .pipe.yaml file. Its value i
 
 ## Examples
 
-- `accessi-falliti.pipe.yaml`: failed SSH attempts per IP, with a python script, a slider variable, a condition and an Output.
-- `confronto-config.pipe.yaml`: two-input `diff`, condition on the exit code, Merge.
-- `riepilogo-log.pipe.yaml`: For each `.log` file of the folder, with the sub-pipeline `estrai-ip.pipe.yaml`.
+The same examples are in `examples/en` (English names and texts) and `examples/it` (Italian):
 
-The log `auth-esempio.log` contains synthetic data.
+- `failed-logins.pipe.yaml` / `accessi-falliti.pipe.yaml`: failed SSH attempts per IP, with a python script, a slider variable, a condition and an Output.
+- `compare-configs.pipe.yaml` / `confronto-config.pipe.yaml`: two-input `diff`, condition on the exit code, Merge.
+- `log-summary.pipe.yaml` / `riepilogo-log.pipe.yaml`: For each `.log` file of the folder, with the sub-pipeline `extract-ips.pipe.yaml` / `estrai-ip.pipe.yaml`.
+
+The logs `auth-sample.log` and `auth-esempio.log` contain synthetic data.
 
 ## Linux notes
 

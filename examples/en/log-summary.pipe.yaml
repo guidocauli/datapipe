@@ -1,0 +1,31 @@
+# DataPipe — example: runs the sub-pipeline extract-ips.pipe.yaml for each .log
+# file of the folder, then counts the attempts per IP across all files.
+datapipe: 1
+name: IP summary from all logs
+nodes:
+  - id: each
+    type: foreach
+    label: For each log
+    pos: [40, 60]
+    split: files
+    glob: "{dir}/*.log"
+    body: pipeline
+    pipeline: extract-ips.pipe.yaml
+    workers: 4
+  - id: count
+    type: script
+    label: Count per IP
+    pos: [310, 60]
+    lang: sh
+    flags: [full_input]
+    code: |
+      sort | uniq -c | sort -nr
+  - id: top
+    type: command
+    label: Top 5
+    pos: [580, 60]
+    program: head
+    args: [-n, "5"]
+edges:
+  - [each.out, count.in]
+  - [count.out, top.in]

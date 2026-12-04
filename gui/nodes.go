@@ -6,6 +6,8 @@
 package gui
 
 import (
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
 	"github.com/guidocauli/datapipe/i18n"
 
 	"fmt"
@@ -265,9 +267,11 @@ func sectionTitle(s string) fyne.CanvasObject {
 }
 
 func credits(v string) fyne.CanvasObject {
-	return container.NewPadded(container.NewVBox(
-		styledText("DataPipe "+v, 11, colFaint, fyne.TextStyle{}),
-		styledText("Guido Cauli <guido.cauli@gmail.com>", 11, colFaint, fyne.TextStyle{})))
+	l := widget.NewLabel("DataPipe " + v + " — Guido Cauli <guido.cauli@gmail.com>")
+	l.Wrapping = fyne.TextWrapWord
+	l.Importance = widget.LowImportance
+	l.SizeName = theme.SizeNameCaptionText
+	return l
 }
 
 func yamlFilter() storage.FileFilter {

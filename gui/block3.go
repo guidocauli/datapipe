@@ -32,15 +32,15 @@ func (a *App) freezeButtons(box *fyne.Container, n *engine.Node) {
 	}
 	box.Add(widget.NewSeparator())
 	if n.Frozen {
-		box.Add(help(i18n.T("gui.frozen.info") + n.FrozenFile + "."))
-		box.Add(widget.NewButton(i18n.T("gui.frozen.unfreeze"), func() {
+		box.Add(withInfo(help(i18n.T("gui.frozen.short")), i18n.T("gui.frozen.info")+n.FrozenFile+"."))
+		box.Add(tipButton(i18n.T("gui.frozen.unfreeze"), i18n.T("gui.tip.unfreeze"), func() {
 			a.p.Unfreeze(n)
 			a.renderInspector()
 			a.afterGraphChange()
 		}))
 		return
 	}
-	b := widget.NewButton(i18n.T("gui.frozen.freeze"), func() {
+	b := tipButton(i18n.T("gui.frozen.freeze"), i18n.T("gui.frozen.help"), func() {
 		oc := a.outcomes[n.ID]
 		if err := a.p.Freeze(n, oc); err != nil {
 			dialog.ShowError(err, a.win)
@@ -60,7 +60,6 @@ func (a *App) freezeButtons(box *fyne.Container, n *engine.Node) {
 		return
 	}
 	box.Add(b)
-	box.Add(help(i18n.T("gui.frozen.help")))
 }
 
 // ------------------------------------------------------------------ storico degli output
@@ -399,7 +398,7 @@ func (p *preview) showDiff(n *engine.Node, r engine.Result) {
 	if !isRef {
 		ref = a.prevOut[n.ID]
 	}
-	pin := widget.NewButton(i18n.T("gui.diff.set_ref"), func() {
+	pin := tipButton(i18n.T("gui.diff.pin"), i18n.T("gui.diff.set_ref"), func() {
 		a.refs[n.ID] = cur
 		p.update()
 	})
@@ -407,7 +406,7 @@ func (p *preview) showDiff(n *engine.Node, r engine.Result) {
 	what := i18n.T("gui.diff.vs_previous")
 	if isRef {
 		what = i18n.T("gui.diff.vs_ref")
-		top = container.NewBorder(nil, nil, widget.NewLabel(what), container.NewHBox(pin, widget.NewButton(i18n.T("gui.diff.clear_ref"), func() {
+		top = container.NewBorder(nil, nil, widget.NewLabel(what), container.NewHBox(pin, tipButton(i18n.T("gui.diff.unpin"), i18n.T("gui.diff.clear_ref"), func() {
 			delete(a.refs, n.ID)
 			p.update()
 		})))

@@ -32,12 +32,14 @@ func help(s string) fyne.CanvasObject {
 	return l
 }
 
+// field è un campo con etichetta; la spiegazione, se c'è, sta nel tooltip
+// dell'icona accanto all'etichetta.
 func field(label string, ctl fyne.CanvasObject, helpText string) fyne.CanvasObject {
-	items := []fyne.CanvasObject{fieldLabel(label), ctl}
+	head := fieldLabel(label)
 	if helpText != "" {
-		items = append(items, help(helpText))
+		head = container.NewHBox(head, infoIcon(helpText))
 	}
-	return container.NewVBox(items...)
+	return container.NewVBox(head, ctl)
 }
 
 func entry(val, placeholder string, mono bool, onChange func(string)) *widget.Entry {
@@ -126,10 +128,10 @@ func setFlag(n *engine.Node, flag string, on bool) {
 }
 
 func (a *App) flagCheck(n *engine.Node, flag, title, helpText string) fyne.CanvasObject {
-	c := widget.NewCheck(title, nil)
+	c := tipCheck(title, helpText, nil)
 	c.SetChecked(n.HasFlag(flag))
 	c.OnChanged = func(on bool) { setFlag(n, flag, on); a.onEdit(true) }
-	return container.NewVBox(c, help(helpText))
+	return c
 }
 
 func (a *App) ioFields(n *engine.Node) []fyne.CanvasObject { return a.ioFieldsOpt(n, true) }
@@ -139,7 +141,7 @@ func (a *App) ioFieldsOpt(n *engine.Node, inputsCount bool) []fyne.CanvasObject 
 	for i, c := range n.OkCodes {
 		codes[i] = strconv.Itoa(c)
 	}
-	crlf := widget.NewCheck("CRLF → LF", nil)
+	crlf := tipCheck("CRLF → LF", i18n.T("gui.tip.crlf"), nil)
 	crlf.SetChecked(n.CRLFToLF)
 	crlf.OnChanged = func(on bool) { n.CRLFToLF = on; a.onEdit(true) }
 	inputs := field(i18n.T("gui.field.inputs"), numEntry(float64(n.Inputs), "1", func(v float64, _ bool) {
@@ -226,7 +228,7 @@ func (a *App) pipelineInspector(box *fyne.Container) {
 		field(i18n.T("gui.field.timeout"), numEntry(set.Timeout, "10", func(v float64, _ bool) { set.Timeout = v; a.onEdit(true) }), "")))
 	a.securityInspector(box)
 	box.Add(widget.NewSeparator())
-	box.Add(help(i18n.T("gui.inspector.hint")))
+	box.Add(withInfo(help(i18n.T("gui.inspector.hint_short")), i18n.T("gui.inspector.hint")))
 }
 
 func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
@@ -247,7 +249,7 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 			box.Add(field(i18n.T("gui.sample.label"), codeEntry(n.Text, 12, func(s string) { n.Text = s; a.onEdit(true) }), ""))
 		} else {
 			pathE := entry(n.Path, "/var/log/syslog", true, func(s string) { n.Path = s; a.onEdit(true) })
-			browse := widget.NewButton(i18n.T("common.browse"), func() {
+			browse := tipButton(i18n.T("common.browse"), i18n.T("gui.tip.browse"), func() {
 				d := dialog.NewFileOpen(func(r fyne.URIReadCloser, err error) {
 					if err != nil || r == nil {
 						return
@@ -290,7 +292,7 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 			n.Test = v
 			a.renderInspector()
 			a.onEdit(true)
-		}), ""))
+		}), i18n.T("gui.cond.help")))
 		switch testOf(n) {
 		case "regex":
 			box.Add(field(i18n.T("gui.cond.expression"), entry(n.Pattern, "ERROR|FATAL", true, func(s string) { n.Pattern = s; a.onEdit(true) }),
@@ -303,7 +305,6 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 			box.Add(field(i18n.T("gui.field.program"), a.programEntry(n, "jq"), ""))
 			box.Add(field(i18n.T("gui.field.args"), a.argsEntry(n), i18n.T("gui.cond.command_help")))
 		}
-		box.Add(help(i18n.T("gui.cond.help")))
 	case engine.TypeMerge:
 		box.Add(field(i18n.T("gui.merge.mode"), choice([]opt{{"first", i18n.T("gui.merge.first")}, {"concat", i18n.T("gui.merge.concat")}}, n.Mode,
 			func(v string) { n.Mode = v; a.onEdit(true) }), ""))
@@ -325,12 +326,12 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 			i18n.T("gui.output.dest_help")))
 	}
 	a.extraInspector(box, n)
-	del := widget.NewButton(i18n.T("gui.node.delete"), func() { a.deleteNode(n.ID) })
+	del := tipButton(i18n.T("common.delete"), i18n.T("gui.tip.delete_node"), func() { a.deleteNode(n.ID) })
 	del.Importance = widget.DangerImportance
 	box.Add(widget.NewSeparator())
-	box.Add(container.NewGridWithColumns(2, widget.NewButton(i18n.T("common.duplicate"), func() { a.duplicateNode(n) }), del))
+	box.Add(container.NewGridWithColumns(2, tipButton(i18n.T("common.duplicate"), i18n.T("gui.tip.duplicate"), func() { a.duplicateNode(n) }), del))
 	if n.Type == engine.TypeCommand || n.Type == engine.TypeScript || n.Type == engine.TypeForEach || n.Type == engine.TypeSub {
-		box.Add(widget.NewButton(i18n.T("gui.templates.save_title"), func() { a.saveTemplate(n) }))
+		box.Add(tipButton(i18n.T("gui.templates.save_short"), i18n.T("gui.templates.save_title"), func() { a.saveTemplate(n) }))
 	}
 }
 

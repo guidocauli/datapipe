@@ -137,22 +137,21 @@ func (a *App) deleteNodes(ids []string) {
 
 // multiInspector: ispettore per più nodi selezionati.
 func (a *App) multiInspector(box *fyne.Container, ids []string) {
-	box.Add(styledText(fmt.Sprintf(i18n.T("gui.multi.selected"), len(ids)), 15, colText, fyne.TextStyle{Bold: true}))
+	box.Add(withInfo(styledText(fmt.Sprintf(i18n.T("gui.multi.selected"), len(ids)), 15, colText, fyne.TextStyle{Bold: true}), i18n.T("gui.multi.help")))
 	var names []string
 	for _, id := range ids {
 		names = append(names, nodeTitle(a.p.NodeByID(id)))
 	}
 	box.Add(help(strings.Join(names, ", ")))
-	alignH := widget.NewButton(i18n.T("gui.multi.align_row"), func() { a.align(ids, true) })
-	alignV := widget.NewButton(i18n.T("gui.multi.align_col"), func() { a.align(ids, false) })
+	alignH := tipButton(i18n.T("gui.multi.row"), i18n.T("gui.multi.align_row"), func() { a.align(ids, true) })
+	alignV := tipButton(i18n.T("gui.multi.col"), i18n.T("gui.multi.align_col"), func() { a.align(ids, false) })
 	box.Add(container.NewGridWithColumns(2, alignH, alignV))
 	box.Add(container.NewGridWithColumns(2,
-		widget.NewButton(i18n.T("common.copy"), a.copySelection),
-		widget.NewButton(i18n.T("common.duplicate"), a.duplicateSelection)))
-	del := widget.NewButton(i18n.T("gui.multi.delete"), func() { a.deleteNodes(ids) })
+		tipButton(i18n.T("common.copy"), i18n.T("gui.tip.copy_nodes"), a.copySelection),
+		tipButton(i18n.T("common.duplicate"), i18n.T("gui.tip.duplicate"), a.duplicateSelection)))
+	del := tipButton(i18n.T("common.delete"), i18n.T("gui.multi.delete"), func() { a.deleteNodes(ids) })
 	del.Importance = widget.DangerImportance
 	box.Add(del)
-	box.Add(help(i18n.T("gui.multi.help")))
 }
 
 // align dispone i nodi in riga (stessa y) o in colonna (stessa x), equidistanti.
@@ -610,13 +609,28 @@ func (a *App) updateErrorButton() {
 	if a.errBtn == nil {
 		return
 	}
+	show := false
 	for _, r := range a.results {
 		if r.Status == engine.StError {
-			a.errBtn.Show()
-			return
+			show = true
+			break
 		}
 	}
-	a.errBtn.Hide()
+	if show == a.errBtn.Visible() {
+		return
+	}
+	if show {
+		a.errBtn.Show()
+	} else {
+		a.errBtn.Hide()
+	}
+	// Il pulsante cambia la larghezza della barra: va ridisposta (le dimensioni
+	// minime dei contenitori sono memorizzate e vanno invalidate).
+	if a.toolbar != nil {
+		a.toolRight.Refresh()
+		a.toolbar.Layout.Layout(a.toolbar.Objects, a.toolbar.Size())
+		a.toolbar.Refresh()
+	}
 }
 
 // ------------------------------------------------------------------ scorciatoie

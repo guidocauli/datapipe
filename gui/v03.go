@@ -52,7 +52,7 @@ func (a *App) programEntry(n *engine.Node, placeholder string) fyne.CanvasObject
 		describe(s)
 		a.onEdit(true)
 	}
-	ver := widget.NewButton(i18n.T("gui.prog.version"), func() {
+	ver := tipButton(i18n.T("gui.prog.version"), i18n.T("gui.tip.version"), func() {
 		prog := strings.TrimSpace(n.Program)
 		if prog == "" || n.Host != "" || n.Container != "" {
 			return
@@ -78,9 +78,8 @@ func (a *App) programEntry(n *engine.Node, placeholder string) fyne.CanvasObject
 
 func (a *App) streamSetting(box *fyne.Container) {
 	set := a.p.Settings
-	c := widget.NewCheck(i18n.T("gui.stream.setting"), nil)
+	c := tipCheck(i18n.T("gui.stream.short"), i18n.T("gui.stream.help"), nil)
 	c.SetChecked(set.Stream)
 	c.OnChanged = func(on bool) { set.Stream = on; a.markDirty() }
 	box.Add(c)
-	box.Add(help(i18n.T("gui.stream.help")))
 }

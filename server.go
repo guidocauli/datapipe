@@ -4,7 +4,11 @@
 package main
 
 import (
+	"bytes"
+	"github.com/guidocauli/datapipe/docs"
 	"github.com/guidocauli/datapipe/i18n"
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/extension"
 
 	"context"
 	"crypto/rand"
@@ -332,6 +336,7 @@ func serve(addrPort int, initial string, browser bool) error {
 	mux.HandleFunc("/api/check", s.guard(s.handleCheck))
 	mux.HandleFunc("/api/upload", s.guard(s.handleUpload))
 	mux.HandleFunc("/i18n.js", s.guard(handleI18N))
+	mux.HandleFunc("/manual", s.guard(handleManual))
 	fileSrv := http.FileServer(http.FS(static))
 	mux.HandleFunc("/", s.guard(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -380,4 +385,33 @@ func handleI18N(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	fmt.Fprintf(w, "window.DATAPIPE_I18N = %s;\n", b)
+}
+
+// handleManual mostra il manuale d'uso come pagina HTML (?lang=it|en).
+func handleManual(w http.ResponseWriter, r *http.Request) {
+	lang := i18n.Normalize(r.URL.Query().Get("lang"))
+	if lang == "" {
+		lang = i18n.Lang()
+	}
+	md := goldmark.New(goldmark.WithExtensions(extension.Table))
+	var body bytes.Buffer
+	if err := md.Convert([]byte(docs.Manual(lang)), &body); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Frame-Options", "DENY")
+	fmt.Fprintf(w, `<!DOCTYPE html>
+<html lang="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DataPipe</title>
+<style>
+body{font:15px/1.55 system-ui,sans-serif;max-width:860px;margin:2em auto;padding:0 1.2em;color:#d7dce4;background:#14171c}
+h1,h2{color:#fff}h2{margin-top:1.8em;border-bottom:1px solid #2a2f38;padding-bottom:.2em}
+code,pre{font-family:ui-monospace,monospace;background:#1d2128;border-radius:4px}
+code{padding:.1em .3em}pre{padding:.8em;overflow-x:auto}
+table{border-collapse:collapse;margin:1em 0}td,th{border:1px solid #2a2f38;padding:.35em .6em;text-align:left;vertical-align:top}
+a{color:#5fd4c4}
+</style></head><body>%s
+<p style="color:#7d8590;margin-top:3em">DataPipe %s — Guido Cauli &lt;guido.cauli@gmail.com&gt;</p></body></html>`, lang, body.String(), version)
 }

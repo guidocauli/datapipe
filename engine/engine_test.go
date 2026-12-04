@@ -287,7 +287,7 @@ func TestValidate(t *testing.T) {
 }
 
 func TestYAMLRoundTrip(t *testing.T) {
-	p, err := Load("../examples/accessi-falliti.pipe.yaml")
+	p, err := Load("../examples/it/accessi-falliti.pipe.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +319,7 @@ func TestExportMatchesEngine(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash assente")
 	}
-	src, _ := filepath.Abs("../examples")
+	src, _ := filepath.Abs("../examples/it")
 	for _, soglia := range []string{"20", "100000"} {
 		dir := t.TempDir()
 		for _, f := range []string{"auth-esempio.log", "accessi-falliti.pipe.yaml"} {
@@ -367,7 +367,7 @@ func TestExportStdoutMatchesRun(t *testing.T) {
 		t.Skip("bash assente")
 	}
 	for _, same := range []bool{false, true} {
-		p, err := Load("../examples/confronto-config.pipe.yaml")
+		p, err := Load("../examples/it/confronto-config.pipe.yaml")
 		if err != nil {
 			t.Fatal(err)
 		}

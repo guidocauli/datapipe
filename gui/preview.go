@@ -24,7 +24,7 @@ import (
 type preview struct {
 	a     *App
 	obj   fyne.CanvasObject
-	title *canvas.Text
+	title *widget.Label
 	head  *fyne.Container
 	chips *fyne.Container
 	tabs  map[string]*widget.Button
@@ -36,8 +36,9 @@ type preview struct {
 
 func newPreview(a *App) *preview {
 	p := &preview{a: a, tab: "out", tabs: map[string]*widget.Button{}}
-	p.title = styledText(i18n.T("gui.preview.title"), 13, colText, fyne.TextStyle{Bold: true})
-	p.chips = container.NewHBox()
+	p.title = widget.NewLabelWithStyle(i18n.T("gui.preview.title"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	p.title.Truncation = fyne.TextTruncateEllipsis
+	p.chips = newFlow()
 	tabBox := container.NewHBox()
 	for _, t := range p.tabNames() {
 		t := t
@@ -49,7 +50,9 @@ func newPreview(a *App) *preview {
 	p.body = widget.NewTextGrid()
 	p.body.Scroll = fyne.ScrollBoth
 	p.extra = container.NewStack(p.body)
-	head := container.NewBorder(nil, nil, container.NewHBox(container.NewPadded(p.title), p.chips), tabBox)
+	// Titolo e schede su una riga (il titolo si accorcia), le etichette sotto,
+	// disposte su più righe se non stanno in una.
+	head := container.NewVBox(container.NewBorder(nil, nil, nil, tabBox, p.title), container.New(&padLayout{h: 8, v: 0}, p.chips))
 	p.head = head
 	bg := canvas.NewRectangle(colInput)
 	p.obj = container.NewBorder(container.NewVBox(head, widget.NewSeparator()), nil, nil, nil,
@@ -110,14 +113,12 @@ func (p *preview) update() {
 	p.showText()
 	n := a.selectedNode()
 	if n == nil {
-		p.title.Text = i18n.T("gui.preview.title")
-		p.title.Refresh()
+		p.title.SetText(i18n.T("gui.preview.title"))
 		p.head.Refresh()
 		p.setBody(i18n.T("gui.preview.pick_node"))
 		return
 	}
-	p.title.Text = nodeTitle(n)
-	p.title.Refresh()
+	p.title.SetText(nodeTitle(n))
 	p.head.Refresh()
 	r, ok := a.results[n.ID]
 	if !ok {

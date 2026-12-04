@@ -1,0 +1,27 @@
+# DataPipe — sub-pipeline example: extracts the IPs of the failed attempts.
+# Used by log-summary.pipe.yaml; it can also be opened and tried on its own.
+datapipe: 1
+name: Extract failed IPs
+nodes:
+  - id: in
+    type: input
+    label: log
+    pos: [40, 60]
+    source: file
+    path: auth-sample.log
+  - id: grep
+    type: command
+    label: Failures only
+    pos: [310, 60]
+    program: grep
+    args: [-i, failed password]
+    ok_codes: [0, 1]
+  - id: ip
+    type: command
+    label: IPs only
+    pos: [580, 60]
+    program: sed
+    args: [-E, 's/.* from ([0-9.]+) .*/\1/']
+edges:
+  - [in.out, grep.in]
+  - [grep.out, ip.in]

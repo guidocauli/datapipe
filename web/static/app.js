@@ -472,7 +472,9 @@ function onEdit(n, rerun = true) {
 }
 
 function field(label, control, help) {
-  return el('div', { class: 'f' }, el('label', { text: label }), control, help ? el('div', { class: 'help', text: help }) : null);
+  // La spiegazione sta nel suggerimento dell'icona "i" accanto all'etichetta.
+  const lbl = el('label', {}, label, help ? el('span', { class: 'info', title: help, text: 'i' }) : null);
+  return el('div', { class: 'f' }, lbl, control);
 }
 
 function textInput(obj, key, { placeholder, rerun = true, mono = false, onChange } = {}) {
@@ -539,7 +541,7 @@ function flagBox(n, flag, title, help) {
     },
   });
   cb.checked = hasFlag(n, flag);
-  return el('label', {}, cb, el('span', {}, title, el('small', { text: help })));
+  return el('label', { title: help }, cb, el('span', {}, title));
 }
 
 function okCodesInput(n) {
@@ -597,7 +599,7 @@ function ioFields(n) {
       (() => {
         const cb = el('input', { type: 'checkbox', onchange: (ev) => { n.crlf_to_lf = ev.target.checked || undefined; onEdit(n); } });
         cb.checked = !!n.crlf_to_lf;
-        return el('label', {}, cb, el('span', {}, 'CRLF → LF', el('small', { text: t('web.flag.crlf_help') })));
+        return el('label', { title: t('web.flag.crlf_help') }, cb, el('span', {}, 'CRLF → LF'));
       })()),
   ];
 }
@@ -644,8 +646,7 @@ function renderInspector() {
       (() => {
         const cb = el('input', { type: 'checkbox', onchange: (ev) => { S.p.settings.stream = ev.target.checked || undefined; markDirty(); } });
         cb.checked = !!S.p.settings.stream;
-        return el('div', { class: 'f flags' }, el('label', {}, cb, el('span', {}, t('gui.stream.setting'),
-          el('small', { text: t('web.stream.help') }))));
+        return el('div', { class: 'f flags' }, el('label', { title: t('web.stream.help') }, cb, el('span', {}, t('gui.stream.short'))));
       })(),
       el('div', { class: 'help', style: 'color:var(--faint);font-size:12px;margin-top:14px' },
         t('gui.inspector.hint')));
@@ -679,7 +680,7 @@ function renderInspector() {
       break;
     case 'condition': {
       box.append(field(t('gui.cond.test'), selectInput(n, 'test', [['regex', t('gui.cond.regex')], ['exitcode', t('gui.cond.exitcode')],
-        ['lines', t('gui.cond.lines')], ['empty', t('gui.cond.empty')], ['command', t('gui.cond.command')]], { onChange: () => { renderInspector(); onEdit(n); } })));
+        ['lines', t('gui.cond.lines')], ['empty', t('gui.cond.empty')], ['command', t('gui.cond.command')]], { onChange: () => { renderInspector(); onEdit(n); } }), t('gui.cond.help')));
       if (n.test === 'regex' || !n.test) box.append(field(t('gui.cond.expression'), textInput(n, 'pattern', { mono: true, placeholder: 'ERROR|FATAL' }), t('gui.cond.regex_help')));
       if (n.test === 'exitcode' || n.test === 'lines') {
         box.append(el('div', { class: 'f inline' },
@@ -690,7 +691,6 @@ function renderInspector() {
         box.append(field(t('gui.field.program'), textInput(n, 'program', { mono: true, placeholder: 'jq' })),
           field(t('gui.field.args'), argsInput(n), t('gui.cond.command_help')));
       }
-      box.append(el('div', { class: 'help', style: 'color:var(--faint);font-size:12px', text: t('gui.cond.help') }));
       break;
     }
     case 'merge':
@@ -716,8 +716,8 @@ function renderInspector() {
       break;
   }
   box.append(el('div', { style: 'margin-top:18px; display:flex; gap:8px' },
-    el('button', { text: t('common.duplicate'), onclick: () => duplicateNode(n) }),
-    el('button', { class: 'danger', text: t('gui.node.delete'), onclick: () => deleteNode(n.id) })));
+    el('button', { text: t('common.duplicate'), title: t('gui.tip.duplicate'), onclick: () => duplicateNode(n) }),
+    el('button', { class: 'danger', text: t('common.delete'), title: t('gui.tip.delete_node'), onclick: () => deleteNode(n.id) })));
 }
 
 // ---------------------------------------------------------------- variabili
@@ -1281,6 +1281,7 @@ function setupUI() {
   $('#btn-saveas').onclick = () => savePipeline(true);
   $('#btn-run').onclick = fullRun;
   $('#btn-export').onclick = exportBash;
+  $('#btn-manual').onclick = () => window.open('/manual?lang=' + I18N.lang, '_blank', 'noopener');
   $('#btn-check').onclick = checkPipeline;
   $('#btn-addvar').onclick = addVar;
   $('#live').onchange = (ev) => {

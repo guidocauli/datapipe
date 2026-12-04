@@ -6,6 +6,7 @@
 package gui
 
 import (
+	ttwidget "github.com/dweymouth/fyne-tooltip/widget"
 	"github.com/guidocauli/datapipe/i18n"
 	"sync"
 
@@ -80,7 +81,9 @@ type App struct {
 	runWhat   string
 	nodeStart map[string]time.Time
 
-	undoBtn, redoBtn, stopBtn, errBtn *widget.Button
+	undoBtn, redoBtn, stopBtn, errBtn *ttwidget.Button
+	manualWin                         fyne.Window
+	toolbar, toolRight                *fyne.Container
 
 	graph     *GraphView
 	inspector *container.Scroll
@@ -88,7 +91,7 @@ type App struct {
 	leftBox   *fyne.Container
 	tplBox    *fyne.Container
 	status    *widget.Label
-	live      *widget.Check
+	live      *ttwidget.Check
 	zoomLbl   *widget.Label
 	pv        *preview
 }
@@ -157,7 +160,7 @@ func (a *App) build() {
 	a.graph = newGraph(a)
 	a.status = widget.NewLabel(i18n.T("gui.status.ready"))
 	a.status.Truncation = fyne.TextTruncateEllipsis
-	a.live = widget.NewCheck(i18n.T("gui.toolbar.live"), nil)
+	a.live = tipCheck(i18n.T("gui.toolbar.live"), i18n.T("gui.tip.live"), nil)
 	a.live.SetChecked(true)
 	a.live.OnChanged = func(on bool) {
 		if on {
@@ -172,40 +175,44 @@ func (a *App) build() {
 	coreLbl.Importance = widget.LowImportance
 	a.startCoreMeter(coreLbl)
 
-	runBtn := widget.NewButton(i18n.T("gui.toolbar.run_full"), a.fullRun)
+	runBtn := tipButton(i18n.T("gui.toolbar.run_full"), i18n.T("gui.tip.run_full"), a.fullRun)
 	runBtn.Importance = widget.HighImportance
-	a.stopBtn = widget.NewButton(i18n.T("gui.toolbar.stop"), a.stopRun)
+	a.stopBtn = tipButton(i18n.T("gui.toolbar.stop"), i18n.T("gui.tip.stop"), a.stopRun)
 	a.stopBtn.Disable()
-	a.undoBtn = widget.NewButton("↶", a.doUndo)
-	a.redoBtn = widget.NewButton("↷", a.doRedo)
+	a.undoBtn = tipButton("↶", i18n.T("gui.tip.undo"), a.doUndo)
+	a.redoBtn = tipButton("↷", i18n.T("gui.tip.redo"), a.doRedo)
 	a.undoBtn.Disable()
 	a.redoBtn.Disable()
-	a.errBtn = widget.NewButton(i18n.T("gui.toolbar.goto_error"), a.goToError)
+	a.errBtn = tipButton(i18n.T("gui.toolbar.goto_error"), i18n.T("gui.tip.goto_error"), a.goToError)
 	a.errBtn.Importance = widget.DangerImportance
 	a.errBtn.Hide()
+	a.toolRight = container.NewHBox(a.errBtn, coreLbl)
 	toolbar := container.NewBorder(nil, nil,
 		container.NewHBox(
 			title("DataPipe"),
-			widget.NewButton(i18n.T("gui.toolbar.new"), a.newPipeline),
-			widget.NewButton(i18n.T("gui.toolbar.open"), a.openDialog),
-			widget.NewButton(i18n.T("gui.toolbar.save"), func() { a.save(false) }),
-			widget.NewButton(i18n.T("gui.toolbar.save_as"), func() { a.save(true) }),
+			tipButton(i18n.T("gui.toolbar.new"), i18n.T("gui.tip.new"), a.newPipeline),
+			tipButton(i18n.T("gui.toolbar.open"), i18n.T("gui.tip.open"), a.openDialog),
+			tipButton(i18n.T("gui.toolbar.save"), i18n.T("gui.tip.save"), func() { a.save(false) }),
+			tipButton(i18n.T("gui.toolbar.save_as"), i18n.T("gui.tip.save_as"), func() { a.save(true) }),
 			a.undoBtn, a.redoBtn,
 			widget.NewSeparator(),
 			a.live, runBtn, a.stopBtn,
 			widget.NewSeparator(),
-			widget.NewButton(i18n.T("gui.toolbar.import"), a.importDialog),
-			widget.NewButton(i18n.T("gui.toolbar.check"), a.check),
-			widget.NewButton(i18n.T("gui.toolbar.export"), a.exportDialog),
-			widget.NewButton(i18n.T("gui.toolbar.schedule"), a.scheduleDialog),
-			widget.NewButton(i18n.T("gui.toolbar.history"), a.historyDialog),
-		), container.NewHBox(a.errBtn, coreLbl), a.status)
+			tipButton(i18n.T("gui.toolbar.import"), i18n.T("gui.tip.import"), a.importDialog),
+			tipButton(i18n.T("gui.toolbar.check"), i18n.T("gui.tip.check"), a.check),
+			tipButton(i18n.T("gui.toolbar.export"), i18n.T("gui.tip.export"), a.exportDialog),
+			tipButton(i18n.T("gui.toolbar.schedule"), i18n.T("gui.tip.schedule"), a.scheduleDialog),
+			tipButton(i18n.T("gui.toolbar.history"), i18n.T("gui.tip.history"), a.historyDialog),
+			widget.NewSeparator(),
+			tipButton(i18n.T("gui.toolbar.manual"), i18n.T("gui.tip.manual"), a.showManual),
+		), a.toolRight, a.status)
 
+	a.toolbar = toolbar
 	// Palette e variabili.
 	palette := container.NewVBox(sectionTitle(i18n.T("gui.section.nodes")))
 	for _, t := range paletteTypes() {
 		t := t
-		b := widget.NewButton(t.name+"  ·  "+t.desc, func() { a.addNode(t.typ) })
+		b := tipButton(t.name, t.desc+" — "+i18n.T("gui.tip.palette"), func() { a.addNode(t.typ) })
 		b.Alignment = widget.ButtonAlignLeading
 		palette.Add(b)
 	}
@@ -221,7 +228,7 @@ func (a *App) build() {
 		tplSearch,
 		a.tplBox,
 		widget.NewSeparator(),
-		container.NewBorder(nil, nil, sectionTitle(i18n.T("gui.section.vars")), widget.NewButton("+", a.addVar)),
+		container.NewBorder(nil, nil, sectionTitle(i18n.T("gui.section.vars")), tipButton("+", i18n.T("gui.tip.add_var"), a.addVar)),
 		a.varsBox,
 		widget.NewSeparator(),
 		credits(a.Version),
@@ -231,10 +238,10 @@ func (a *App) build() {
 
 	// Canvas con zoom.
 	zoom := container.NewHBox(
-		widget.NewButton("−", func() { a.graph.zoomCenter(1 / 1.2) }),
+		tipButton("−", i18n.T("gui.tip.zoom_out"), func() { a.graph.zoomCenter(1 / 1.2) }),
 		a.zoomLbl,
-		widget.NewButton("+", func() { a.graph.zoomCenter(1.2) }),
-		widget.NewButton(i18n.T("gui.toolbar.fit"), func() { a.graph.fit() }),
+		tipButton("+", i18n.T("gui.tip.zoom_in"), func() { a.graph.zoomCenter(1.2) }),
+		tipButton(i18n.T("gui.toolbar.fit"), i18n.T("gui.tip.fit"), func() { a.graph.fit() }),
 	)
 	graphArea := container.NewBorder(nil, container.NewBorder(nil, nil, nil, zoom), nil, nil, clipped(a.graph))
 
@@ -247,13 +254,19 @@ func (a *App) build() {
 	right.Offset = 0.76
 	main := container.NewHSplit(left, right)
 	main.Offset = 0.16
-	a.win.SetContent(container.NewBorder(container.NewVBox(toolbar, widget.NewSeparator()), nil, nil, nil, main))
+	a.win.SetContent(withToolTips(container.NewBorder(container.NewVBox(toolbar, widget.NewSeparator()), nil, nil, nil, main), a.win.Canvas()))
 
 	ctrlS := &desktop.CustomShortcut{KeyName: fyne.KeyS, Modifier: fyne.KeyModifierShortcutDefault}
 	a.win.Canvas().AddShortcut(ctrlS, func(fyne.Shortcut) { a.save(false) })
 	ctrlO := &desktop.CustomShortcut{KeyName: fyne.KeyO, Modifier: fyne.KeyModifierShortcutDefault}
 	a.win.Canvas().AddShortcut(ctrlO, func(fyne.Shortcut) { a.openDialog() })
-	a.win.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) { a.graph.TypedKey(ev) })
+	a.win.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
+		if ev.Name == fyne.KeyF1 {
+			a.showManual()
+			return
+		}
+		a.graph.TypedKey(ev)
+	})
 	a.editorShortcuts()
 }
 

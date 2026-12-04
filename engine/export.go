@@ -103,7 +103,7 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 	w("DIR=${DATAPIPE_DIR:-%s}\n", shq(p.Dir))
 	w("cd \"$DIR\" || exit 1\n\n")
 	if len(p.Vars) > 0 {
-		w("# Variabili (sovrascrivibili dall'ambiente)\n")
+		w("%s", i18n.T("exp.vars_header"))
 		for _, v := range p.Vars {
 			if v.Secret {
 				w(i18n.T("exp.secret_var"), bashVar(v.Name), v.Name, v.Name)

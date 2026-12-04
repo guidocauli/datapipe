@@ -1,0 +1,78 @@
+# DataPipe — example: comparison of two configurations with diff, condition and merge.
+datapipe: 1
+name: Configuration comparison
+nodes:
+  - id: a
+    type: input
+    label: sshd_config A
+    pos: [40, 40]
+    source: text
+    text: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      X11Forwarding no
+      MaxAuthTries 3
+  - id: b
+    type: input
+    label: sshd_config B
+    pos: [40, 230]
+    source: text
+    text: |
+      MaxAuthTries 6
+      PermitRootLogin no
+      PasswordAuthentication yes
+      X11Forwarding no
+  - id: sa
+    type: command
+    label: Sort A
+    pos: [310, 40]
+    program: sort
+  - id: sb
+    type: command
+    label: Sort B
+    pos: [310, 230]
+    program: sort
+  - id: d
+    type: command
+    label: diff
+    pos: [580, 120]
+    program: diff
+    args: [-u, --label, A, --label, B, "{in}", "{in2}"]
+    input: file
+    inputs: 2
+    ok_codes: [0, 1]
+  - id: c
+    type: condition
+    label: Any differences?
+    pos: [850, 120]
+    test: exitcode
+    op: "="
+    value: "1"
+  - id: yes
+    type: command
+    label: Changed lines only
+    pos: [1120, 40]
+    program: grep
+    args: [-E, '^[-+][^-+]']
+  - id: "no"
+    type: command
+    label: No differences
+    pos: [1120, 230]
+    program: echo
+    args: [The configurations match.]
+    input: none
+  - id: m
+    type: merge
+    label: Result
+    pos: [1390, 120]
+    mode: first
+edges:
+  - [a.out, sa.in]
+  - [b.out, sb.in]
+  - [sa.out, d.in]
+  - [sb.out, d.in2]
+  - [d.out, c.in]
+  - [c.true, yes.in]
+  - [c.false, no.in]
+  - [yes.out, m.in1]
+  - [no.out, m.in2]

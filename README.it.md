@@ -6,7 +6,7 @@
 
 DataPipe è un editor grafico di pipeline a nodi per Linux, Windows e macOS. Ogni nodo è un programma installato (binario, script bash o python, qualsiasi interprete) oppure un costrutto: condizione, unione, ciclo "per ogni", sotto-pipeline. L'anteprima dell'output di ogni nodo si aggiorna dal vivo mentre modifichi.
 
-L'interfaccia è disponibile in **italiano** e in **inglese**.
+L'interfaccia è disponibile in **italiano** e in **inglese**, con un manuale d'uso incluso nel programma: **?** nella barra degli strumenti o F1 (nell'editor nel browser **?** lo apre in una nuova scheda; da terminale `datapipe manual`). Ogni pulsante ha la sua spiegazione in un tooltip.
 
 ## Download
 
@@ -25,7 +25,7 @@ Pacchetti della release, uno per sistema, ciascuno con una cartella `amd64/` e u
 
 ```sh
 datapipe                                   # interfaccia nativa con una pipeline nuova
-datapipe examples/accessi-falliti.pipe.yaml
+datapipe examples/it/accessi-falliti.pipe.yaml
 datapipe serve file.pipe.yaml              # editor nel browser (anche da remoto con un tunnel SSH)
 ```
 
@@ -68,6 +68,7 @@ datapipe watch    file.pipe.yaml --dir /srv/incoming [--pattern '*.csv'] [--inte
 datapipe schedule file.pipe.yaml --every hourly|daily|weekly|"<OnCalendar>" [--install]
 datapipe history  file.pipe.yaml [--show id] [--verify id]
 datapipe cache    [--clear] [--prune]
+datapipe manual   [--lang it|en]
 datapipe version
 ```
 
@@ -128,11 +129,13 @@ Una variabile marcata come segreta non viene mai scritta nel file .pipe.yaml. Il
 
 ## Esempi
 
-- `accessi-falliti.pipe.yaml`: tentativi SSH falliti per IP, con script python, variabile con cursore, condizione e Output.
-- `confronto-config.pipe.yaml`: `diff` a due ingressi, condizione sull'exit code, Unione.
-- `riepilogo-log.pipe.yaml`: Per ogni file `.log` della cartella con la sotto-pipeline `estrai-ip.pipe.yaml`.
+Gli stessi esempi sono in `examples/it` (nomi e testi in italiano) e in `examples/en` (in inglese):
 
-Il log `auth-esempio.log` contiene dati sintetici.
+- `accessi-falliti.pipe.yaml` / `failed-logins.pipe.yaml`: tentativi SSH falliti per IP, con script python, variabile con cursore, condizione e Output.
+- `confronto-config.pipe.yaml` / `compare-configs.pipe.yaml`: `diff` a due ingressi, condizione sull'exit code, Unione.
+- `riepilogo-log.pipe.yaml` / `log-summary.pipe.yaml`: Per ogni file `.log` della cartella con la sotto-pipeline `estrai-ip.pipe.yaml` / `extract-ips.pipe.yaml`.
+
+I log `auth-esempio.log` e `auth-sample.log` contengono dati sintetici.
 
 ## Note Linux
 

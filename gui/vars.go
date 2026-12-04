@@ -52,7 +52,7 @@ func (a *App) refreshLeft() {
 func (a *App) varCard(i int) fyne.CanvasObject {
 	v := &a.p.Vars[i]
 	name := styledText("{var:"+v.Name+"}", 12, colAccent, fyne.TextStyle{Monospace: true})
-	del := widget.NewButton("×", func() {
+	del := tipButton("×", i18n.T("gui.tip.del_var"), func() {
 		a.p.Vars = append(a.p.Vars[:i], a.p.Vars[i+1:]...)
 		a.renderVars()
 		a.afterGraphChange()
@@ -65,7 +65,7 @@ func (a *App) varCard(i int) fyne.CanvasObject {
 		val = widget.NewPasswordEntry()
 		val.SetPlaceHolder(i18n.T("gui.vars.secret_ph"))
 	}
-	sweep := widget.NewButton(i18n.T("gui.vars.sweep"), func() { a.sweepDialog(v) })
+	sweep := tipButton(i18n.T("gui.vars.sweep"), i18n.T("gui.tip.sweep"), func() { a.sweepDialog(v) })
 	sweep.Importance = widget.LowImportance
 	items := []fyne.CanvasObject{container.NewBorder(nil, nil, nil, container.NewHBox(sweep, del), name), val, a.secretControls(v, val)}
 	var slider *widget.Slider
@@ -114,7 +114,7 @@ func (a *App) varCard(i int) fyne.CanvasObject {
 		}
 		return e
 	}
-	apply := widget.NewButton("↻", func() { a.renderVars() })
+	apply := tipButton("↻", i18n.T("gui.tip.apply_limits"), func() { a.renderVars() })
 	apply.Importance = widget.LowImportance
 
 	items = append(items, container.NewBorder(nil, nil, nil, apply,

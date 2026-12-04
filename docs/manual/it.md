@@ -1,0 +1,224 @@
+# Manuale d'uso di DataPipe
+
+## Introduzione
+
+DataPipe costruisce **pipeline**: catene di programmi che si passano testo o file, disegnate come nodi collegati da archi. Ogni nodo è un programma installato nel sistema (grep, sed, awk, jq, python, Rscript, samtools…), uno script scritto nel nodo, oppure un costrutto: condizione, unione, ciclo "per ogni", sotto-pipeline.
+
+Mentre modifichi, DataPipe esegue la pipeline su un **campione** dell'input e mostra l'output di ogni nodo. Quando il risultato è quello giusto, il **run completo** elabora l'input intero e scrive i file.
+
+Una pipeline si salva come file `.pipe.yaml` leggibile, che si può versionare con git, eseguire da riga di comando, pianificare, oppure esportare come script bash o come passi per make, Snakemake e HTCondor DAGMan.
+
+## Primi passi
+
+1. Apri un esempio: **Apri** e scegli `examples/it/accessi-falliti.pipe.yaml` (nella cartella `examples/en` ci sono gli stessi esempi con nomi in inglese).
+2. DataPipe mostra i programmi che la pipeline lancia e chiede se fidarsi: scegli **Autorizza ed esegui**.
+3. Fai clic su un nodo: l'**Anteprima** in basso ne mostra l'output, l'**ispettore** a destra le impostazioni.
+4. Cambia qualcosa, per esempio la variabile `soglia` a sinistra: le anteprime si aggiornano da sole (la casella **Live** nella barra degli strumenti deve essere attiva).
+5. Quando il risultato è quello giusto, **▶ Run completo** elabora l'input intero e scrive i file dei nodi Output.
+6. **Salva** scrive il file `.pipe.yaml`.
+
+Per costruire una pipeline nuova: **Nuova**, poi aggiungi i nodi dalla palette **Nodi** a sinistra e collegali trascinando da una porta di uscita (lato destro di un nodo) a una porta di ingresso (lato sinistro di un altro nodo).
+
+Per cominciare in fretta: **Importa** trasforma un comando di shell con pipe, come `cat auth.log | grep -i failed | sort | uniq -c`, in una catena di nodi.
+
+## La finestra
+
+- **Barra degli strumenti**: comandi sui file, annulla/ripeti, **Live**, **Run completo**, **Stop**, Importa, Controlla, Export, Pianifica, Storico e questo manuale. Passando con il mouse su un pulsante compare la sua descrizione.
+- **Pannello sinistro**: la palette dei nodi, i **modelli** di nodo (comandi già pronti, con ricerca) e le **variabili** della pipeline.
+- **Canvas**: i nodi e i collegamenti. Trascina lo sfondo per spostare la vista, usa la rotella per lo zoom, **Adatta** per vedere tutto.
+- **Ispettore** (a destra): le impostazioni del nodo selezionato; senza nodi selezionati, le impostazioni della pipeline. Le icone **i** accanto ai campi li spiegano quando ci passi sopra con il mouse.
+- **Anteprima** (in basso): l'output del nodo selezionato, con le schede Output, Testo, Errori, Confronto e Dettagli.
+
+La riga di stato in alto a destra riporta l'esito dell'ultima esecuzione; l'indicatore dei core mostra quanti core del processore sono in uso.
+
+## Nodi
+
+| Nodo | Funzione |
+| --- | --- |
+| **Input** | Legge un file o un testo incollato. |
+| **Comando** | Esegue un programma con i suoi argomenti, senza shell. |
+| **Script** | Esegue codice scritto nel nodo: bash, sh, python, PowerShell, node, perl, ruby o un altro interprete. |
+| **Condizione** | Manda i dati al ramo *vero* o al ramo *falso*. |
+| **Unione** | Ricongiunge i rami: il primo attivo, oppure tutti concatenati. |
+| **Per ogni** | Esegue un comando, uno script o una sotto-pipeline per ogni riga, blocco o file. |
+| **Sotto-pipeline** | Usa un altro file `.pipe.yaml` come un solo nodo. |
+| **Output** | Scrive i dati in un file, solo nel run completo. |
+
+**Porte.** I dati entrano da sinistra (`in`, `in2`…) ed escono da destra. I nodi Comando e Script hanno due uscite: `stdout` e `stderr`. La Condizione ha `vero` e `falso`.
+
+**Nodo Comando.** Il programma si cerca nel PATH o si indica con il percorso; il campo suggerisce i programmi installati. Gli argomenti si scrivono come in bash, virgolette comprese, ma senza shell: per pipe, redirezioni e glob serve un nodo Script. Altre impostazioni:
+
+- **Ingresso**: `stdin` (i dati arrivano sullo standard input), `file {in}` (i dati vanno in un file il cui percorso sostituisce `{in}` negli argomenti) oppure nessuno.
+- **Uscita**: `stdout`, oppure `file {out}` quando il programma scrive in un file indicato negli argomenti.
+- **Codici accettati**: gli exit code che valgono come successo (per `grep` 1 vuol dire "nessuna corrispondenza": usa `0, 1`).
+- **Ingressi**: quante porte di ingresso ha il nodo (per programmi come `diff` o `join`).
+- **Timeout**: secondi dopo i quali l'anteprima ferma il programma.
+
+**Flag dei nodi.**
+
+- **Effetti collaterali**: il nodo scrive, cancella o usa la rete. Non gira mai nell'anteprima live, solo nel run completo.
+- **Non deterministico**: il risultato cambia da un'esecuzione all'altra (date, numeri casuali, rete). Il nodo non va mai in cache.
+- **Richiede input completo**: il nodo dà risultati sensati solo sull'input intero (`sort`, `wc`, `tail`). Sul campione la sua anteprima è marcata come *parziale*.
+
+## Segnaposto e variabili
+
+I segnaposto si usano negli argomenti, nei percorsi e nelle variabili d'ambiente:
+
+| Segnaposto | Valore |
+| --- | --- |
+| `{in}`, `{in2}`… | i dati delle porte di ingresso, scritti in file |
+| `{out}` | il file che il programma deve scrivere (con uscita `file {out}`) |
+| `{dir}` | la cartella del file della pipeline |
+| `{tmp}` | una cartella temporanea del nodo, cancellata alla fine |
+| `{cpus}` | i core riservati al nodo |
+| `{var:nome}` | il valore di una variabile della pipeline |
+| `{item}`, `{index}`, `{file}` | nel *Per ogni*: l'elemento, il suo numero, il nome del file |
+
+Le **variabili** si creano con **+** nel pannello sinistro. Una variabile numerica può avere minimo, massimo e passo: compare allora un cursore, e spostandolo le anteprime si aggiornano. **Sweep…** esegue la pipeline per più valori della variabile (per esempio `5, 10, 20` oppure `1:50:5`) e mostra i risultati uno accanto all'altro.
+
+## Anteprima live e run completo
+
+L'**anteprima live** gira a ogni modifica, se **Live** è attivo:
+
+- l'input è un campione: le prime 1000 righe o 1 MB, regolabili nelle impostazioni della pipeline;
+- si rieseguono solo i nodi la cui configurazione o il cui input è cambiato; gli altri escono dalla cache;
+- i nodi con effetti collaterali non girano (stato *in attesa*) e i nodi Output non scrivono niente;
+- ogni nodo ha un timeout (10 s per default).
+
+Il **run completo** (▶ Run completo, Ctrl+R) elabora l'input intero, esegue i nodi con effetti collaterali e scrive i file degli Output. **Stop** (Ctrl+.) lo interrompe. Se un nodo fallisce, **Vai all'errore** lo seleziona.
+
+Lo **stato dei nodi** compare nella loro intestazione: *ok*, *errore*, *saltato* (il suo ramo non è attivo), *bloccato* (è fallito un nodo a monte), *in attesa* (effetti collaterali, solo nel run completo), *cache*, *parziale*, *congelato*.
+
+**Schede dell'anteprima.**
+
+- **Output**: l'output, con vista a tabella per CSV/TSV, ad albero per JSON e colori per i log.
+- **Testo**: l'output semplice.
+- **Errori**: lo standard error del programma.
+- **Confronto**: le differenze rispetto all'output precedente, o a un riferimento fissato (**Fissa**).
+- **Dettagli**: stato, messaggio, exit code, durata e configurazione.
+
+## Condizioni e rami
+
+Un nodo **Condizione** verifica il suo input e lo passa intatto all'uscita *vero* o *falso*; i nodi dell'altro ramo vengono saltati. Test disponibili:
+
+- **espressione regolare**: vero se almeno una riga corrisponde (sintassi RE2);
+- **exit code del nodo a monte**, confrontato con un valore;
+- **numero di righe**, confrontato con un valore;
+- **input vuoto**;
+- **comando**: un programma che legge l'input; exit code 0 vuol dire vero.
+
+Un nodo **Unione** ricongiunge i rami: *primo ramo attivo* si comporta come un if/else, *concatena* unisce in ordine tutti i rami attivi.
+
+## Per ogni e sotto-pipeline
+
+**Per ogni** ripete un corpo per ogni elemento del suo input:
+
+- **elementi**: ogni riga, ogni blocco (separato da righe vuote) oppure ogni file di un pattern (`{dir}/*.log`);
+- **corpo**: un comando, uno script o una sotto-pipeline;
+- **paralleli**: quanti elementi girano contemporaneamente.
+
+Gli output degli elementi si uniscono nell'ordine degli elementi. Nell'anteprima si elaborano solo i primi 20 file.
+
+Un nodo **Sotto-pipeline** esegue un altro file `.pipe.yaml`: i dati vanno al suo primo nodo Input e l'output è quello dei suoi nodi finali (o del nodo indicato in *Nodo di uscita*). Le variabili si passano una per riga come `nome=valore`. **Apri** apre la sotto-pipeline per modificarla.
+
+## Core multipli
+
+DataPipe esegue insieme i nodi indipendenti e distribuisce i core della macchina:
+
+- **Core del programma**: quanti core usa un programma da solo (`sort --parallel`, `samtools -@`). Lo scheduler li riserva, e il valore è disponibile come `{cpus}` e nella variabile `DATAPIPE_CPUS`.
+- **Dividi l'input**: un filtro riga per riga (grep, sed, awk, `jq -c`) può dividere l'input ai confini di riga e far girare le parti in parallelo; i risultati si riuniscono in ordine. Sotto i 256 KB l'input non si divide.
+- **Ricomposizione**: per i nodi che richiedono l'input completo, un comando ricompone le parti: `sort -m {parts}` per `sort`, `awk '{s+=$1} END {print s}'` per `wc -l`.
+- **Core massimi** (impostazioni della pipeline) limita i core usati dalla pipeline; da riga di comando `--jobs N`.
+
+Quando i core non bastano, parte prima il nodo con più lavoro a valle.
+
+## Nodi remoti e container
+
+Nel campo **Esecuzione** di un nodo Comando o Script:
+
+- **su un host remoto (SSH)**: il nodo gira sull'host indicato (`utente@server` o un alias di `~/.ssh/config`), in BatchMode, quindi serve l'autenticazione a chiave. Stdin e stdout passano sulla connessione. Se il comando usa `{in}`, `{out}` o `{tmp}`, i file vengono copiati in una cartella temporanea sull'host e ritorno, in un archivio tar sulla stessa connessione: sull'host bastano `sh` e `tar`. Le variabili d'ambiente del nodo valgono sull'host.
+- **in un container**: il nodo gira con `podman` o `docker run --rm -i`. La cartella della pipeline è montata in sola lettura su `/work`, i file del nodo su `/pd`. La rete è spenta salvo **Rete abilitata**.
+
+Il risultato di un nodo remoto dipende dallo stato dell'host: valuta il flag *Non deterministico*, oppure **Congela output** per non eseguirlo a ogni modifica.
+
+## Cache e output congelati
+
+**Cache.** I risultati restano in memoria durante la sessione. Quelli dei nodi locali che impiegano almeno un quarto di secondo restano anche su disco tra una sessione e l'altra (tetto di 2 GB, durata 7 giorni). Un risultato non vale più quando cambiano la configurazione, l'input, l'eseguibile del programma o un file citato negli argomenti. I nodi remoti o in container, quelli con variabili segrete e quelli non deterministici non vanno mai su disco. Nelle impostazioni della pipeline, **Cache su disco** la attiva o disattiva e **Svuota** la cancella.
+
+**Congela output.** Per un nodo lento o remoto, **Congela output** salva l'output attuale in `.datapipe/frozen/`: i nodi a valle lavorano su quei dati e il nodo non viene più eseguito, fino a **Scongela**. Non è disponibile per un nodo il cui output non è stato conservato (run in streaming).
+
+## Export e pianificazione
+
+**Export** produce:
+
+- **Script bash**: uno script autonomo equivalente al run completo;
+- **Makefile**, **Snakemake** o **HTCondor DAGMan**: una cartella con uno script per nodo in `steps/` e il file di orchestrazione. Condizioni e unioni funzionano tramite file di stato in `work/`. DAGMan richiede un filesystem condiviso.
+
+Le variabili segrete non finiscono nei file esportati: lo script le chiede nell'ambiente.
+
+**Pianifica** genera un servizio e un timer systemd (ogni ora, ogni giorno, ogni settimana o un'espressione OnCalendar) e la riga crontab equivalente. **Installa** scrive le unità in `~/.config/systemd/user`. Si può aggiungere un indirizzo per le notifiche email, anche solo in caso di errori, e una cartella da osservare: la pipeline gira allora a ogni file nuovo.
+
+## Storico e provenance
+
+Ogni run completo viene registrato in `.datapipe/runs/<id>/`: la pipeline usata, host, utente, variabili (le segrete oscurate) e, per ogni nodo, stato, durata, comando, versione del programma, hash SHA-256 e output (fino a 16 MB).
+
+**Storico** elenca i run. Per ogni run si vedono gli output salvati, **Verifica** ricontrolla gli hash, **Confronta** mette un output a confronto con l'anteprima attuale, **Ripristina** apre la pipeline di quel run. La registrazione si disattiva nelle impostazioni della pipeline.
+
+## Variabili segrete e sicurezza
+
+**Autorizzare una pipeline.** Una pipeline è codice eseguibile. Quando apri un file, DataPipe elenca i programmi che lancia e non esegue niente finché non lo autorizzi.
+
+**Variabili segrete.** Attiva **segreta** su una variabile: il valore viene salvato nel portachiavi di sistema (Secret Service su Linux, Keychain su macOS, Credential Manager su Windows), mai nel file `.pipe.yaml`, e viene oscurato nelle anteprime e nello storico. Si può anche fornire come `DATAPIPE_SECRET_<NOME>`.
+
+**Sandbox.** Su Linux, con bubblewrap installato, l'impostazione **Sandbox** esegue i comandi dell'anteprima con il filesystem in sola lettura, una `/tmp` privata e senza rete; a scelta anche nel run completo.
+
+## Editor nel browser
+
+`datapipe serve file.pipe.yaml` apre l'editor nel browser, in ascolto solo su 127.0.0.1 con un token casuale. Si può usare su un server remoto con un tunnel SSH (`ssh -L 8080:127.0.0.1:8080 server`, poi `datapipe serve --port 8080` sul server). L'editor nel browser copre modifica, anteprima live, run completo, controllo ed export bash; storico, sweep, pianificazione e impostazioni della cache sono nell'interfaccia nativa e nella riga di comando.
+
+## Riga di comando
+
+```
+datapipe run      file.pipe.yaml [-i input] [--set var=valore]... [--sample] [--stream] [--jobs N] [--cache] [-q]
+datapipe check    file.pipe.yaml
+datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman] [-o destinazione]
+datapipe import   'cmd | cmd ...' [-o nuova.pipe.yaml]
+datapipe sweep    file.pipe.yaml --var nome --values 5,10,20|min:max:passo [--node id] [--full]
+datapipe watch    file.pipe.yaml --dir cartella [--pattern '*.log'] [--interval 10s] [--input-new]
+datapipe schedule file.pipe.yaml --every hourly|daily|weekly|OnCalendar [--install]
+datapipe history  file.pipe.yaml [--show id] [--verify id]
+datapipe cache    [--clear] [--prune]
+datapipe manual
+```
+
+`run` esce con un codice diverso da zero se un nodo fallisce. Notifiche: `--mail-to a@b,c@d`, `--mail-on error`, `--smtp host:porta --smtp-user utente` (password in `DATAPIPE_SMTP_PASSWORD`).
+
+## Scorciatoie da tastiera
+
+| Tasti | Azione |
+| --- | --- |
+| Ctrl+S / Ctrl+O | Salva / Apri |
+| Ctrl+Z, Ctrl+Maiusc+Z o Ctrl+Y | Annulla, Ripeti |
+| Ctrl+C, Ctrl+V, Ctrl+D | Copia, incolla, duplica i nodi |
+| Ctrl+A | Seleziona tutti i nodi |
+| Maiusc+clic, Maiusc+trascinamento | Aggiunge alla selezione, seleziona un'area |
+| Canc | Elimina il nodo o l'arco selezionato |
+| Ctrl+F | Cerca un nodo |
+| Ctrl+R / Ctrl+. | Run completo / Stop |
+| F1 | Questo manuale |
+
+Su macOS si usa Cmd al posto di Ctrl.
+
+## Lingua
+
+L'interfaccia segue la lingua del sistema: italiano su un sistema italiano, inglese altrimenti. Per sceglierla: impostazioni della pipeline → **Lingua** (applicata al prossimo avvio), oppure la variabile `DATAPIPE_LANG=it` o `DATAPIPE_LANG=en`. L'editor nel browser segue la lingua del browser.
+
+## Problemi frequenti
+
+- **"programma non trovato"**: il programma non è nel PATH. Indica il percorso completo, o verifica con **Controlla**.
+- **Un nodo è "parziale"**: richiede l'input completo e l'anteprima lavora su un campione. Il run completo dà il risultato reale.
+- **grep fallisce quando non trova niente**: aggiungi 1 ai codici accettati (`0, 1`).
+- **Dopo l'apertura di un file non gira niente**: la pipeline non è ancora autorizzata; attiva **Live**.
+- **Un nodo SSH fallisce con codice 255**: la connessione non è riuscita. Prova `ssh -o BatchMode=yes host true` in un terminale; serve l'autenticazione a chiave.
+- **L'output è tagliato**: nell'anteprima degli output grandi si conserva solo la parte iniziale; il run completo conserva tutto.
+- **Linux, la finestra non si apre**: mancano le librerie OpenGL, X11 o Wayland; vedi le note Linux nel README.
