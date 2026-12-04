@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -164,5 +165,30 @@ func TestInputSourceExport(t *testing.T) {
 	got := strings.ReplaceAll(string(out), " ", "")
 	if err != nil || got != strings.ReplaceAll(want, " ", "") {
 		t.Fatalf("%v\n%q\n%q", err, got, want)
+	}
+}
+
+// Stop durante l'attesa di chi scrive su una FIFO.
+func TestInputStreamCancel(t *testing.T) {
+	fifo := filepath.Join(t.TempDir(), "fifo")
+	if err := syscall.Mkfifo(fifo, 0o644); err != nil {
+		t.Skip(err)
+	}
+	p := &Pipeline{Dir: t.TempDir(), Nodes: []*Node{{ID: "i", Type: TypeInput, Source: SourceStream, Path: fifo}}}
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(300*time.Millisecond, cancel)
+	t0 := time.Now()
+	outs, _ := Run(ctx, p, Options{Mode: ModeFull}, nil)
+	if time.Since(t0) > 5*time.Second || outs["i"] == nil || outs["i"].Result.Status != StCancelled {
+		t.Fatalf("%v %+v", time.Since(t0), outs["i"])
+	}
+	// anche per un comando
+	p = &Pipeline{Dir: t.TempDir(), Nodes: []*Node{{ID: "i", Type: TypeInput, Source: SourceCommand, Program: "sleep", Args: []string{"30"}}}}
+	ctx, cancel = context.WithCancel(context.Background())
+	time.AfterFunc(300*time.Millisecond, cancel)
+	t0 = time.Now()
+	outs, _ = Run(ctx, p, Options{Mode: ModeFull}, nil)
+	if time.Since(t0) > 5*time.Second || outs["i"].Result.Status != StCancelled {
+		t.Fatalf("%v %+v", time.Since(t0), outs["i"].Result)
 	}
 }

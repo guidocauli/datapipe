@@ -11,6 +11,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 
 	"github.com/guidocauli/datapipe/engine"
 )
@@ -123,5 +124,38 @@ func TestRunUntil(t *testing.T) {
 	}
 	if !strings.Contains(a.status.Text, "n3") && !strings.Contains(a.status.Text, nodeTitle(a.p.NodeByID("n3"))) {
 		t.Fatal(a.status.Text)
+	}
+}
+
+func TestCommandRegexPattern(t *testing.T) {
+	test.NewTempApp(t)
+	a := newApp(fyne.CurrentApp(), "test")
+	t.Cleanup(a.bg.Wait)
+	n := &engine.Node{Program: "grep", Args: []string{"-A", "2", "-i", "-E", "fail(ed)?"}}
+	args := a.argsEntry(n)
+	a.commandRegexTester(n, args)
+	ovs := a.win.Canvas().Overlays().List()
+	if len(ovs) == 0 {
+		t.Fatal("tester non aperto")
+	}
+	var texts []string
+	collectEntries(ovs[len(ovs)-1], &texts)
+	if len(texts) == 0 || texts[0] != "fail(ed)?" {
+		t.Fatalf("%q", texts)
+	}
+}
+
+func collectEntries(o fyne.CanvasObject, out *[]string) {
+	switch w := o.(type) {
+	case *widget.Entry:
+		*out = append(*out, w.Text)
+	case *fyne.Container:
+		for _, c := range w.Objects {
+			collectEntries(c, out)
+		}
+	case fyne.Widget:
+		for _, c := range test.WidgetRenderer(w).Objects() {
+			collectEntries(c, out)
+		}
 	}
 }

@@ -319,7 +319,20 @@ func (a *App) wizCommand(n *engine.Node) []wizStep {
 func (a *App) commandRegexTester(n *engine.Node, args *widget.Entry) {
 	flavor, idx := flavorGrepG, -1
 	ic := false
+	skip := false
 	for i, s := range n.Args {
+		if skip { // valore di un'opzione (-A 2, -m 5, -e espressione…)
+			skip = false
+			if n.Args[i-1] == "-e" || n.Args[i-1] == "--regexp" {
+				idx = i
+			}
+			continue
+		}
+		switch s {
+		case "-A", "-B", "-C", "-m", "-e", "-f", "--regexp", "--file", "--max-count":
+			skip = true
+			continue
+		}
 		switch {
 		case s == "-E" || s == "--extended-regexp" || strings.HasPrefix(s, "-") && !strings.HasPrefix(s, "--") && strings.Contains(s, "E"):
 			flavor = flavorGrepE
