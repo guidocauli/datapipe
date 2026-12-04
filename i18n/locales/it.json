@@ -574,7 +574,7 @@
  "gui.logic.regex": "Espressione",
  "gui.logic.regex_help": "ERE POSIX (come in awk e grep -E): la chiave è la corrispondenza più lunga a sinistra; le righe senza corrispondenza si ignorano. Con Ignora maiuscole scrivere l'espressione in minuscolo.",
  "gui.logic.sep": "Separatore",
- "gui.logic.sep_help": "Stringa letterale tra i campi (es. , ; :); vuoto = sequenze di spazi e tabulazioni.",
+ "gui.logic.sep_help": "Stringa letterale tra i campi (es. , ; :, \\t per la tabulazione); vuoto = sequenze di spazi e tabulazioni.",
  "gui.logic.sep_ph": "spazi",
  "gui.logic.trim": "Togli spazi",
  "gui.logic.trim_help": "Toglie spazi e tabulazioni all'inizio e alla fine della chiave.",

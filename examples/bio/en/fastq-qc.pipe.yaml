@@ -1,0 +1,174 @@
+# DataPipe — bioinformatics example: quality control of FASTQ reads with seqkit
+# (micromamba environment "datapipe-bio", see environment.yml). Filters by length and
+# average quality, compares the statistics before and after, checks the share of reads
+# kept and computes the GC distribution. Synthetic data.
+datapipe: 1
+name: "FASTQ quality control"
+vars:
+  - name: env
+    value: "datapipe-bio"
+  - name: min_len
+    value: "50"
+    min: 20
+    max: 150
+    step: 5
+  - name: min_qual
+    value: "20"
+    min: 5
+    max: 40
+    step: 1
+  - name: min_kept
+    value: "70"
+    min: 10
+    max: 100
+    step: 5
+nodes:
+  - id: reads
+    type: input
+    label: "reads.fastq"
+    pos: [40, 40]
+    source: "file"
+    path: "../data/reads.fastq"
+  - id: raw
+    type: command
+    label: "Statistics (raw)"
+    pos: [330, 40]
+    program: "micromamba"
+    args: ["run", "-n", "{var:env}", "seqkit", "stats", "-T", "-a"]
+    flags: ["full_input"]
+  - id: filt
+    type: command
+    label: "Length and quality filter"
+    pos: [330, 204]
+    program: "micromamba"
+    args: ["run", "-n", "{var:env}", "seqkit", "seq", "-m", "{var:min_len}", "-Q", "{var:min_qual}"]
+  - id: fstats
+    type: command
+    label: "Statistics (filtered)"
+    pos: [620, 204]
+    program: "micromamba"
+    args: ["run", "-n", "{var:env}", "seqkit", "stats", "-T", "-a"]
+    flags: ["full_input"]
+  - id: stats
+    type: merge
+    label: "Before and after"
+    pos: [910, 122]
+    mode: "concat"
+    inputs: 2
+  - id: kept
+    type: script
+    label: "Reads kept"
+    pos: [1200, 122]
+    lang: "python"
+    flags: ["full_input"]
+    code: |
+      import sys
+
+      rows = [l.rstrip("\n").split("\t") for l in sys.stdin if l.strip()]
+      head = rows[0]
+      data = [dict(zip(head, r)) for r in rows if r[0] != "file"]
+      raw, filt = data[0], data[1]
+      pct = 100 * int(filt["num_seqs"]) / int(raw["num_seqs"])
+      print("kept_pct\t%.1f" % pct)
+      for k in ("num_seqs", "sum_len", "avg_len", "Q20(%)", "Q30(%)", "GC(%)"):
+          print("%s\t%s\t%s" % (k, raw[k], filt[k]))
+  - id: low
+    type: condition
+    label: "Kept below the threshold?"
+    pos: [1490, 122]
+    test: "command"
+    program: "awk"
+    args: ["-v", "m={var:min_kept}", "NR == 1 { exit !($2 < m) }"]
+  - id: warn
+    type: command
+    label: "Warning"
+    pos: [1780, 122]
+    program: "sed"
+    args: ["1i WARNING: the filter discards too many reads"]
+  - id: good
+    type: command
+    label: "Filter acceptable"
+    pos: [1780, 286]
+    program: "sed"
+    args: ["1i Quality filter acceptable"]
+  - id: verdict
+    type: merge
+    label: "Verdict"
+    pos: [2070, 204]
+    mode: "first"
+    inputs: 2
+  - id: gc
+    type: command
+    label: "GC and length per read"
+    pos: [620, 368]
+    program: "micromamba"
+    args: ["run", "-n", "{var:env}", "seqkit", "fx2tab", "-n", "-i", "-l", "-g"]
+  - id: hist
+    type: script
+    label: "GC distribution"
+    pos: [910, 368]
+    lang: "python"
+    flags: ["full_input"]
+    code: |
+      import sys
+      from collections import Counter
+
+      bins, n = Counter(), 0
+      for line in sys.stdin:
+          f = line.split("\t")
+          if len(f) >= 3:
+              bins[int(float(f[2]) // 5 * 5)] += 1
+              n += 1
+      print("GC(%)    reads")
+      top = max(bins.values()) if bins else 1
+      for b in sorted(bins):
+          print("%3d-%-3d %6d %s" % (b, b + 4, bins[b], "#" * round(30 * bins[b] / top)))
+  - id: t_report_in2
+    type: command
+    label: "Title: seqkit statistics before and after the filter"
+    pos: [1200, 286]
+    program: "sed"
+    args: ["1i == seqkit statistics before and after the filter =="]
+  - id: t_report_in3
+    type: command
+    label: "Title: GC distribution of the filtered reads"
+    pos: [1200, 450]
+    program: "sed"
+    args: ["1i == GC distribution of the filtered reads =="]
+  - id: report
+    type: merge
+    label: "Report"
+    pos: [2360, 313]
+    mode: "concat"
+    inputs: 3
+  - id: outr
+    type: output
+    label: "Save report"
+    pos: [2650, 313]
+    path: "{dir}/results/fastq-qc-report.txt"
+  - id: outq
+    type: output
+    label: "Save filtered reads"
+    pos: [620, 532]
+    path: "{dir}/results/reads.filtered.fastq"
+edges:
+  - [reads.out, raw.in]
+  - [reads.out, filt.in]
+  - [filt.out, fstats.in]
+  - [raw.out, stats.in1]
+  - [fstats.out, stats.in2]
+  - [stats.out, kept.in]
+  - [kept.out, low.in]
+  - [low.true, warn.in]
+  - [low.false, good.in]
+  - [warn.out, verdict.in1]
+  - [good.out, verdict.in2]
+  - [filt.out, gc.in]
+  - [gc.out, hist.in]
+  - [verdict.out, report.in1]
+  - [stats.out, t_report_in2.in]
+  - [hist.out, t_report_in3.in]
+  - [report.out, outr.in]
+  - [filt.out, outq.in]
+  - [t_report_in2.out, report.in2]
+  - [t_report_in3.out, report.in3]

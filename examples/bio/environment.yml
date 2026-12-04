@@ -1,0 +1,14 @@
+# DataPipe — Guido Cauli <guido.cauli@gmail.com>
+# Environment for the bioinformatics examples / ambiente per gli esempi bioinformatici:
+#   micromamba create -f environment.yml
+name: datapipe-bio
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - pandas
+  - numpy
+  - seqkit
+  - samtools
+  - bcftools

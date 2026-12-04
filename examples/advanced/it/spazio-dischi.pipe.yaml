@@ -1,0 +1,56 @@
+# DataPipe — esempio avanzato: input generato da un comando (df) e soglia regolabile.
+# Il risultato dipende dalla macchina: il nodo di input è marcato non deterministico.
+datapipe: 1
+name: "Spazio sui dischi"
+vars:
+  - name: threshold
+    value: "80"
+    min: 10
+    max: 100
+    step: 5
+nodes:
+  - id: df
+    type: input
+    label: "df -P -k"
+    pos: [40, 40]
+    source: "command"
+    program: "df"
+    args: ["-P", "-k"]
+    flags: ["nondeterministic"]
+  - id: full
+    type: command
+    label: "Oltre la soglia"
+    pos: [330, 40]
+    program: "awk"
+    args: ["-v", "t={var:threshold}", "NR > 1 { p = $5; sub(/%/, \"\", p); if (p + 0 >= t) printf \"%-30s %4s%%  %s\\n\", $6, p, $1 }"]
+  - id: ok
+    type: condition
+    label: "Tutto sotto la soglia?"
+    pos: [620, 40]
+    test: "empty"
+  - id: good
+    type: command
+    label: "Nessun problema"
+    pos: [910, 40]
+    program: "echo"
+    args: ["Tutti i filesystem sono sotto la soglia."]
+    input: "none"
+  - id: bad
+    type: command
+    label: "Allarme"
+    pos: [910, 204]
+    program: "sed"
+    args: ["1i Filesystem oltre la soglia:"]
+  - id: res
+    type: merge
+    label: "Esito"
+    pos: [1200, 122]
+    mode: "first"
+    inputs: 2
+edges:
+  - [df.out, full.in]
+  - [full.out, ok.in]
+  - [ok.true, good.in]
+  - [ok.false, bad.in]
+  - [good.out, res.in1]
+  - [bad.out, res.in2]

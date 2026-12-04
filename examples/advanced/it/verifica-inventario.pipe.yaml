@@ -1,0 +1,112 @@
+# DataPipe — esempio avanzato: confronto tra l'inventario dei server e il sistema di
+# monitoraggio con le porte logiche (chiave: il nome host, senza distinguere le
+# maiuscole e senza spazi). Il riepilogo JSON è prodotto da uno script Python.
+datapipe: 1
+name: "Verifica dell'inventario"
+nodes:
+  - id: inv
+    type: input
+    label: "Inventario (CSV)"
+    pos: [40, 40]
+    source: "file"
+    path: "../data/inventory.csv"
+  - id: mon
+    type: input
+    label: "Monitoraggio (CSV)"
+    pos: [40, 182]
+    source: "file"
+    path: "../data/monitoring.csv"
+  - id: invb
+    type: command
+    label: "Senza intestazione"
+    pos: [330, 40]
+    program: "tail"
+    args: ["-n", "+2"]
+  - id: monb
+    type: command
+    label: "Senza intestazione "
+    pos: [330, 204]
+    program: "tail"
+    args: ["-n", "+2"]
+  - id: both
+    type: logic
+    label: "Monitorati"
+    pos: [620, 122]
+    logic_op: "intersect"
+    inputs: 2
+    key: "fields"
+    key_fields: "1"
+    key_sep: ","
+    ignore_case: true
+    trim: true
+  - id: missing
+    type: logic
+    label: "Non monitorati"
+    pos: [620, 286]
+    logic_op: "diff"
+    inputs: 2
+    key: "fields"
+    key_fields: "1"
+    key_sep: ","
+    ignore_case: true
+    trim: true
+  - id: stale
+    type: logic
+    label: "Fuori inventario"
+    pos: [620, 450]
+    logic_op: "diff"
+    inputs: 2
+    key: "fields"
+    key_fields: "1"
+    key_sep: ","
+    ignore_case: true
+    trim: true
+  - id: down
+    type: command
+    label: "Non attivi"
+    pos: [620, 614]
+    program: "awk"
+    args: ["-F", ",", "$2 != \"up\""]
+  - id: summary
+    type: script
+    label: "Riepilogo JSON"
+    pos: [910, 368]
+    lang: "python"
+    input: "none"
+    inputs: 4
+    args: ["{in}", "{in2}", "{in3}", "{in4}"]
+    code: |
+      import json
+      import sys
+
+      def rows(path):
+          with open(path) as f:
+              return [l.rstrip("\n").split(",") for l in f if l.strip()]
+
+      monitored, missing, stale, down = (rows(p) for p in sys.argv[1:5])
+      print(json.dumps({
+          "monitored": len(monitored),
+          "not_monitored": sorted(r[0] for r in missing),
+          "not_in_inventory": sorted(r[0].strip().lower() for r in stale),
+          "not_up": {r[0].strip().lower(): r[1] for r in down},
+      }, indent=2, sort_keys=True))
+  - id: out
+    type: output
+    label: "Salva riepilogo"
+    pos: [1200, 368]
+    path: "{dir}/results/inventory-summary.json"
+edges:
+  - [inv.out, invb.in]
+  - [mon.out, monb.in]
+  - [invb.out, both.in1]
+  - [monb.out, both.in2]
+  - [invb.out, missing.in1]
+  - [monb.out, missing.in2]
+  - [monb.out, stale.in1]
+  - [invb.out, stale.in2]
+  - [monb.out, down.in]
+  - [both.out, summary.in]
+  - [missing.out, summary.in2]
+  - [stale.out, summary.in3]
+  - [down.out, summary.in4]
+  - [summary.out, out.in]

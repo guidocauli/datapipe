@@ -1,0 +1,32 @@
+##gff-version 3
+##sequence-region chr1 1 12000
+##sequence-region chr2 1 8000
+##sequence-region plasmid1 1 3000
+chr1	synthetic	gene	200	996	.	+	.	ID=gene001;Name=dpA001
+chr1	synthetic	CDS	200	996	.	+	0	Parent=gene001
+chr1	synthetic	gene	1624	2598	.	+	.	ID=gene002;Name=dpA002
+chr1	synthetic	CDS	1624	2598	.	+	0	Parent=gene002
+chr1	synthetic	gene	3013	4211	.	+	.	ID=gene003;Name=dpA003
+chr1	synthetic	CDS	3013	4211	.	+	0	Parent=gene003
+chr1	synthetic	gene	5072	6044	.	-	.	ID=gene004;Name=dpA004
+chr1	synthetic	CDS	5072	6044	.	-	0	Parent=gene004
+chr1	synthetic	gene	6814	7235	.	+	.	ID=gene005;Name=dpA005
+chr1	synthetic	CDS	6814	7235	.	+	0	Parent=gene005
+chr1	synthetic	gene	7921	8569	.	+	.	ID=gene006;Name=dpA006
+chr1	synthetic	CDS	7921	8569	.	+	0	Parent=gene006
+chr1	synthetic	gene	8986	10332	.	+	.	ID=gene007;Name=dpA007
+chr1	synthetic	CDS	8986	10332	.	+	0	Parent=gene007
+chr1	synthetic	gene	10631	11826	.	-	.	ID=gene008;Name=dpA008
+chr1	synthetic	CDS	10631	11826	.	-	0	Parent=gene008
+chr2	synthetic	gene	200	962	.	+	.	ID=gene009;Name=dpB009
+chr2	synthetic	CDS	200	962	.	+	0	Parent=gene009
+chr2	synthetic	gene	1161	2578	.	-	.	ID=gene010;Name=dpB010
+chr2	synthetic	CDS	1161	2578	.	-	0	Parent=gene010
+chr2	synthetic	gene	2939	4426	.	+	.	ID=gene011;Name=dpB011
+chr2	synthetic	CDS	2939	4426	.	+	0	Parent=gene011
+chr2	synthetic	gene	4941	5670	.	+	.	ID=gene012;Name=dpB012
+chr2	synthetic	CDS	4941	5670	.	+	0	Parent=gene012
+chr2	synthetic	gene	6255	7188	.	+	.	ID=gene013;Name=dpB013
+chr2	synthetic	CDS	6255	7188	.	+	0	Parent=gene013
+plasmid1	synthetic	gene	200	1668	.	-	.	ID=gene014;Name=dpP014
+plasmid1	synthetic	CDS	200	1668	.	-	0	Parent=gene014

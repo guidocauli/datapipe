@@ -1,0 +1,15 @@
+hostname,ip,os,owner
+web01,10.10.1.10,Debian 13,ops
+web02,10.10.1.11,AlmaLinux 8.10,dev
+web03,10.10.1.12,AlmaLinux 8.10,data
+db01,10.10.1.13,AlmaLinux 8.10,ops
+db02,10.10.1.14,AlmaLinux 8.10,ops
+cache01,10.10.1.15,AlmaLinux 9.5,data
+mq01,10.10.1.16,Ubuntu 24.04,dev
+build01,10.10.1.17,Ubuntu 24.04,ops
+build02,10.10.2.18,AlmaLinux 9.5,data
+ldap01,10.10.2.19,AlmaLinux 9.5,data
+ldap02,10.10.2.20,AlmaLinux 9.5,ops
+mon01,10.10.2.21,AlmaLinux 8.10,data
+backup01,10.10.2.22,AlmaLinux 9.5,data
+proxy01,10.10.2.23,Ubuntu 24.04,ops

@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -78,14 +79,16 @@ func newRunID(t time.Time) string {
 	return t.Format("20060102-150405") + "-" + hex.EncodeToString(b)
 }
 
+var badVersionOut = regexp.MustCompile(`(?i)illegal option|invalid option|unrecognized option|unknown option|not recognized|usage:`)
+
 // toolVersion prova --version e restituisce la prima riga non vuota.
 func toolVersion(prog string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	for _, flag := range []string{"--version", "-V"} {
 		out, err := exec.CommandContext(ctx, prog, flag).CombinedOutput()
-		if err != nil && len(out) == 0 {
-			continue
+		if err != nil && (len(out) == 0 || badVersionOut.Match(out)) {
+			continue // opzione non riconosciuta (dash: "Illegal option --")
 		}
 		for _, l := range strings.Split(string(out), "\n") {
 			if l = strings.TrimSpace(l); l != "" {

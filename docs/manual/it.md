@@ -8,6 +8,18 @@ Mentre modifichi, DataPipe esegue la pipeline su un **campione** dell'input e mo
 
 Una pipeline si salva come file `.pipe.yaml` leggibile, che si può versionare con git, eseguire da riga di comando, pianificare, oppure esportare come script bash o come passi per make, Snakemake e HTCondor DAGMan.
 
+### Concetti
+
+- **Nodo**: un passo della pipeline (un programma, uno script, un costrutto). Ha un identificatore (`id`), un'etichetta e una posizione nel canvas.
+- **Porta**: un punto di ingresso (a sinistra) o di uscita (a destra) di un nodo. Un nodo Comando ha l'ingresso `in` e le uscite `out` (stdout) ed `err` (stderr).
+- **Arco**: collega una porta di uscita a una porta di ingresso; i dati scorrono lungo l'arco. Un'uscita può alimentare più ingressi, mentre un ingresso riceve un solo arco.
+- **Campione**: la parte iniziale dell'input usata dall'anteprima live.
+- **Run completo**: l'esecuzione sull'input intero, che scrive i file dei nodi Output e registra il run nello storico.
+- **Ramo**: la parte di pipeline a valle di un'uscita *vero* o *falso* di una Condizione; un ramo non attivo viene saltato.
+- **Variabile**: un valore con nome (`{var:nome}`) usato negli argomenti, modificabile dal pannello, da `--set` e dagli sweep.
+
+La pipeline è un grafo aciclico: i nodi girano nell'ordine delle dipendenze, quelli indipendenti in parallelo.
+
 ## Installazione
 
 - **Debian e Ubuntu**: `sudo apt install ./datapipe_<versione>_amd64.deb`.
@@ -18,6 +30,18 @@ Una pipeline si salva come file `.pipe.yaml` leggibile, che si può versionare c
 - **macOS**: apri `datapipe-macos.dmg` e trascina DataPipe in Applicazioni. La prima volta usa clic destro → Apri, perché l'app non è notarizzata.
 
 Dopo l'installazione DataPipe è nel menu delle applicazioni, con la sua icona. Su Linux anche il binario del pacchetto portabile, avviato senza installarlo, registra al primo avvio la voce del menu e l'icona per l'utente (in `~/.local/share`); la voce segue il programma se viene spostato e lascia il posto a quella del pacchetto se lo si installa. `DATAPIPE_NO_DESKTOP_ENTRY=1` disattiva la registrazione. Su Linux i file `.pipe.yaml` si aprono in DataPipe con un doppio clic. I programmi usati dai nodi (grep, python…) sono quelli installati nel sistema: DataPipe non li include.
+
+### Librerie di sistema su Linux
+
+I pacchetti `.deb`, `.rpm` e Arch installano da soli le dipendenze. Per il pacchetto portabile servono le librerie grafiche (OpenGL, X11 o Wayland), normalmente già presenti su un desktop:
+
+- **Debian / Ubuntu**: `sudo apt install libgl1 libxcursor1 libxrandr2 libxinerama1 libxi6 libxxf86vm1 libwayland-client0 libxkbcommon0`
+- **RedHat / Fedora / AlmaLinux**: `sudo dnf install mesa-libGL libXcursor libXrandr libXinerama libXi libXxf86vm libwayland-client libxkbcommon`
+- **Arch**: `sudo pacman -S mesa libxcursor libxrandr libxinerama libxi libxxf86vm wayland libxkbcommon`
+
+Facoltativi: `bubblewrap` (sandbox dell'anteprima), `podman` o `docker` (nodi in container), `openssh` (nodi remoti), un provider Secret Service come gnome-keyring o KeePassXC (variabili segrete), `gawk` (porte logiche nell'export bash). La sola riga di comando (`run`, `check`, `export`…) non richiede librerie grafiche.
+
+Per compilare DataPipe dai sorgenti servono Go, gcc e le librerie di sviluppo elencate nelle note Linux del README.
 
 ## Primi passi
 
@@ -56,9 +80,12 @@ La riga di stato in alto a destra riporta l'esito dell'ultima esecuzione; l'indi
 | **Sotto-pipeline** | Usa un altro file `.pipe.yaml` come un solo nodo. |
 | **Output** | Scrive i dati in un file, solo nel run completo. |
 
-**Wizard.** Con un clic su un tipo della palette si apre un breve wizard: pochi passi con le scelte principali del nodo (per l'Input la sorgente, per la Condizione il test, per la Porta logica l'operazione e la chiave…), un riepilogo e **Crea**. **Senza wizard** aggiunge il nodo direttamente; togliendo la spunta **Usa il wizard** (o nelle impostazioni della pipeline, **Wizard per i nuovi nodi**) la palette aggiunge sempre i nodi senza wizard.
+### Wizard
 
-**Sorgenti dell'Input.**
+Con un clic su un tipo della palette si apre un breve wizard: pochi passi con le scelte principali del nodo (per l'Input la sorgente, per la Condizione il test, per la Porta logica l'operazione e la chiave…), un riepilogo e **Crea**. **Senza wizard** aggiunge il nodo direttamente; togliendo la spunta **Usa il wizard** (o nelle impostazioni della pipeline, **Wizard per i nuovi nodi**) la palette aggiunge sempre i nodi senza wizard.
+
+### Sorgenti dell'Input
+
 
 - **File**: un file; i percorsi relativi partono dalla cartella della pipeline.
 - **Testo incollato**: testo scritto nel nodo.
@@ -67,9 +94,13 @@ La riga di stato in alto a destra riporta l'esito dell'ultima esecuzione; l'indi
 
 Per comandi e stream, **Righe max**, **Byte max** e **Secondi max** fermano la lettura al primo limite raggiunto: la fine per un limite è normale, non un errore, quindi si possono leggere anche comandi senza fine come `tail -f`. Un device a caratteri non finisce mai: nel run completo serve almeno un limite. Nell'anteprima valgono anche i limiti del campione e il timeout dell'anteprima, e il risultato è marcato come campione. Uno stream non va mai in cache. Nel wizard, **Prova** legge subito un breve campione. Per configurare una porta seriale prima di leggerla si usa un comando: `sh -c 'stty -F /dev/ttyUSB0 115200 raw; cat /dev/ttyUSB0'` con un limite.
 
-**Porte.** I dati entrano da sinistra (`in`, `in2`…) ed escono da destra. I nodi Comando e Script hanno due uscite: `stdout` e `stderr`. La Condizione ha `vero` e `falso`.
+### Porte
 
-**Nodo Comando.** Il programma si cerca nel PATH o si indica con il percorso; il campo suggerisce i programmi installati. Gli argomenti si scrivono come in bash, virgolette comprese, ma senza shell: per pipe, redirezioni e glob serve un nodo Script. Altre impostazioni:
+I dati entrano da sinistra (`in`, `in2`…) ed escono da destra. I nodi Comando e Script hanno due uscite: `stdout` e `stderr`. La Condizione ha `vero` e `falso`.
+
+### Nodo Comando
+
+Il programma si cerca nel PATH o si indica con il percorso; il campo suggerisce i programmi installati. Gli argomenti si scrivono come in bash, virgolette comprese, ma senza shell: per pipe, redirezioni e glob serve un nodo Script. Altre impostazioni:
 
 - **Ingresso**: `stdin` (i dati arrivano sullo standard input), `file {in}` (i dati vanno in un file il cui percorso sostituisce `{in}` negli argomenti) oppure nessuno.
 - **Uscita**: `stdout`, oppure `file {out}` quando il programma scrive in un file indicato negli argomenti.
@@ -77,7 +108,8 @@ Per comandi e stream, **Righe max**, **Byte max** e **Secondi max** fermano la l
 - **Ingressi**: quante porte di ingresso ha il nodo (per programmi come `diff` o `join`).
 - **Timeout**: secondi dopo i quali l'anteprima ferma il programma.
 
-**Flag dei nodi.**
+### Flag dei nodi
+
 
 - **Effetti collaterali**: il nodo scrive, cancella o usa la rete. Non gira mai nell'anteprima live, solo nel run completo.
 - **Non deterministico**: il risultato cambia da un'esecuzione all'altra (date, numeri casuali, rete). Il nodo non va mai in cache.
@@ -114,7 +146,8 @@ Il **run completo** (▶ Run completo, Ctrl+R) elabora l'input intero, esegue i 
 
 Lo **stato dei nodi** compare nella loro intestazione: *ok*, *errore*, *saltato* (il suo ramo non è attivo), *bloccato* (è fallito un nodo a monte), *in attesa* (effetti collaterali, solo nel run completo), *cache*, *parziale*, *congelato*.
 
-**Schede dell'anteprima.**
+### Schede dell'anteprima
+
 
 - **Output**: l'output, con vista a tabella per CSV/TSV, ad albero per JSON e colori per i log.
 - **Testo**: l'output semplice.
@@ -188,9 +221,13 @@ Il risultato di un nodo remoto dipende dallo stato dell'host: valuta il flag *No
 
 ## Cache e output congelati
 
-**Cache.** I risultati restano in memoria durante la sessione. Quelli dei nodi locali che impiegano almeno un quarto di secondo restano anche su disco tra una sessione e l'altra (tetto di 2 GB, durata 7 giorni). Un risultato non vale più quando cambiano la configurazione, l'input, l'eseguibile del programma o un file citato negli argomenti. I nodi remoti o in container, quelli con variabili segrete e quelli non deterministici non vanno mai su disco. Nelle impostazioni della pipeline, **Cache su disco** la attiva o disattiva e **Svuota** la cancella.
+### Cache
 
-**Congela output.** Per un nodo lento o remoto, **Congela output** salva l'output attuale in `.datapipe/frozen/`: i nodi a valle lavorano su quei dati e il nodo non viene più eseguito, fino a **Scongela**. Non è disponibile per un nodo il cui output non è stato conservato (run in streaming).
+I risultati restano in memoria durante la sessione. Quelli dei nodi locali che impiegano almeno un quarto di secondo restano anche su disco tra una sessione e l'altra (tetto di 2 GB, durata 7 giorni). Un risultato non vale più quando cambiano la configurazione, l'input, l'eseguibile del programma o un file citato negli argomenti. I nodi remoti o in container, quelli con variabili segrete e quelli non deterministici non vanno mai su disco. Nelle impostazioni della pipeline, **Cache su disco** la attiva o disattiva e **Svuota** la cancella.
+
+### Congela output
+
+Per un nodo lento o remoto, **Congela output** salva l'output attuale in `.datapipe/frozen/`: i nodi a valle lavorano su quei dati e il nodo non viene più eseguito, fino a **Scongela**. Non è disponibile per un nodo il cui output non è stato conservato (run in streaming).
 
 ## Export e pianificazione
 
@@ -243,11 +280,17 @@ Ogni run completo viene registrato in `.datapipe/runs/<id>/`: la pipeline usata,
 
 ## Variabili segrete e sicurezza
 
-**Autorizzare una pipeline.** Una pipeline è codice eseguibile. Quando apri un file, DataPipe elenca i programmi che lancia e non esegue niente finché non lo autorizzi.
+### Autorizzare una pipeline
 
-**Variabili segrete.** Attiva **segreta** su una variabile: il valore viene salvato nel portachiavi di sistema (Secret Service su Linux, Keychain su macOS, Credential Manager su Windows), mai nel file `.pipe.yaml`, e viene oscurato nelle anteprime e nello storico. Si può anche fornire come `DATAPIPE_SECRET_<NOME>`.
+Una pipeline è codice eseguibile. Quando apri un file, DataPipe elenca i programmi che lancia e non esegue niente finché non lo autorizzi.
 
-**Sandbox.** Su Linux, con bubblewrap installato, l'impostazione **Sandbox** esegue i comandi dell'anteprima con il filesystem in sola lettura, una `/tmp` privata e senza rete; a scelta anche nel run completo.
+### Variabili segrete
+
+Attiva **segreta** su una variabile: il valore viene salvato nel portachiavi di sistema (Secret Service su Linux, Keychain su macOS, Credential Manager su Windows), mai nel file `.pipe.yaml`, e viene oscurato nelle anteprime e nello storico. Si può anche fornire come `DATAPIPE_SECRET_<NOME>`.
+
+### Sandbox
+
+Su Linux, con bubblewrap installato, l'impostazione **Sandbox** esegue i comandi dell'anteprima con il filesystem in sola lettura, una `/tmp` privata e senza rete; a scelta anche nel run completo.
 
 ## Editor nel browser
 
@@ -270,6 +313,276 @@ datapipe manual
 ```
 
 `run` esce con un codice diverso da zero se un nodo fallisce. Notifiche: `--mail-to a@b,c@d`, `--mail-on error`, `--smtp host:porta --smtp-user utente` (password in `DATAPIPE_SMTP_PASSWORD`).
+
+I comandi principali, uno per uno:
+
+### run
+
+Esegue la pipeline senza interfaccia e scrive su stdout i dati dei nodi finali (o del nodo di `--until`), su stderr l'esito di ogni nodo.
+
+- `-i file`: usa questo file come sorgente del primo nodo Input.
+- `--set nome=valore`: cambia una variabile (si può ripetere).
+- `--sample`: esegue come l'anteprima (campione, senza effetti collaterali, senza scrivere Output).
+- `--stream`: le catene lineari di comandi girano come una pipe di sistema, senza conservare gli output intermedi.
+- `--jobs N`: core usabili. `--cache`: usa la cache su disco. `-q`: niente esito per nodo.
+- `--until id`: solo il nodo indicato e quelli da cui dipende; il run non va nello storico.
+
+```
+datapipe run examples/it/accessi-falliti.pipe.yaml --set soglia=5
+datapipe run analisi.pipe.yaml -i nuovi-dati.csv --jobs 8 -q > risultato.txt
+```
+
+### check
+
+Controlla, senza eseguire niente, che programmi, interpreti, file di input e cartelle esistano, e segnala i problemi di validazione (porte non collegate, cicli, campi mancanti). Se trova problemi esce con un codice diverso da zero.
+
+### export
+
+Genera uno script bash (`--format bash`, il default), una cartella di passi per make, Snakemake o HTCondor DAGMan, oppure un workflow Galaxy. `-o` indica il file o la cartella di destinazione.
+
+### import
+
+Trasforma un comando di shell con pipe in una pipeline: `datapipe import 'zcat access.log.gz | grep -v bot | awk "{print \$1}" | sort | uniq -c' -o ip.pipe.yaml`.
+
+### sweep
+
+Esegue la pipeline per più valori di una variabile e mostra uno accanto all'altro gli output di un nodo (`--node id`). `--values` accetta un elenco (`5,10,20`) o un intervallo `min:max:passo`; `--full` usa l'input intero invece del campione.
+
+### watch e schedule
+
+`watch` osserva una cartella ed esegue la pipeline quando compare o cambia un file che corrisponde a `--pattern`; con `--input-new` il file nuovo diventa l'input. `schedule` genera un servizio e un timer systemd e la riga crontab; con `--install` installa le unità per l'utente.
+
+### history, cache, manual
+
+`history` elenca i run registrati, `--show id` ne mostra i dettagli e `--verify id` ricontrolla gli hash degli output. `cache --prune` toglie le voci scadute e `cache --clear` svuota la cache su disco. `manual` stampa questo manuale (`--lang it|en`).
+
+## Formato del file .pipe.yaml
+
+Una pipeline è un file YAML. DataPipe lo legge e lo riscrive mantenendo l'ordine dei campi; i campi vuoti o con il valore predefinito si omettono.
+
+### Struttura
+
+```
+datapipe: 1              # versione del formato
+name: "Rapporto"         # nome mostrato nella finestra
+settings:                # facoltativo
+  sample_lines: 1000
+vars:                    # facoltativo
+  - name: soglia
+    value: "10"
+    min: 1
+    max: 100
+    step: 1
+nodes:
+  - id: log
+    type: input
+    label: "access.log"
+    pos: [40, 120]
+    path: "access.log"
+  - id: err
+    type: command
+    pos: [320, 120]
+    program: grep
+    args: ["-c", " 5[0-9][0-9] "]
+    ok_codes: [0, 1]
+edges:
+  - [log.out, err.in]
+```
+
+### Impostazioni (settings)
+
+| Campo | Significato |
+| --- | --- |
+| `sample_lines`, `sample_kb` | dimensione del campione dell'anteprima (default 1000 righe, 1024 KB) |
+| `preview_timeout` | secondi massimi di un nodo nell'anteprima (default 10) |
+| `sandbox` | `preview` (solo anteprima) o `always` (anche run completo); richiede bubblewrap |
+| `max_cpus` | core usabili dalla pipeline (0 = tutti) |
+| `stream` | run completo in streaming per le catene lineari |
+| `no_history` | non registrare i run completi nello storico |
+
+### Variabili (vars)
+
+Ogni variabile ha `name` e `value` (sempre una stringa). `min`, `max` e `step` la rendono numerica, con un cursore nel pannello. `secret: true` la rende segreta: il valore non si scrive nel file ma nel portachiavi.
+
+### Campi comuni dei nodi
+
+| Campo | Significato |
+| --- | --- |
+| `id` | identificatore unico, usato negli archi e da `--until` |
+| `type` | `input`, `command`, `script`, `condition`, `merge`, `logic`, `foreach`, `subpipeline`, `output` |
+| `label` | etichetta mostrata nel canvas |
+| `pos` | posizione `[x, y]` nel canvas |
+| `flags` | `effects`, `nondeterministic`, `full_input` |
+| `env` | variabili d'ambiente del programma (`NOME: valore`) |
+| `timeout` | secondi massimi nell'anteprima, per questo nodo |
+| `frozen`, `frozen_file` | output congelato e file che lo contiene |
+
+### Campi per tipo
+
+| Tipo | Campi |
+| --- | --- |
+| `input` | `source` (`file`, `text`, `command`, `stream`), `path`, `text`, `program` e `args` (sorgente comando), `limit_lines`, `limit_bytes`, `limit_seconds`, `ok_codes`, `crlf_to_lf` |
+| `command` | `program`, `args`, `input` (`stdin`, `file`, `none`), `output` (`stdout`, `file`), `ok_codes`, `inputs`, `cpus`, `parallel`, `reduce`, `host`, `ssh_command`, `container`, `runtime`, `container_network` |
+| `script` | come `command`, più `lang` (`bash`, `sh`, `python`, `powershell`, `node`, `perl`, `ruby`), `interpreter`, `code` |
+| `condition` | `test` (`regex`, `exitcode`, `lines`, `empty`, `command`), `pattern`, `op` (`==`, `!=`, `<`, `<=`, `>`, `>=`), `value`, `program` e `args` (test comando) |
+| `merge` | `mode` (`first`, `concat`), `inputs` |
+| `logic` | `logic_op` (`union`, `intersect`, `diff`, `xor`, `atleast`), `inputs`, `min_count`, `key` (`line`, `fields`, `regex`), `key_fields`, `key_sep`, `key_regex`, `ignore_case`, `trim`, `keep_dups` |
+| `foreach` | `split` (`lines`, `blocks`, `files`), `glob`, `body` (`command`, `script`, `pipeline`), `workers`, più i campi del corpo |
+| `subpipeline` | `pipeline` (percorso del file), `output_node`, `set_vars` |
+| `output` | `path` |
+
+Negli argomenti lunghi o con virgolette conviene la forma YAML a elenco (`args: ["-F", "\t", "$3 > 10"]`); il codice degli script si scrive come blocco `|`.
+
+### Archi e porte
+
+Un arco è una coppia `[nodo.porta, nodo.porta]`, dall'uscita all'ingresso. Le porte:
+
+| Nodo | Ingressi | Uscite |
+| --- | --- | --- |
+| Input | nessuno | `out` |
+| Comando, Script, Per ogni, Sotto-pipeline | `in`, `in2`… (secondo `inputs`) | `out`, `err` |
+| Condizione | `in` | `true`, `false` |
+| Unione, Porta logica | `in1`, `in2`… | `out` |
+| Output | `in` | nessuna |
+
+Un nodo con `input: none` non riceve dati su stdin, ma può comunque avere ingressi da usare come file con `{in}`, `{in2}`…: è il modo di dare più file a uno script (vedi gli esempi avanzati).
+
+## Esempi
+
+Gli esempi sono nella cartella `examples` del pacchetto, in due versioni identiche nella struttura: `it` (nomi e testi in italiano) ed `en` (in inglese). I risultati non cambiano tra le due lingue.
+
+### Esempi di base
+
+| File | Cosa mostra |
+| --- | --- |
+| `it/accessi-falliti.pipe.yaml` | da un log SSH agli IP con più accessi falliti; variabile `soglia` con cursore |
+| `it/riepilogo-log.pipe.yaml` | *Per ogni* sui file `*.log` della cartella e riepilogo finale |
+| `it/confronto-config.pipe.yaml` | `diff` con due ingressi su file |
+| `it/estrai-ip.pipe.yaml` | estrazione di indirizzi con un'espressione regolare |
+
+### Esempi avanzati
+
+Nella cartella `examples/advanced`, con i dati sintetici in `examples/advanced/data`. I risultati vanno in `results/` accanto alla pipeline.
+
+**Rapporto traffico web** (`traffico-web.pipe.yaml`). Da un log di nginx in formato combined:
+
+- distribuzione dei codici di stato (script sh con `awk`, `sort`, `uniq`);
+- errori 5xx con `grep -E`, e una **Condizione** sul numero di righe (`lines > {var:max_5xx}`): sul ramo vero l'elenco degli URL più colpiti, sul ramo falso un messaggio; l'**Unione** *primo ramo attivo* sceglie il risultato;
+- traffico in byte per IP e richieste per ora (script Python con istogramma);
+- un'**Unione** *concatena* a quattro ingressi forma il rapporto, scritto da un nodo Output.
+
+Le variabili `max_5xx` e `top` hanno un cursore: spostandole si vede subito come cambia il rapporto.
+
+**Correlazione di sicurezza** (`correlazione-sicurezza.pipe.yaml`). Tre sorgenti: `auth.log`, la blocklist del firewall e una allowlist. Uno script conta gli accessi falliti per IP (soglia `min_fail`); tre **porte logiche** con chiave *espressione regolare* `[0-9]+(\.[0-9]+){3}` (l'indirizzo IPv4, ovunque sia nella riga) calcolano:
+
+- *da bloccare*: esclusione a tre ingressi, cioè gli IP con fallimenti che non sono né già bloccati né fidati;
+- *già bloccati*: intersezione con la blocklist;
+- *fidati con fallimenti*: intersezione con la allowlist, da verificare a mano.
+
+Se ci sono IP da bloccare, un nodo `awk` scrive le regole `nft` in `results/ban-rules.nft`; il rapporto riunisce le tre sezioni.
+
+**Verifica dell'inventario** (`verifica-inventario.pipe.yaml`). Confronta l'inventario dei server (CSV) con l'elenco del sistema di monitoraggio. La chiave delle porte logiche è il campo 1 con separatore `,`, **Ignora maiuscole** e **Togli spazi**, perché il monitoraggio scrive alcuni nomi in maiuscolo o con uno spazio iniziale. Uno script Python con quattro ingressi (`input: none`, argomenti `{in}`…`{in4}`) produce un riepilogo JSON: host monitorati, non monitorati, fuori inventario, non attivi.
+
+**Spazio sui dischi** (`spazio-dischi.pipe.yaml`). L'input è l'**output di un comando** (`df -P -k`), marcato *non deterministico*; un `awk` con la variabile `threshold` trova i filesystem pieni e una Condizione *input vuoto* sceglie tra il messaggio di tutto in ordine e l'allarme.
+
+### Eseguire gli esempi
+
+Dall'interfaccia: **Apri**, scegli il file, autorizza i programmi. Dalla riga di comando:
+
+```
+datapipe run examples/advanced/it/traffico-web.pipe.yaml --set max_5xx=100
+datapipe run examples/advanced/it/correlazione-sicurezza.pipe.yaml --until toban
+datapipe export examples/advanced/it/verifica-inventario.pipe.yaml -o inventario.sh
+```
+
+`examples/generate.py` rigenera le pipeline nelle due lingue e i dati sintetici (sempre gli stessi, il generatore è deterministico).
+
+## Bioinformatica con micromamba e bioconda
+
+DataPipe non contiene strumenti bioinformatici: usa quelli installati. Il modo più pratico per averli, nelle versioni giuste e senza permessi di amministratore, è un ambiente **conda** con i canali **conda-forge** e **bioconda**, gestito con **micromamba** (un solo eseguibile, molto veloce). Gli esempi in `examples/bio` lo usano.
+
+### Preparare l'ambiente
+
+1. Installa micromamba (Linux e macOS): `"${SHELL}" <(curl -L micro.mamba.pm/install.sh)`. Su Arch è anche nell'AUR (`micromamba-bin`); su Windows c'è l'installer PowerShell indicato nella documentazione di mamba.
+2. Crea l'ambiente degli esempi: `micromamba create -f examples/bio/environment.yml`. Contiene python 3.12, pandas, numpy, seqkit, samtools e bcftools.
+3. Verifica: `micromamba run -n datapipe-bio seqkit version`.
+
+Il file dell'ambiente:
+
+```
+name: datapipe-bio
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - pandas
+  - numpy
+  - seqkit
+  - samtools
+  - bcftools
+```
+
+### Usare un ambiente da un nodo
+
+Non serve attivare l'ambiente prima di lanciare DataPipe. Ogni nodo che usa uno strumento dell'ambiente è un nodo Comando con programma `micromamba` e argomenti `run -n {var:env} strumento opzioni…`. La variabile `env` (default `datapipe-bio`) sceglie l'ambiente: per provare un'altra versione degli strumenti basta crearne un secondo e cambiare la variabile, o usare `--set env=altro`.
+
+Alternative equivalenti: `conda run -n env …`, `mamba run -n env …`, oppure il percorso diretto dell'eseguibile nell'ambiente (`~/micromamba/envs/datapipe-bio/bin/samtools`). Per isolare del tutto uno strumento c'è l'esecuzione **in un container**, per esempio con un'immagine BioContainers (`quay.io/biocontainers/samtools:<versione>`).
+
+Accorgimenti utili:
+
+- gli strumenti che leggono l'input intero (`seqkit stats`, `bcftools stats`) hanno il flag **Richiede input completo**: sull'anteprima il loro risultato è marcato *parziale*;
+- per i programmi che vogliono file con nome (`samtools faidx`), l'ingresso **file {in}** e l'uscita **file {out}**;
+- **Core del programma** e `{cpus}` per gli strumenti multithread (`samtools sort -@ {cpus}`, `seqkit -j {cpus}`);
+- **Per ogni** sui file (`{dir}/../data/*.vcf`) per applicare lo stesso passo a tutti i campioni, con più elementi in parallelo;
+- gli script Python semplici girano con il python di sistema; quelli che usano pandas o numpy girano nell'ambiente (`micromamba run -n {var:env} python script.py`).
+
+### Controllo qualità FASTQ
+
+`qc-fastq.pipe.yaml` lavora su `reads.fastq` (3000 letture sintetiche, il 12% di bassa qualità):
+
+1. `seqkit stats -T -a` sulle letture grezze;
+2. `seqkit seq -m {var:min_len} -Q {var:min_qual}` filtra per lunghezza minima e qualità media; le letture filtrate vanno in `results/reads.filtered.fastq`;
+3. le statistiche delle letture filtrate si concatenano a quelle grezze, e uno script Python calcola la percentuale di letture conservate;
+4. una Condizione con test **comando** (`awk -v m={var:min_kept} 'NR == 1 { exit !($2 < m) }'`) confronta la percentuale con la soglia e sceglie tra avviso e conferma;
+5. `seqkit fx2tab -n -i -l -g` dà GC e lunghezza di ogni lettura, e un altro script ne fa l'istogramma.
+
+Il rapporto (`results/fastq-qc-report.txt`) riunisce esito, statistiche e distribuzione del GC. Con i cursori di `min_len` e `min_qual` si vede subito quante letture si perdono.
+
+### Confronto delle varianti
+
+`confronto-varianti.pipe.yaml` confronta i VCF di due campioni:
+
+1. `bcftools view -i 'QUAL>={var:min_qual} && INFO/DP>={var:min_dp}'` filtra ogni campione;
+2. `bcftools query -f '%CHROM:%POS:%REF:%ALT\t%QUAL\t%INFO/DP\n'` produce una tabella con la variante come primo campo;
+3. tre **porte logiche** con chiave *campo 1, separatore tabulazione*: varianti comuni (intersezione), solo in A, solo in B (esclusioni);
+4. uno script con tre ingressi conta SNV e indel di ogni insieme; un altro, con la tabella delle varianti comuni su stdin e il GFF3 come `{in2}`, le assegna ai geni;
+5. un **Per ogni** sui file `*.vcf` della cartella dei dati esegue `bcftools stats` su ognuno; un `awk` ne estrae le righe di riepilogo (`SN`).
+
+### GC del genoma
+
+`gc-genoma.pipe.yaml`:
+
+1. `samtools faidx {in} --fai-idx {out}`: indice del FASTA, con ingresso e uscita su file; un `awk` ne ricava la lunghezza dei contig;
+2. `seqkit sliding -W {var:win} -s {var:step}` divide il genoma in finestre e `seqkit fx2tab -n -i -g` ne calcola il GC;
+3. uno script Python calcola lo z-score del GC di ogni finestra e scrive in formato BED quelle oltre `{var:z}`; nei dati sintetici emergono la regione ricca di GC al centro di `chr1` e quella povera all'inizio del plasmide;
+4. una Condizione *input vuoto* scrive `results/gc-outliers.bed` solo se ci sono regioni anomale.
+
+### Proteomica
+
+`proteomica.pipe.yaml` parte da una tabella di PSM (peptide-spectrum match) di due campioni, con le decoy, e dal FASTA delle proteine:
+
+1. filtro FDR con `awk`: q-value fino a `{var:fdr}` e senza le decoy (`DECOY_`);
+2. proteine identificate in ogni campione con almeno `{var:min_psm}` PSM, confrontate con le porte logiche (in A e B, solo in A, solo in B) e riassunte da uno script;
+3. quantificazione con pandas nell'ambiente (`scripts/protein_quant.py`): intensità sommate per proteina e campione e log2 del rapporto B/A; un `awk` tiene le proteine che variano più di due volte;
+4. copertura di sequenza: uno script legge il FASTA su stdin e i PSM come `{in2}`, mappa i peptidi sulle sequenze e conta i peptidi triptici teorici.
+
+### Andare oltre
+
+- **Dati reali**: sostituisci i file in `data/` o usa `-i` per il primo Input; per i FASTQ compressi un nodo `seqkit` legge direttamente i `.gz`.
+- **Cluster**: l'export **Snakemake** o **HTCondor DAGMan** produce un passo per nodo; nei passi resta `micromamba run -n env`, quindi l'ambiente deve esistere sui nodi di calcolo (o sul filesystem condiviso).
+- **Galaxy**: i nodi `micromamba` non hanno un tool equivalente sui server pubblici; su un server che si amministra diventano tool wrapper. Su usegalaxy.it conviene usare direttamente i tool seqkit, samtools e bcftools del server.
+- **Riproducibilità**: lo storico registra comando e versione di ogni programma; `micromamba env export -n datapipe-bio > env.lock.yml` fissa le versioni dell'ambiente accanto alla pipeline.
 
 ## Scorciatoie da tastiera
 

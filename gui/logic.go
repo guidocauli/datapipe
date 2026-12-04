@@ -84,7 +84,7 @@ func (a *App) logicFields(n *engine.Node, changed, rebuild func()) []fyne.Canvas
 	case "fields":
 		out = append(out, row(
 			field(i18n.T("gui.logic.fields"), entry(n.KeyFields, "1,3", true, func(s string) { n.KeyFields = s; changed() }), i18n.T("gui.logic.fields_help")),
-			field(i18n.T("gui.logic.sep"), entry(n.KeySep, i18n.T("gui.logic.sep_ph"), true, func(s string) { n.KeySep = s; changed() }), i18n.T("gui.logic.sep_help"))))
+			field(i18n.T("gui.logic.sep"), entry(engine.SepToText(n.KeySep), i18n.T("gui.logic.sep_ph"), true, func(s string) { n.KeySep = s; changed() }), i18n.T("gui.logic.sep_help"))))
 	case "regex":
 		re := entry(n.KeyRegex, "[0-9]+(\\.[0-9]+){3}", true, func(s string) { n.KeyRegex = s; changed() })
 		test := tipButton(i18n.T("gui.regex.test"), i18n.T("gui.regex.test_tip"), func() {

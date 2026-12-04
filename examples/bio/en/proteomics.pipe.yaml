@@ -1,0 +1,187 @@
+# DataPipe — proteomics example: FDR filter of a PSM table (decoys excluded), proteins
+# identified in samples A and B compared with logic gates, quantification with pandas
+# in the micromamba environment (scripts/protein_quant.py) and sequence coverage from
+# the protein FASTA (tryptic digestion in Python). Synthetic data.
+datapipe: 1
+name: "Proteomics: identification and quantification"
+vars:
+  - name: env
+    value: "datapipe-bio"
+  - name: fdr
+    value: "0.01"
+    min: 0.001
+    max: 0.1
+    step: 0.001
+  - name: min_psm
+    value: "2"
+    min: 1
+    max: 10
+    step: 1
+nodes:
+  - id: psm
+    type: input
+    label: "psms.tsv"
+    pos: [40, 40]
+    source: "file"
+    path: "../data/psms.tsv"
+  - id: fasta
+    type: input
+    label: "proteins.fasta"
+    pos: [40, 182]
+    source: "file"
+    path: "../data/proteins.fasta"
+  - id: filt
+    type: command
+    label: "FDR filter"
+    pos: [330, 40]
+    program: "awk"
+    args: ["-F", "\t", "-v", "fdr={var:fdr}", "NR == 1 || ($5 <= fdr && $3 !~ /^DECOY_/)"]
+  - id: pa
+    type: command
+    label: "Proteins in A"
+    pos: [620, 40]
+    program: "awk"
+    args: ["-F", "\t", "-v", "m={var:min_psm}", "NR > 1 && $8 == \"A\" {c[$3]++} END {for (p in c) if (c[p] >= m) print p}"]
+  - id: pb
+    type: command
+    label: "Proteins in B"
+    pos: [620, 204]
+    program: "awk"
+    args: ["-F", "\t", "-v", "m={var:min_psm}", "NR > 1 && $8 == \"B\" {c[$3]++} END {for (p in c) if (c[p] >= m) print p}"]
+  - id: common
+    type: logic
+    label: "In A and B"
+    pos: [910, 122]
+    logic_op: "intersect"
+    inputs: 2
+  - id: onlya
+    type: logic
+    label: "Only in A"
+    pos: [910, 286]
+    logic_op: "diff"
+    inputs: 2
+  - id: onlyb
+    type: logic
+    label: "Only in B"
+    pos: [910, 450]
+    logic_op: "diff"
+    inputs: 2
+  - id: ident
+    type: script
+    label: "Identification summary"
+    pos: [1200, 286]
+    lang: "sh"
+    input: "none"
+    inputs: 3
+    args: ["{in}", "{in2}", "{in3}"]
+    code: |
+      for f in "$1" "$2" "$3"; do sort "$f" | paste -sd ' ' -; done |
+        awk 'BEGIN {split("in_A_and_B only_A only_B", n)} {print n[NR] "\t" NF "\t" $0}'
+  - id: quant
+    type: command
+    label: "Quantification (pandas)"
+    pos: [620, 368]
+    program: "micromamba"
+    args: ["run", "-n", "{var:env}", "python", "{dir}/../scripts/protein_quant.py", "--min-psm", "{var:min_psm}"]
+    flags: ["full_input"]
+  - id: regulated
+    type: command
+    label: "Change > 2x"
+    pos: [910, 614]
+    program: "awk"
+    args: ["-F", "\t", "NR == 1 || $4 >= 1 || $4 <= -1"]
+  - id: cov
+    type: script
+    label: "Sequence coverage"
+    pos: [620, 532]
+    lang: "python"
+    inputs: 2
+    args: ["{in2}"]
+    code: |
+      import csv
+      import sys
+
+      prot, acc = {}, None
+      for line in sys.stdin:
+          line = line.strip()
+          if line.startswith(">"):
+              acc = line[1:].split("|")[1]
+              prot[acc] = ""
+          elif acc:
+              prot[acc] += line
+      peps = {}
+      with open(sys.argv[1]) as f:
+          for row in csv.DictReader(f, delimiter="\t"):
+              peps.setdefault(row["protein"], set()).add(row["peptide"])
+      print("protein\tlength\ttryptic_peptides\tidentified_peptides\tcoverage_pct")
+      for acc in sorted(peps):
+          seq = prot.get(acc)
+          if not seq:
+              continue
+          covered = [False] * len(seq)
+          for p in peps[acc]:
+              i = seq.find(p)
+              while i >= 0:
+                  for j in range(i, i + len(p)):
+                      covered[j] = True
+                  i = seq.find(p, i + 1)
+          tryptic, cur = 0, ""
+          for i, a in enumerate(seq):
+              cur += a
+              if a in "KR" and (i + 1 == len(seq) or seq[i + 1] != "P"):
+                  tryptic += 7 <= len(cur) <= 30
+                  cur = ""
+          print("%s\t%d\t%d\t%d\t%.1f" % (acc, len(seq), tryptic, len(peps[acc]), 100 * sum(covered) / len(seq)))
+  - id: t_report_in1
+    type: command
+    label: "Title: Identified proteins"
+    pos: [1490, 286]
+    program: "sed"
+    args: ["1i == Identified proteins =="]
+  - id: t_report_in2
+    type: command
+    label: "Title: Proteins changing more than 2x"
+    pos: [1200, 614]
+    program: "sed"
+    args: ["1i == Proteins changing more than 2x =="]
+  - id: t_report_in3
+    type: command
+    label: "Title: Sequence coverage"
+    pos: [910, 778]
+    program: "sed"
+    args: ["1i == Sequence coverage =="]
+  - id: report
+    type: merge
+    label: "Report"
+    pos: [1780, 559]
+    mode: "concat"
+    inputs: 3
+  - id: out
+    type: output
+    label: "Save report"
+    pos: [2070, 559]
+    path: "{dir}/results/proteomics-report.tsv"
+edges:
+  - [psm.out, filt.in]
+  - [filt.out, pa.in]
+  - [filt.out, pb.in]
+  - [pa.out, common.in1]
+  - [pb.out, common.in2]
+  - [pa.out, onlya.in1]
+  - [pb.out, onlya.in2]
+  - [pb.out, onlyb.in1]
+  - [pa.out, onlyb.in2]
+  - [common.out, ident.in]
+  - [onlya.out, ident.in2]
+  - [onlyb.out, ident.in3]
+  - [filt.out, quant.in]
+  - [quant.out, regulated.in]
+  - [fasta.out, cov.in]
+  - [filt.out, cov.in2]
+  - [ident.out, t_report_in1.in]
+  - [regulated.out, t_report_in2.in]
+  - [cov.out, t_report_in3.in]
+  - [report.out, out.in]
+  - [t_report_in1.out, report.in1]
+  - [t_report_in2.out, report.in2]
+  - [t_report_in3.out, report.in3]

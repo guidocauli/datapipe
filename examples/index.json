@@ -1,0 +1,46 @@
+{
+ "advanced": [
+  {
+   "it": "traffico-web.pipe.yaml",
+   "en": "web-traffic.pipe.yaml",
+   "final": "report"
+  },
+  {
+   "it": "correlazione-sicurezza.pipe.yaml",
+   "en": "security-correlation.pipe.yaml",
+   "final": "report"
+  },
+  {
+   "it": "verifica-inventario.pipe.yaml",
+   "en": "inventory-check.pipe.yaml",
+   "final": "summary"
+  },
+  {
+   "it": "spazio-dischi.pipe.yaml",
+   "en": "disk-usage.pipe.yaml",
+   "final": null
+  }
+ ],
+ "bio": [
+  {
+   "it": "qc-fastq.pipe.yaml",
+   "en": "fastq-qc.pipe.yaml",
+   "final": "report"
+  },
+  {
+   "it": "confronto-varianti.pipe.yaml",
+   "en": "variant-comparison.pipe.yaml",
+   "final": "report"
+  },
+  {
+   "it": "gc-genoma.pipe.yaml",
+   "en": "genome-gc.pipe.yaml",
+   "final": "report"
+  },
+  {
+   "it": "proteomica.pipe.yaml",
+   "en": "proteomics.pipe.yaml",
+   "final": "report"
+  }
+ ]
+}

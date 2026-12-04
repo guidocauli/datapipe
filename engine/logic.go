@@ -121,7 +121,7 @@ func newLogicKey(n *Node, subst func(string) string) (*logicKey, error) {
 	if err := n.checkLogic(); err != nil {
 		return nil, err
 	}
-	k := &logicKey{mode: n.keyMode(), sep: subst(n.KeySep), ic: n.IgnoreCase, trim: n.TrimSpace}
+	k := &logicKey{mode: n.keyMode(), sep: SepFromText(subst(n.KeySep)), ic: n.IgnoreCase, trim: n.TrimSpace}
 	switch k.mode {
 	case "fields":
 		f, err := parseFieldList(subst(n.KeyFields))
@@ -289,7 +289,7 @@ func LogicSummary(n *Node) string {
 	}
 	switch n.keyMode() {
 	case "fields":
-		sep := n.KeySep
+		sep := SepToText(n.KeySep)
 		if sep == "" {
 			return op + " · " + i18n.T("eng.logic.by_fields_ws", n.KeyFields)
 		}
@@ -404,4 +404,34 @@ func logicReaders(pkts []*Packet) ([]io.Reader, func(), error) {
 			c.Close()
 		}
 	}, nil
+}
+
+// SepFromText interpreta le sequenze \t e \\ di un separatore scritto in un
+// campo di testo (una tabulazione non si vede e non si digita facilmente).
+func SepFromText(s string) string {
+	if !strings.Contains(s, `\`) {
+		return s
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+1 < len(s) {
+			switch s[i+1] {
+			case 't':
+				b.WriteByte('\t')
+				i++
+				continue
+			case '\\':
+				b.WriteByte('\\')
+				i++
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+// SepToText è l'inverso di SepFromText, per mostrare il separatore.
+func SepToText(s string) string {
+	return strings.NewReplacer(`\`, `\\`, "\t", `\t`).Replace(s)
 }

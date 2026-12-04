@@ -2,7 +2,7 @@
 ; Installer per Windows (NSIS 3). Compilazione:
 ;   makensis -DVERSION=2026.12.3 -DSRCDIR=<cartella con i file> -DOUTFILE=<setup.exe> datapipe.nsi
 ; SRCDIR contiene datapipe.exe, datapipe-gui.exe, datapipe.ico, README.md,
-; README.it.md, MANUAL.md, MANUALE.md ed examples\.
+; README.it.md, MANUAL.md, MANUALE.md, i manuali PDF (con -DHAVEPDF) ed examples\.
 
 Unicode true
 SetCompressor /SOLID lzma
@@ -78,8 +78,13 @@ LangString DESC_OPENWITH ${LANG_ENGLISH} "Adds DataPipe to the 'Open with' menu 
 LangString DESC_OPENWITH ${LANG_ITALIAN} "Aggiunge DataPipe al menu 'Apri con' dei file .yaml, senza cambiare il programma predefinito."
 LangString SHOWMANUAL ${LANG_ENGLISH} "Show the user manual"
 LangString SHOWMANUAL ${LANG_ITALIAN} "Mostra il manuale d'uso"
+!ifdef HAVEPDF
+LangString MANUALFILE ${LANG_ENGLISH} "DataPipe-manual.pdf"
+LangString MANUALFILE ${LANG_ITALIAN} "DataPipe-manuale.pdf"
+!else
 LangString MANUALFILE ${LANG_ENGLISH} "MANUAL.md"
 LangString MANUALFILE ${LANG_ITALIAN} "MANUALE.md"
+!endif
 LangString NEED64 ${LANG_ENGLISH} "DataPipe requires 64-bit Windows."
 LangString NEED64 ${LANG_ITALIAN} "DataPipe richiede Windows a 64 bit."
 
@@ -106,6 +111,10 @@ Section "$(SEC_MAIN)" SecMain
   File "${SRCDIR}\README.it.md"
   File "${SRCDIR}\MANUAL.md"
   File "${SRCDIR}\MANUALE.md"
+!ifdef HAVEPDF
+  File "${SRCDIR}\DataPipe-manual.pdf"
+  File "${SRCDIR}\DataPipe-manuale.pdf"
+!endif
   SetOutPath "$INSTDIR\examples"
   File /r "${SRCDIR}\examples\*.*"
   SetOutPath "$INSTDIR"
@@ -175,6 +184,8 @@ Section "Uninstall"
   Delete "$INSTDIR\README.it.md"
   Delete "$INSTDIR\MANUAL.md"
   Delete "$INSTDIR\MANUALE.md"
+  Delete "$INSTDIR\DataPipe-manual.pdf"
+  Delete "$INSTDIR\DataPipe-manuale.pdf"
   RMDir /r "$INSTDIR\examples"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"

@@ -1,0 +1,68 @@
+% DataPipe — Guido Cauli <guido.cauli@gmail.com>
+% Stile del manuale PDF (pandoc + xelatex).
+\usepackage{xcolor}
+\definecolor{dpaccent}{HTML}{1F8F86}
+\definecolor{dpdark}{HTML}{1B2A30}
+\definecolor{dpcode}{HTML}{F3F6F7}
+\definecolor{dpmuted}{HTML}{5F6F75}
+
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\sffamily\bfseries\color{dpdark}}
+  {\color{dpaccent}\large\MakeUppercase{\chaptertitlename}\ \thechapter}
+  {4pt}{\Huge}
+  [{\color{dpaccent}\titlerule[1.2pt]}]
+\titlespacing*{\chapter}{0pt}{0pt}{24pt}
+\titleformat{\section}{\normalfont\sffamily\Large\bfseries\color{dpdark}}{\color{dpaccent}\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalfont\sffamily\large\bfseries\color{dpdark}}{\color{dpaccent}\thesubsection}{0.8em}{}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small\color{dpmuted}\leftmark}
+\fancyhead[R]{\sffamily\small\color{dpmuted}DataPipe \dpversion}
+\fancyfoot[L]{\sffamily\scriptsize\color{dpmuted}DataPipe — Guido Cauli <guido.cauli@gmail.com>}
+\fancyfoot[R]{\sffamily\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{dpaccent!40}\leaders\hrule height \headrulewidth\hfill}}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[R]{\sffamily\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% blocchi di codice su fondo chiaro
+\usepackage{fvextra}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable}
+% le macro di pandoc per il codice sono definite dopo questo file
+\AtBeginDocument{%
+  \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,breakanywhere,commandchars=\\\{\}}%
+  \ifdefined\Shaded\else\newenvironment{Shaded}{}{}\fi
+  \renewenvironment{Shaded}{\begin{tcolorbox}[breakable,colback=dpcode,colframe=dpcode,boxrule=0pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt]}{\end{tcolorbox}}%
+}
+
+% codice in linea che può andare a capo nelle tabelle
+\usepackage{xurl}
+\let\oldtexttt\texttt
+\renewcommand{\texttt}[1]{\oldtexttt{\color{dpdark}#1}}
+
+\usepackage{caption}
+\captionsetup{font={small,sf},labelfont={bf,color=dpaccent}}
+\usepackage{float}
+\floatplacement{figure}{H}
+
+\usepackage{booktabs}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+
+% i capitoli brevi non iniziano sempre una pagina nuova
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd{\chapter}{\if@openright\cleardoublepage\else\clearpage\fi}{\par\addvspace{2.5em}}{}{}
+\makeatother
+\usepackage{tocloft}
+\setlength{\cftchapnumwidth}{2.2em}
+\setlength{\cftsecnumwidth}{3em}
+\renewcommand{\cftchapfont}{\sffamily\bfseries}
+\renewcommand{\cftchappagefont}{\sffamily\bfseries}
+\assignpagestyle{\chapter}{fancy}

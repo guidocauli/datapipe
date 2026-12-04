@@ -190,6 +190,10 @@ func (p *preview) update() {
 	}
 	p.chips.Refresh()
 	p.head.Refresh()
+	// l'altezza delle etichette può cambiare: il bordo ridistribuisce lo spazio
+	if p.obj != nil {
+		p.obj.Refresh()
+	}
 
 	switch p.tab {
 	case "info":

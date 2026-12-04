@@ -148,6 +148,31 @@ The same examples are in `examples/en` (English names and texts) and `examples/i
 
 The logs `auth-sample.log` and `auth-esempio.log` contain synthetic data.
 
+**Advanced examples** (`examples/advanced/en` and `examples/advanced/it`, data in `examples/advanced/data`):
+
+- `web-traffic.pipe.yaml`: nginx log report: status codes, 5xx errors with a threshold condition, traffic per IP, Python histogram of requests per hour, four-branch report.
+- `security-correlation.pipe.yaml`: failed SSH logins, firewall blocklist and allowlist compared with three logic gates (regex key on the IPv4 address); writes `nft` rules.
+- `inventory-check.pipe.yaml`: server inventory against the monitoring system (logic gates on a CSV field, case-insensitive), JSON summary from a four-input Python script.
+- `disk-usage.pipe.yaml`: input from a command (`df -P -k`) with an adjustable threshold.
+
+**Bioinformatics examples** (`examples/bio`), with seqkit, samtools, bcftools and pandas from a micromamba environment (bioconda):
+
+```sh
+micromamba create -f examples/bio/environment.yml      # environment "datapipe-bio"
+datapipe run examples/bio/en/variant-comparison.pipe.yaml
+```
+
+- `fastq-qc.pipe.yaml`: FASTQ quality control and filtering, share of reads kept, GC histogram.
+- `variant-comparison.pipe.yaml`: VCF filter, shared and private variants of two samples with logic gates, annotation with the GFF3 genes, `bcftools stats` for every VCF.
+- `genome-gc.pipe.yaml`: `samtools faidx`, GC in sliding windows, anomalous regions in BED format.
+- `proteomics.pipe.yaml`: FDR filter of PSMs, proteins per sample with logic gates, pandas quantification (log2 fold change), sequence coverage.
+
+All data are synthetic; `examples/generate.py` regenerates pipelines and data. The manual has a chapter for each group of examples.
+
+## User manual (PDF)
+
+The release includes the manual as PDF (`DataPipe-manual.pdf`, `DataPipe-manuale.pdf`), also in every package. To build it: `docs/pdf/build.sh` (pandoc and xelatex; on Debian/Ubuntu `sudo apt install pandoc texlive-xetex texlive-latex-extra texlive-fonts-recommended texlive-lang-italian fonts-dejavu`, on RedHat/Fedora `sudo dnf install pandoc texlive-xetex texlive-collection-latexextra texlive-collection-langitalian dejavu-sans-fonts dejavu-serif-fonts dejavu-sans-mono-fonts`, on Arch `sudo pacman -S pandoc-cli texlive-xetex texlive-latexextra texlive-langitalian ttf-dejavu`); `--shots` regenerates the screenshots.
+
 ## Linux notes
 
 Running the binaries only needs the system graphics libraries (OpenGL, X11 or Wayland), normally present on a desktop.

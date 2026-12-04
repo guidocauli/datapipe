@@ -148,6 +148,31 @@ Gli stessi esempi sono in `examples/it` (nomi e testi in italiano) e in `example
 
 I log `auth-esempio.log` e `auth-sample.log` contengono dati sintetici.
 
+**Esempi avanzati** (`examples/advanced/it` ed `examples/advanced/en`, dati in `examples/advanced/data`):
+
+- `traffico-web.pipe.yaml`: rapporto su un log nginx: codici di stato, errori 5xx con una condizione a soglia, traffico per IP, istogramma Python delle richieste per ora, rapporto a quattro rami.
+- `correlazione-sicurezza.pipe.yaml`: accessi SSH falliti, blocklist del firewall e allowlist confrontati con tre porte logiche (chiave a espressione regolare sull'indirizzo IPv4); scrive le regole `nft`.
+- `verifica-inventario.pipe.yaml`: inventario dei server confrontato con il monitoraggio (porte logiche su un campo CSV, senza distinguere le maiuscole), riepilogo JSON da uno script Python a quattro ingressi.
+- `spazio-dischi.pipe.yaml`: input da un comando (`df -P -k`) con soglia regolabile.
+
+**Esempi bioinformatici** (`examples/bio`), con seqkit, samtools, bcftools e pandas da un ambiente micromamba (bioconda):
+
+```sh
+micromamba create -f examples/bio/environment.yml      # ambiente "datapipe-bio"
+datapipe run examples/bio/it/confronto-varianti.pipe.yaml
+```
+
+- `qc-fastq.pipe.yaml`: controllo di qualità e filtro di letture FASTQ, quota di letture conservate, istogramma del GC.
+- `confronto-varianti.pipe.yaml`: filtro dei VCF, varianti comuni ed esclusive di due campioni con le porte logiche, annotazione con i geni del GFF3, `bcftools stats` di ogni VCF.
+- `gc-genoma.pipe.yaml`: `samtools faidx`, GC a finestre scorrevoli, regioni anomale in formato BED.
+- `proteomica.pipe.yaml`: filtro FDR dei PSM, proteine per campione con le porte logiche, quantificazione con pandas (log2 fold change), copertura di sequenza.
+
+Tutti i dati sono sintetici; `examples/generate.py` rigenera pipeline e dati. Il manuale ha un capitolo per ogni gruppo di esempi.
+
+## Manuale d'uso (PDF)
+
+La release contiene il manuale in PDF (`DataPipe-manuale.pdf`, `DataPipe-manual.pdf`), presente anche in ogni pacchetto. Per costruirlo: `docs/pdf/build.sh` (pandoc e xelatex; su Debian/Ubuntu `sudo apt install pandoc texlive-xetex texlive-latex-extra texlive-fonts-recommended texlive-lang-italian fonts-dejavu`, su RedHat/Fedora `sudo dnf install pandoc texlive-xetex texlive-collection-latexextra texlive-collection-langitalian dejavu-sans-fonts dejavu-serif-fonts dejavu-sans-mono-fonts`, su Arch `sudo pacman -S pandoc-cli texlive-xetex texlive-latexextra texlive-langitalian ttf-dejavu`); `--shots` rigenera le schermate.
+
 ## Note Linux
 
 Per eseguire i binari bastano le librerie grafiche di sistema (OpenGL, X11 o Wayland), normalmente già presenti in un desktop.

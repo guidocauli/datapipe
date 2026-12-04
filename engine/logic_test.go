@@ -191,3 +191,18 @@ func TestLogicValidate(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Il separatore scritto come \t vale come tabulazione, anche nell'export awk.
+func TestLogicSepEscape(t *testing.T) {
+	if SepFromText(`\t`) != "\t" || SepFromText(`a\\tb`) != `a\tb` || SepToText("\t") != `\t` {
+		t.Fatal("conversione del separatore")
+	}
+	for _, sep := range []string{"\t", `\t`} {
+		n := &Node{ID: "g", Type: TypeLogic, LogicOp: LogicIntersect, Inputs: 2, Key: "fields", KeyFields: "1", KeySep: sep}
+		var out bytes.Buffer
+		_, err := RunLogic(n, []io.Reader{strings.NewReader("a b\t1\nc\t2\n"), strings.NewReader("a b\t9\n")}, func(s string) string { return s }, &out)
+		if err != nil || out.String() != "a b\t1\n" {
+			t.Fatalf("sep %q: %q %v", sep, out.String(), err)
+		}
+	}
+}

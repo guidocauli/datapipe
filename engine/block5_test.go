@@ -150,3 +150,15 @@ func TestExportTranslatedSyntax(t *testing.T) {
 		}
 	}
 }
+
+// Un messaggio di errore dell'opzione non è una versione (dash: "sh: 0: Illegal option --").
+func TestToolVersionErrors(t *testing.T) {
+	for _, s := range []string{"/usr/bin/sh: 0: Illegal option --", "grep: invalid option -- 'V'", "Usage: foo [opts]"} {
+		if !badVersionOut.MatchString(s) {
+			t.Errorf("non riconosciuto come errore: %q", s)
+		}
+	}
+	if v := toolVersion("sh"); badVersionOut.MatchString(v) {
+		t.Errorf("versione di sh: %q", v)
+	}
+}

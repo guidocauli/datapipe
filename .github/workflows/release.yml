@@ -70,6 +70,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc-mingw-w64-x86-64 nsis zip gawk \
             libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols >/dev/null
+          # manuale PDF (docs/pdf/build.sh)
+          sudo apt-get install -y -qq --no-install-recommends pandoc texlive-xetex texlive-latex-recommended \
+            texlive-latex-extra texlive-fonts-recommended texlive-lang-italian lmodern fonts-dejavu >/dev/null
           # zig come compilatore C della GUI Linux (glibc 2.28 come obiettivo)
           python3 -m venv "$RUNNER_TEMP/zig"
           "$RUNNER_TEMP/zig/bin/pip" install -q ziglang==0.17.1
@@ -91,12 +94,19 @@ jobs:
           datapipe-linux/amd64/datapipe version
           objdump -T datapipe-linux/amd64/datapipe | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
           test -f datapipe-windows-setup.exe
+          if ! test -s manual/DataPipe-manual.pdf || ! test -s manual/DataPipe-manuale.pdf; then
+            echo "::warning::manuale PDF mancante (dist/manual.log)"
+          fi
           ls datapipe_*_amd64.deb datapipe-*.x86_64.rpm datapipe-*-x86_64.pkg.tar.zst >/dev/null
           rm -rf datapipe-linux
       - uses: actions/upload-artifact@v4
         with:
           name: datapipe-linux-windows
           path: dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: datapipe-manual
+          path: dist/manual/*.pdf
       - name: Release
         if: env.TAG != ''
         env:
@@ -112,7 +122,8 @@ jobs:
           cd dist
           gh release upload "$TAG" --clobber "datapipe-$VERSION-src.tar.gz" \
             datapipe-linux.tar.gz datapipe-windows.zip datapipe-windows-setup.exe datapipe-macos.zip \
-            *.deb *.rpm *.pkg.tar.zst "datapipe-$VERSION-bin.tar.gz"
+            *.deb *.rpm *.pkg.tar.zst "datapipe-$VERSION-bin.tar.gz" \
+            $(ls manual/DataPipe-manual*.pdf 2>/dev/null)
 
   macos:
     needs: linux-windows
@@ -127,6 +138,11 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: datapipe-manual
+          path: dist/manual
       - name: Build
         run: |
           VERSION=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go)

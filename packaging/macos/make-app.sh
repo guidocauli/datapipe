@@ -21,6 +21,10 @@ ln -s /Applications "$stage/Applications"
 cp "$root/README.md" "$root/README.it.md" "$stage/"
 cp "$root/docs/manual/en.md" "$stage/MANUAL.md"
 cp "$root/docs/manual/it.md" "$stage/MANUALE.md"
+# manuali PDF, se build.sh li ha creati (o scaricati dalla release)
+for f in "$root/dist/manual/DataPipe-manual.pdf" "$root/dist/manual/DataPipe-manuale.pdf"; do
+  if [ -f "$f" ]; then cp "$f" "$stage/"; fi
+done
 cp -R "$root/examples" "$stage/examples"
 mkdir -p "$OUT"
 hdiutil create -volname "DataPipe $VERSION" -srcfolder "$stage" -ov -format UDZO "$OUT/datapipe-macos.dmg"

@@ -574,7 +574,7 @@
  "gui.logic.regex": "Expression",
  "gui.logic.regex_help": "POSIX ERE (as in awk and grep -E): the key is the longest leftmost match; lines without a match are ignored. With Ignore case write the expression in lowercase.",
  "gui.logic.sep": "Separator",
- "gui.logic.sep_help": "Literal string between the fields (e.g. , ; :); empty = runs of spaces and tabs.",
+ "gui.logic.sep_help": "Literal string between the fields (e.g. , ; :, \\t for a tab); empty = runs of spaces and tabs.",
  "gui.logic.sep_ph": "spaces",
  "gui.logic.trim": "Trim spaces",
  "gui.logic.trim_help": "Removes spaces and tabs at the start and at the end of the key.",

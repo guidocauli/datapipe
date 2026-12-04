@@ -8,6 +8,18 @@ While you edit, DataPipe runs the pipeline on a **sample** of the input and show
 
 A pipeline is saved as a readable `.pipe.yaml` file, which can be versioned with git, run from the command line, scheduled, or exported as a bash script or as steps for make, Snakemake and HTCondor DAGMan.
 
+### Concepts
+
+- **Node**: a step of the pipeline (a program, a script, a construct). It has an identifier (`id`), a label and a position on the canvas.
+- **Port**: an input point (on the left) or an output point (on the right) of a node. A Command node has the input `in` and the outputs `out` (stdout) and `err` (stderr).
+- **Edge**: connects an output port to an input port; data flow along the edge. An output can feed several inputs, while an input receives a single edge.
+- **Sample**: the first part of the input, used by the live preview.
+- **Full run**: the run on the whole input, which writes the files of the Output nodes and records the run in the history.
+- **Branch**: the part of the pipeline downstream of a *true* or *false* output of a Condition; an inactive branch is skipped.
+- **Variable**: a named value (`{var:name}`) used in arguments, changed from the panel, with `--set` and by sweeps.
+
+The pipeline is an acyclic graph: nodes run in dependency order, independent ones in parallel.
+
 ## Installation
 
 - **Debian and Ubuntu**: `sudo apt install ./datapipe_<version>_amd64.deb`.
@@ -18,6 +30,18 @@ A pipeline is saved as a readable `.pipe.yaml` file, which can be versioned with
 - **macOS**: open `datapipe-macos.dmg` and drag DataPipe to Applications. The first time, right click → Open, because the app is not notarised.
 
 After installing, DataPipe is in the applications menu, with its icon. On Linux the binary of the portable package, started without installing it, also registers the menu entry and the icon for the user on first start (in `~/.local/share`); the entry follows the program if it is moved and gives way to the package's one if the package is installed. `DATAPIPE_NO_DESKTOP_ENTRY=1` turns this off. On Linux, `.pipe.yaml` files open in DataPipe with a double click. The programs used by the nodes (grep, python…) are those installed on the system: DataPipe does not include them.
+
+### System libraries on Linux
+
+The `.deb`, `.rpm` and Arch packages install their dependencies by themselves. The portable package needs the graphics libraries (OpenGL, X11 or Wayland), normally already present on a desktop:
+
+- **Debian / Ubuntu**: `sudo apt install libgl1 libxcursor1 libxrandr2 libxinerama1 libxi6 libxxf86vm1 libwayland-client0 libxkbcommon0`
+- **RedHat / Fedora / AlmaLinux**: `sudo dnf install mesa-libGL libXcursor libXrandr libXinerama libXi libXxf86vm libwayland-client libxkbcommon`
+- **Arch**: `sudo pacman -S mesa libxcursor libxrandr libxinerama libxi libxxf86vm wayland libxkbcommon`
+
+Optional: `bubblewrap` (preview sandbox), `podman` or `docker` (container nodes), `openssh` (remote nodes), a Secret Service provider such as gnome-keyring or KeePassXC (secret variables), `gawk` (logic gates in the bash export). The command line alone (`run`, `check`, `export`…) needs no graphics libraries.
+
+Building DataPipe from source needs Go, gcc and the development libraries listed in the Linux notes of the README.
 
 ## First steps
 
@@ -56,9 +80,12 @@ The status line at the top right reports the result of the last run; the core me
 | **Sub-pipeline** | Uses another `.pipe.yaml` file as a single node. |
 | **Output** | Writes the data to a file, only in the full run. |
 
-**Wizard.** Clicking a type in the palette opens a short wizard: a few steps with the main choices of the node (the source for Input, the test for Condition, the operation and the key for Logic gate…), a summary and **Create**. **Without wizard** adds the node directly; unchecking **Use the wizard** (or, in the pipeline settings, **Wizard for new nodes**) makes the palette always add nodes without the wizard.
+### Wizard
 
-**Input sources.**
+Clicking a type in the palette opens a short wizard: a few steps with the main choices of the node (the source for Input, the test for Condition, the operation and the key for Logic gate…), a summary and **Create**. **Without wizard** adds the node directly; unchecking **Use the wizard** (or, in the pipeline settings, **Wizard for new nodes**) makes the palette always add nodes without the wizard.
+
+### Input sources
+
 
 - **File**: a file; relative paths start from the folder of the pipeline.
 - **Pasted text**: text written in the node.
@@ -67,9 +94,13 @@ The status line at the top right reports the result of the last run; the core me
 
 For commands and streams, **Max lines**, **Max bytes** and **Max seconds** stop reading at the first limit reached: stopping at a limit is normal, not an error, so even endless commands such as `tail -f` can be read. A character device never ends: the full run needs at least one limit. In the preview the sample limits and the preview timeout apply as well, and the result is marked as a sample. A stream is never cached. In the wizard, **Try** reads a short sample right away. To configure a serial port before reading it use a command: `sh -c 'stty -F /dev/ttyUSB0 115200 raw; cat /dev/ttyUSB0'` with a limit.
 
-**Ports.** Data enters from the left (`in`, `in2`…) and leaves from the right. Command and Script nodes have two outputs: `stdout` and `stderr`. A Condition has `true` and `false`.
+### Ports
 
-**Command node.** The program is looked up in the PATH or given as a path; the field suggests the installed programs. The arguments are written as in bash, quotes included, but no shell is involved: for pipes, redirections and globs use a Script node. Other settings:
+Data enters from the left (`in`, `in2`…) and leaves from the right. Command and Script nodes have two outputs: `stdout` and `stderr`. A Condition has `true` and `false`.
+
+### Command node
+
+The program is looked up in the PATH or given as a path; the field suggests the installed programs. The arguments are written as in bash, quotes included, but no shell is involved: for pipes, redirections and globs use a Script node. Other settings:
 
 - **Input**: `stdin` (the data arrives on standard input), `file {in}` (the data is written to a file whose path replaces `{in}` in the arguments) or none.
 - **Output**: `stdout`, or `file {out}` when the program writes to a file given in the arguments.
@@ -77,7 +108,8 @@ For commands and streams, **Max lines**, **Max bytes** and **Max seconds** stop 
 - **Inputs**: how many input ports the node has (for programs such as `diff` or `join`).
 - **Timeout**: seconds after which the preview stops the program.
 
-**Node flags.**
+### Node flags
+
 
 - **Side effects**: the node writes, deletes or uses the network. It never runs in the live preview, only in the full run.
 - **Nondeterministic**: the result changes from one run to the next (dates, random numbers, network). The node is never cached.
@@ -114,7 +146,8 @@ The **full run** (▶ Full run, Ctrl+R) processes the whole input, runs the node
 
 **Node status** is shown in the header of each node: *ok*, *error*, *skipped* (its branch is not active), *blocked* (a node upstream failed), *waiting* (side effects, only in the full run), *cache*, *partial*, *frozen*.
 
-**Preview tabs.**
+### Preview tabs
+
 
 - **Output**: the output, with table view for CSV/TSV, tree view for JSON and colours for logs.
 - **Text**: the plain output.
@@ -188,9 +221,13 @@ The result of a remote node depends on the state of the host: consider the *Nond
 
 ## Cache and frozen outputs
 
-**Cache.** Results are kept in memory during the session. Results of local nodes that take at least a quarter of a second are also kept on disk between sessions (2 GB limit, 7-day lifetime). A result stops being valid when the configuration, the input, the program executable or a file named in the arguments changes. Remote and container nodes, nodes with secret variables and nondeterministic nodes never go to disk. In the pipeline settings, **Disk cache** turns it on or off and **Clear** empties it.
+### Cache
 
-**Freeze output.** For a slow or remote node, **Freeze output** saves its current output in `.datapipe/frozen/`: the nodes downstream work on that data and the node is no longer run, until **Unfreeze**. It is not available for a node whose output was not kept (streaming run).
+Results are kept in memory during the session. Results of local nodes that take at least a quarter of a second are also kept on disk between sessions (2 GB limit, 7-day lifetime). A result stops being valid when the configuration, the input, the program executable or a file named in the arguments changes. Remote and container nodes, nodes with secret variables and nondeterministic nodes never go to disk. In the pipeline settings, **Disk cache** turns it on or off and **Clear** empties it.
+
+### Freeze output
+
+For a slow or remote node, **Freeze output** saves its current output in `.datapipe/frozen/`: the nodes downstream work on that data and the node is no longer run, until **Unfreeze**. It is not available for a node whose output was not kept (streaming run).
 
 ## Export and scheduling
 
@@ -243,11 +280,17 @@ Every full run is recorded in `.datapipe/runs/<id>/`: the pipeline used, host, u
 
 ## Secret variables and security
 
-**Trusting a pipeline.** A pipeline is executable code. When you open a file, DataPipe lists the programs it launches and runs nothing until you authorise it.
+### Trusting a pipeline
 
-**Secret variables.** Check **secret** on a variable: its value is saved in the system keyring (Secret Service on Linux, Keychain on macOS, Credential Manager on Windows), never in the `.pipe.yaml` file, and is masked in previews and history. It can also be given as `DATAPIPE_SECRET_<NAME>`.
+A pipeline is executable code. When you open a file, DataPipe lists the programs it launches and runs nothing until you authorise it.
 
-**Sandbox.** On Linux with bubblewrap installed, the **Sandbox** setting runs the preview commands with a read-only filesystem, a private `/tmp` and no network; optionally also in the full run.
+### Secret variables
+
+Check **secret** on a variable: its value is saved in the system keyring (Secret Service on Linux, Keychain on macOS, Credential Manager on Windows), never in the `.pipe.yaml` file, and is masked in previews and history. It can also be given as `DATAPIPE_SECRET_<NAME>`.
+
+### Sandbox
+
+On Linux with bubblewrap installed, the **Sandbox** setting runs the preview commands with a read-only filesystem, a private `/tmp` and no network; optionally also in the full run.
 
 ## Browser editor
 
@@ -270,6 +313,276 @@ datapipe manual
 ```
 
 `run` returns a non-zero exit code if a node fails. Notifications: `--mail-to a@b,c@d`, `--mail-on error`, `--smtp host:port --smtp-user user` (password in `DATAPIPE_SMTP_PASSWORD`).
+
+The main commands, one by one:
+
+### run
+
+Runs the pipeline without an interface and writes to stdout the data of the final nodes (or of the `--until` node), to stderr the outcome of every node.
+
+- `-i file`: uses this file as the source of the first Input node.
+- `--set name=value`: changes a variable (can be repeated).
+- `--sample`: runs like the preview (sample, no side effects, no Output files).
+- `--stream`: linear chains of commands run as a system pipe, without keeping the intermediate outputs.
+- `--jobs N`: usable cores. `--cache`: uses the disk cache. `-q`: no per-node outcome.
+- `--until id`: only the given node and the ones it depends on; the run is not recorded in the history.
+
+```
+datapipe run examples/en/failed-logins.pipe.yaml --set threshold=5
+datapipe run analysis.pipe.yaml -i new-data.csv --jobs 8 -q > result.txt
+```
+
+### check
+
+Checks, without running anything, that programs, interpreters, input files and folders exist, and reports validation problems (unconnected ports, cycles, missing fields). If it finds problems it exits with a nonzero code.
+
+### export
+
+Generates a bash script (`--format bash`, the default), a folder of steps for make, Snakemake or HTCondor DAGMan, or a Galaxy workflow. `-o` gives the destination file or folder.
+
+### import
+
+Turns a shell command with pipes into a pipeline: `datapipe import 'zcat access.log.gz | grep -v bot | awk "{print \$1}" | sort | uniq -c' -o ips.pipe.yaml`.
+
+### sweep
+
+Runs the pipeline for several values of a variable and shows the outputs of a node (`--node id`) side by side. `--values` takes a list (`5,10,20`) or a `min:max:step` range; `--full` uses the whole input instead of the sample.
+
+### watch and schedule
+
+`watch` watches a folder and runs the pipeline when a file matching `--pattern` appears or changes; with `--input-new` the new file becomes the input. `schedule` generates a systemd service and timer and the crontab line; with `--install` it installs the units for the user.
+
+### history, cache, manual
+
+`history` lists the recorded runs, `--show id` shows the details of one and `--verify id` checks the output hashes again. `cache --prune` removes the expired entries and `cache --clear` empties the disk cache. `manual` prints this manual (`--lang it|en`).
+
+## The .pipe.yaml file format
+
+A pipeline is a YAML file. DataPipe reads it and writes it back keeping the order of the fields; empty fields and fields with the default value are omitted.
+
+### Structure
+
+```
+datapipe: 1              # format version
+name: "Report"           # name shown in the window
+settings:                # optional
+  sample_lines: 1000
+vars:                    # optional
+  - name: threshold
+    value: "10"
+    min: 1
+    max: 100
+    step: 1
+nodes:
+  - id: log
+    type: input
+    label: "access.log"
+    pos: [40, 120]
+    path: "access.log"
+  - id: err
+    type: command
+    pos: [320, 120]
+    program: grep
+    args: ["-c", " 5[0-9][0-9] "]
+    ok_codes: [0, 1]
+edges:
+  - [log.out, err.in]
+```
+
+### Settings
+
+| Field | Meaning |
+| --- | --- |
+| `sample_lines`, `sample_kb` | size of the preview sample (default 1000 lines, 1024 KB) |
+| `preview_timeout` | maximum seconds of a node in the preview (default 10) |
+| `sandbox` | `preview` (preview only) or `always` (full run too); needs bubblewrap |
+| `max_cpus` | cores usable by the pipeline (0 = all) |
+| `stream` | streaming full run for linear chains |
+| `no_history` | do not record full runs in the history |
+
+### Variables (vars)
+
+Every variable has `name` and `value` (always a string). `min`, `max` and `step` make it numeric, with a slider in the panel. `secret: true` makes it secret: the value is not written in the file but in the keyring.
+
+### Common node fields
+
+| Field | Meaning |
+| --- | --- |
+| `id` | unique identifier, used in edges and by `--until` |
+| `type` | `input`, `command`, `script`, `condition`, `merge`, `logic`, `foreach`, `subpipeline`, `output` |
+| `label` | label shown on the canvas |
+| `pos` | `[x, y]` position on the canvas |
+| `flags` | `effects`, `nondeterministic`, `full_input` |
+| `env` | environment variables of the program (`NAME: value`) |
+| `timeout` | maximum seconds in the preview, for this node |
+| `frozen`, `frozen_file` | frozen output and the file that holds it |
+
+### Fields by type
+
+| Type | Fields |
+| --- | --- |
+| `input` | `source` (`file`, `text`, `command`, `stream`), `path`, `text`, `program` and `args` (command source), `limit_lines`, `limit_bytes`, `limit_seconds`, `ok_codes`, `crlf_to_lf` |
+| `command` | `program`, `args`, `input` (`stdin`, `file`, `none`), `output` (`stdout`, `file`), `ok_codes`, `inputs`, `cpus`, `parallel`, `reduce`, `host`, `ssh_command`, `container`, `runtime`, `container_network` |
+| `script` | like `command`, plus `lang` (`bash`, `sh`, `python`, `powershell`, `node`, `perl`, `ruby`), `interpreter`, `code` |
+| `condition` | `test` (`regex`, `exitcode`, `lines`, `empty`, `command`), `pattern`, `op` (`==`, `!=`, `<`, `<=`, `>`, `>=`), `value`, `program` and `args` (command test) |
+| `merge` | `mode` (`first`, `concat`), `inputs` |
+| `logic` | `logic_op` (`union`, `intersect`, `diff`, `xor`, `atleast`), `inputs`, `min_count`, `key` (`line`, `fields`, `regex`), `key_fields`, `key_sep`, `key_regex`, `ignore_case`, `trim`, `keep_dups` |
+| `foreach` | `split` (`lines`, `blocks`, `files`), `glob`, `body` (`command`, `script`, `pipeline`), `workers`, plus the fields of the body |
+| `subpipeline` | `pipeline` (path of the file), `output_node`, `set_vars` |
+| `output` | `path` |
+
+For long arguments or arguments with quotes the YAML list form is handy (`args: ["-F", "\t", "$3 > 10"]`); script code is written as a `|` block.
+
+### Edges and ports
+
+An edge is a `[node.port, node.port]` pair, from the output to the input. The ports:
+
+| Node | Inputs | Outputs |
+| --- | --- | --- |
+| Input | none | `out` |
+| Command, Script, For each, Sub-pipeline | `in`, `in2`… (according to `inputs`) | `out`, `err` |
+| Condition | `in` | `true`, `false` |
+| Merge, Logic gate | `in1`, `in2`… | `out` |
+| Output | `in` | none |
+
+A node with `input: none` receives no data on stdin, but it can still have inputs to use as files with `{in}`, `{in2}`…: this is the way to give several files to a script (see the advanced examples).
+
+## Examples
+
+The examples are in the `examples` folder of the package, in two versions with the same structure: `it` (names and texts in Italian) and `en` (in English). The results are the same in both languages.
+
+### Basic examples
+
+| File | What it shows |
+| --- | --- |
+| `en/failed-logins.pipe.yaml` | from an SSH log to the IPs with most failed logins; `threshold` variable with a slider |
+| `en/log-summary.pipe.yaml` | *For each* over the `*.log` files of the folder and a final summary |
+| `en/compare-configs.pipe.yaml` | `diff` with two file inputs |
+| `en/extract-ips.pipe.yaml` | extraction of addresses with a regular expression |
+
+### Advanced examples
+
+In the `examples/advanced` folder, with the synthetic data in `examples/advanced/data`. The results go to `results/` next to the pipeline.
+
+**Web traffic report** (`web-traffic.pipe.yaml`). From an nginx log in combined format:
+
+- distribution of the status codes (sh script with `awk`, `sort`, `uniq`);
+- 5xx errors with `grep -E`, and a **Condition** on the number of lines (`lines > {var:max_5xx}`): on the true branch the list of the most affected URLs, on the false branch a message; the *first active branch* **Merge** picks the result;
+- traffic in bytes per IP and requests per hour (Python script with a histogram);
+- a four-input *concatenate* **Merge** builds the report, written by an Output node.
+
+The `max_5xx` and `top` variables have a slider: moving them shows at once how the report changes.
+
+**Security correlation** (`security-correlation.pipe.yaml`). Three sources: `auth.log`, the firewall blocklist and an allowlist. A script counts the failed logins per IP (threshold `min_fail`); three **logic gates** with the *regular expression* key `[0-9]+(\.[0-9]+){3}` (the IPv4 address, wherever it is in the line) compute:
+
+- *to block*: three-input exclusion, that is the IPs with failures that are neither already blocked nor trusted;
+- *already blocked*: intersection with the blocklist;
+- *trusted with failures*: intersection with the allowlist, to check by hand.
+
+If there are IPs to block, an `awk` node writes the `nft` rules to `results/ban-rules.nft`; the report joins the three sections.
+
+**Inventory check** (`inventory-check.pipe.yaml`). Compares the server inventory (CSV) with the list of the monitoring system. The key of the logic gates is field 1 with the `,` separator, **Ignore case** and **Trim spaces**, because the monitoring system writes some names in upper case or with a leading space. A Python script with four inputs (`input: none`, arguments `{in}`…`{in4}`) produces a JSON summary: monitored hosts, not monitored, not in the inventory, not up.
+
+**Disk usage** (`disk-usage.pipe.yaml`). The input is the **output of a command** (`df -P -k`), marked *nondeterministic*; an `awk` with the `threshold` variable finds the full filesystems and an *empty input* Condition chooses between the all-clear message and the alert.
+
+### Running the examples
+
+From the interface: **Open**, choose the file, authorize the programs. From the command line:
+
+```
+datapipe run examples/advanced/en/web-traffic.pipe.yaml --set max_5xx=100
+datapipe run examples/advanced/en/security-correlation.pipe.yaml --until toban
+datapipe export examples/advanced/en/inventory-check.pipe.yaml -o inventory.sh
+```
+
+`examples/generate.py` regenerates the pipelines in both languages and the synthetic data (always the same: the generator is deterministic).
+
+## Bioinformatics with micromamba and bioconda
+
+DataPipe contains no bioinformatics tools: it uses the installed ones. The most practical way to get them, in the right versions and without administrator rights, is a **conda** environment with the **conda-forge** and **bioconda** channels, managed with **micromamba** (a single, very fast executable). The examples in `examples/bio` use it.
+
+### Preparing the environment
+
+1. Install micromamba (Linux and macOS): `"${SHELL}" <(curl -L micro.mamba.pm/install.sh)`. On Arch it is also in the AUR (`micromamba-bin`); on Windows there is the PowerShell installer described in the mamba documentation.
+2. Create the environment of the examples: `micromamba create -f examples/bio/environment.yml`. It contains python 3.12, pandas, numpy, seqkit, samtools and bcftools.
+3. Check: `micromamba run -n datapipe-bio seqkit version`.
+
+The environment file:
+
+```
+name: datapipe-bio
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - pandas
+  - numpy
+  - seqkit
+  - samtools
+  - bcftools
+```
+
+### Using an environment from a node
+
+There is no need to activate the environment before starting DataPipe. Every node that uses a tool of the environment is a Command node with program `micromamba` and arguments `run -n {var:env} tool options…`. The `env` variable (default `datapipe-bio`) chooses the environment: to try another version of the tools, create a second one and change the variable, or use `--set env=other`.
+
+Equivalent alternatives: `conda run -n env …`, `mamba run -n env …`, or the direct path of the executable in the environment (`~/micromamba/envs/datapipe-bio/bin/samtools`). To isolate a tool completely there is the **container** execution, for example with a BioContainers image (`quay.io/biocontainers/samtools:<version>`).
+
+Useful tips:
+
+- tools that read the whole input (`seqkit stats`, `bcftools stats`) have the **Needs full input** flag: in the preview their result is marked *partial*;
+- for programs that want named files (`samtools faidx`), the **file {in}** input and the **file {out}** output;
+- **Program cores** and `{cpus}` for multithreaded tools (`samtools sort -@ {cpus}`, `seqkit -j {cpus}`);
+- **For each** over files (`{dir}/../data/*.vcf`) to apply the same step to all the samples, with several items in parallel;
+- simple Python scripts run with the system python; those using pandas or numpy run in the environment (`micromamba run -n {var:env} python script.py`).
+
+### FASTQ quality control
+
+`fastq-qc.pipe.yaml` works on `reads.fastq` (3000 synthetic reads, 12% of them of low quality):
+
+1. `seqkit stats -T -a` on the raw reads;
+2. `seqkit seq -m {var:min_len} -Q {var:min_qual}` filters by minimum length and average quality; the filtered reads go to `results/reads.filtered.fastq`;
+3. the statistics of the filtered reads are concatenated to the raw ones, and a Python script computes the share of reads kept;
+4. a Condition with a **command** test (`awk -v m={var:min_kept} 'NR == 1 { exit !($2 < m) }'`) compares the share with the threshold and chooses between a warning and a confirmation;
+5. `seqkit fx2tab -n -i -l -g` gives the GC and length of every read, and another script makes the histogram.
+
+The report (`results/fastq-qc-report.txt`) joins the verdict, the statistics and the GC distribution. With the `min_len` and `min_qual` sliders you see at once how many reads are lost.
+
+### Variant comparison
+
+`variant-comparison.pipe.yaml` compares the VCF files of two samples:
+
+1. `bcftools view -i 'QUAL>={var:min_qual} && INFO/DP>={var:min_dp}'` filters every sample;
+2. `bcftools query -f '%CHROM:%POS:%REF:%ALT\t%QUAL\t%INFO/DP\n'` produces a table with the variant as the first field;
+3. three **logic gates** with the *field 1, tab separator* key: shared variants (intersection), only in A, only in B (exclusions);
+4. a script with three inputs counts the SNVs and indels of every set; another one, with the table of the shared variants on stdin and the GFF3 as `{in2}`, assigns them to the genes;
+5. a **For each** over the `*.vcf` files of the data folder runs `bcftools stats` on each of them; an `awk` extracts the summary lines (`SN`).
+
+### Genome GC
+
+`genome-gc.pipe.yaml`:
+
+1. `samtools faidx {in} --fai-idx {out}`: index of the FASTA, with file input and output; an `awk` derives the contig lengths from it;
+2. `seqkit sliding -W {var:win} -s {var:step}` splits the genome into windows and `seqkit fx2tab -n -i -g` computes their GC;
+3. a Python script computes the z-score of the GC of every window and writes in BED format those beyond `{var:z}`; in the synthetic data the GC-rich region in the middle of `chr1` and the GC-poor one at the start of the plasmid stand out;
+4. an *empty input* Condition writes `results/gc-outliers.bed` only if there are anomalous regions.
+
+### Proteomics
+
+`proteomics.pipe.yaml` starts from a table of PSMs (peptide-spectrum matches) of two samples, with decoys, and from the protein FASTA:
+
+1. FDR filter with `awk`: q-value up to `{var:fdr}` and without the decoys (`DECOY_`);
+2. proteins identified in every sample with at least `{var:min_psm}` PSMs, compared with logic gates (in A and B, only in A, only in B) and summarized by a script;
+3. quantification with pandas in the environment (`scripts/protein_quant.py`): intensities summed per protein and sample and log2 of the B/A ratio; an `awk` keeps the proteins that change more than twofold;
+4. sequence coverage: a script reads the FASTA on stdin and the PSMs as `{in2}`, maps the peptides onto the sequences and counts the theoretical tryptic peptides.
+
+### Going further
+
+- **Real data**: replace the files in `data/` or use `-i` for the first Input; for compressed FASTQ files a `seqkit` node reads the `.gz` files directly.
+- **Clusters**: the **Snakemake** or **HTCondor DAGMan** export produces one step per node; the steps keep `micromamba run -n env`, so the environment must exist on the compute nodes (or on the shared filesystem).
+- **Galaxy**: the `micromamba` nodes have no equivalent tool on public servers; on a server you administer they become wrapper tools. On usegalaxy.it it is better to use the server's own seqkit, samtools and bcftools tools directly.
+- **Reproducibility**: the history records the command and the version of every program; `micromamba env export -n datapipe-bio > env.lock.yml` pins the versions of the environment next to the pipeline.
 
 ## Keyboard shortcuts
 

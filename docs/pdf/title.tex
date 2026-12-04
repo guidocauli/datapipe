@@ -1,0 +1,26 @@
+% DataPipe — Guido Cauli <guido.cauli@gmail.com>
+% Frontespizio del manuale PDF; \dptitle, \dpsubtitle, \dpversion e \dpicon
+% sono definiti da build.sh.
+\begin{titlepage}
+\newgeometry{margin=0pt}
+\pagecolor{dpdark}
+\begin{center}
+\vspace*{5.5cm}
+\includegraphics[width=3.4cm]{\dpicon}\par
+\vspace{1.2cm}
+{\sffamily\bfseries\fontsize{44}{48}\selectfont\color{white}\dptitle\par}
+\vspace{0.4cm}
+{\sffamily\LARGE\color{dpaccent!70!white}\dpsubtitle\par}
+\vspace{0.3cm}
+{\sffamily\large\color{white!70!dpdark}\dptagline\par}
+\vfill
+{\sffamily\large\color{white}\dpversionlabel\ \dpversion\par}
+\vspace{0.3cm}
+{\sffamily\normalsize\color{white!70!dpdark}Guido Cauli <guido.cauli@gmail.com>\par}
+\vspace{0.2cm}
+{\sffamily\small\color{white!55!dpdark}github.com/guidocauli/datapipe\par}
+\vspace{2.5cm}
+\end{center}
+\restoregeometry
+\end{titlepage}
+\nopagecolor

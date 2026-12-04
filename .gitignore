@@ -3,3 +3,5 @@ bin/
 *.test
 /datapipe
 /datapipe.exe
+examples/**/results/
+examples/**/.datapipe/

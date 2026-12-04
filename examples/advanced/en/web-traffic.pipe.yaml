@@ -1,0 +1,125 @@
+# DataPipe — advanced example: traffic report of a web server (nginx log).
+# Status codes, 5xx errors with a threshold, IPs by traffic and requests per hour,
+# joined into one report. The log contains synthetic data.
+datapipe: 1
+name: "Web traffic report"
+vars:
+  - name: max_5xx
+    value: "40"
+    min: 1
+    max: 500
+    step: 5
+  - name: top
+    value: "5"
+    min: 1
+    max: 50
+    step: 1
+nodes:
+  - id: log
+    type: input
+    label: "access.log"
+    pos: [40, 40]
+    source: "file"
+    path: "../data/access.log"
+  - id: status
+    type: script
+    label: "Status codes"
+    pos: [330, 40]
+    lang: "sh"
+    flags: ["full_input"]
+    code: |
+      awk '{print $9}' | sort | uniq -c | sort -k1,1nr -k2,2 | awk '{printf "%-5s %8d\n", $2, $1}' | sed '1i == HTTP status =='
+  - id: err
+    type: command
+    label: "5xx errors"
+    pos: [330, 204]
+    program: "grep"
+    args: ["-E", "\" 5[0-9][0-9] "]
+    ok_codes: [0, 1]
+  - id: many
+    type: condition
+    label: "Too many errors?"
+    pos: [620, 204]
+    test: "lines"
+    op: ">"
+    value: "{var:max_5xx}"
+  - id: alert
+    type: script
+    label: "Alert: failing URLs"
+    pos: [910, 204]
+    lang: "sh"
+    flags: ["full_input"]
+    code: |
+      awk '{print $7}' | sort | uniq -c | sort -k1,1nr -k2,2 | head -n "$1" |
+        sed "1i == $(echo "$2") =="
+    args: ["{var:top}", "ALERT: 5xx errors above the threshold, top URLs"]
+  - id: fine
+    type: command
+    label: "Errors within threshold"
+    pos: [910, 368]
+    program: "echo"
+    args: ["== 5xx errors within the threshold =="]
+    input: "none"
+  - id: verdict
+    type: merge
+    label: "5xx verdict"
+    pos: [1200, 286]
+    mode: "first"
+    inputs: 2
+  - id: bytes
+    type: script
+    label: "Traffic per IP"
+    pos: [330, 368]
+    lang: "sh"
+    flags: ["full_input"]
+    code: |
+      awk '{b[$1] += $10} END {for (i in b) printf "%s %d\n", i, b[i]}' |
+        sort -k2,2nr -k1,1 | head -n "$1" | sed '1i == Top IP (bytes) =='
+    args: ["{var:top}"]
+  - id: hourly
+    type: script
+    label: "Requests per hour"
+    pos: [330, 532]
+    lang: "python"
+    flags: ["full_input"]
+    code: |
+      TITLE = "Requests per hour"
+      import re
+      import sys
+      from collections import Counter
+
+      hours = Counter()
+      for line in sys.stdin:
+          m = re.search(r"\[\d+/\w+/\d+:(\d\d):", line)
+          if m:
+              hours[m.group(1)] += 1
+      top = max(hours.values()) if hours else 1
+      print("== %s ==" % TITLE)
+      for h in sorted(hours):
+          print("%s:00 %6d %s" % (h, hours[h], "#" * round(40 * hours[h] / top)))
+  - id: report
+    type: merge
+    label: "Report"
+    pos: [1490, 306]
+    mode: "concat"
+    inputs: 4
+  - id: out
+    type: output
+    label: "Save report"
+    pos: [1780, 306]
+    path: "{dir}/results/web-report.txt"
+edges:
+  - [log.out, status.in]
+  - [log.out, err.in]
+  - [err.out, many.in]
+  - [many.true, alert.in]
+  - [many.false, fine.in]
+  - [alert.out, verdict.in1]
+  - [fine.out, verdict.in2]
+  - [log.out, bytes.in]
+  - [log.out, hourly.in]
+  - [status.out, report.in1]
+  - [verdict.out, report.in2]
+  - [bytes.out, report.in3]
+  - [hourly.out, report.in4]
+  - [report.out, out.in]

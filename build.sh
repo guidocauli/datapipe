@@ -57,12 +57,31 @@ build() { # os arch gui(1/0) out [ldflags extra]
     go build -trimpath $tags -ldflags "$LDF $extra" -o "$out" .
 }
 
+# Manuale PDF (pandoc + xelatex), se gli strumenti ci sono (NO_PDF=1 lo salta).
+PDFDIR="$OUT/manual"
+if [ -z "${NO_PDF:-}" ] && command -v pandoc >/dev/null && command -v xelatex >/dev/null; then
+  if VERSION="$VERSION" docs/pdf/build.sh -o "$PDFDIR" >"$OUT/manual.log" 2>&1; then
+    echo "manuale PDF creato"
+  else
+    echo "ATTENZIONE: manuale PDF non creato (vedi $OUT/manual.log)" >&2
+    tail -20 "$OUT/manual.log" >&2
+  fi
+fi
+
+docs_to() { # cartella: README, manuali (Markdown e PDF) ed esempi
+  cp README.md README.it.md "$1/"
+  cp docs/manual/en.md "$1/MANUAL.md"
+  cp docs/manual/it.md "$1/MANUALE.md"
+  if [ -f "$PDFDIR/DataPipe-manual.pdf" ]; then
+    cp "$PDFDIR/DataPipe-manual.pdf" "$PDFDIR/DataPipe-manuale.pdf" "$1/"
+  fi
+  cp -r examples "$1/"
+  rm -rf "$1"/examples/*/*/results "$1"/examples/*/*/.datapipe
+}
+
 pkg() { # nome sistema
   local name=$1 dir="$OUT/$1"
-  cp README.md README.it.md "$dir/"
-  cp docs/manual/en.md "$dir/MANUAL.md"
-  cp docs/manual/it.md "$dir/MANUALE.md"
-  cp -r examples "$dir/"
+  docs_to "$dir"
   case "$name" in
     *linux*) tar -C "$OUT" -czf "$OUT/$name.tar.gz" "$name" ;;
     *) (cd "$OUT" && zip -qr "$name.zip" "$name") ;;
@@ -102,10 +121,7 @@ if [ -n "$NFPM" ]; then
     cp "$OUT/datapipe-linux/$arch/datapipe" "$stage/datapipe"
     linuxshare "$stage/share"
     mkdir -p "$stage/doc"
-    cp README.md README.it.md "$stage/doc/"
-    cp docs/manual/en.md "$stage/doc/MANUAL.md"
-    cp docs/manual/it.md "$stage/doc/MANUALE.md"
-    cp -r examples "$stage/doc/"
+    docs_to "$stage/doc"
     sed -e "s#\${STAGE}#$stage#g" -e "s#\${ARCH}#$arch#g" -e "s#\${VERSION}#$VERSION#g" packaging/linux/nfpm.yaml > "$stage/nfpm.yaml"
     for f in deb rpm archlinux; do
       "$NFPM" package -f "$stage/nfpm.yaml" -p "$f" -t "$OUT/" >/dev/null
@@ -130,11 +146,11 @@ cp assets/icon/datapipe.ico "$OUT/datapipe-windows/"
 # Installer Windows (NSIS), se disponibile e se c'è la GUI amd64.
 if command -v makensis >/dev/null && [ -f "$OUT/datapipe-windows/amd64/datapipe-gui.exe" ]; then
   src=$(mktemp -d)
-  cp "$OUT/datapipe-windows/amd64/datapipe.exe" "$OUT/datapipe-windows/amd64/datapipe-gui.exe" assets/icon/datapipe.ico README.md README.it.md "$src/"
-  cp docs/manual/en.md "$src/MANUAL.md"
-  cp docs/manual/it.md "$src/MANUALE.md"
-  cp -r examples "$src/"
-  makensis -V2 -DVERSION="$VERSION" -DSRCDIR="$src" -DOUTFILE="$PWD/$OUT/datapipe-windows-setup.exe" packaging/windows/datapipe.nsi
+  cp "$OUT/datapipe-windows/amd64/datapipe.exe" "$OUT/datapipe-windows/amd64/datapipe-gui.exe" assets/icon/datapipe.ico "$src/"
+  docs_to "$src"
+  pdf=""
+  [ -f "$src/DataPipe-manual.pdf" ] && pdf="-DHAVEPDF"
+  makensis -V2 $pdf -DVERSION="$VERSION" -DSRCDIR="$src" -DOUTFILE="$PWD/$OUT/datapipe-windows-setup.exe" packaging/windows/datapipe.nsi
   rm -rf "$src"
   echo "installer Windows creato"
 fi

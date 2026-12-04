@@ -1,0 +1,4 @@
+# firewall blocklist (nftables set inet filter blocklist)
+203.0.113.5
+198.51.100.66
+192.0.2.99

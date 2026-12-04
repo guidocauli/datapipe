@@ -1,0 +1,209 @@
+# DataPipe — esempio bioinformatico: confronto delle varianti di due campioni (VCF) con
+# bcftools e le porte logiche (varianti comuni, esclusive di A e di B), annotazione con
+# i geni del GFF3 (script Python con due ingressi) e statistiche bcftools di tutti i VCF
+# della cartella con "Per ogni". Ambiente micromamba "datapipe-bio". Dati sintetici.
+datapipe: 1
+name: "Confronto delle varianti"
+vars:
+  - name: env
+    value: "datapipe-bio"
+  - name: min_qual
+    value: "30"
+    min: 0
+    max: 99
+    step: 5
+  - name: min_dp
+    value: "10"
+    min: 1
+    max: 80
+    step: 1
+nodes:
+  - id: a
+    type: input
+    label: "sampleA.vcf"
+    pos: [40, 40]
+    source: "file"
+    path: "../data/sampleA.vcf"
+  - id: b
+    type: input
+    label: "sampleB.vcf"
+    pos: [40, 182]
+    source: "file"
+    path: "../data/sampleB.vcf"
+  - id: genes
+    type: input
+    label: "genes.gff3"
+    pos: [40, 324]
+    source: "file"
+    path: "../data/genes.gff3"
+  - id: fa
+    type: command
+    label: "Filtro A"
+    pos: [330, 40]
+    program: "micromamba"
+    args: ["run", "-n", "{var:env}", "bcftools", "view", "-i", "QUAL>={var:min_qual} && INFO/DP>={var:min_dp}", "-"]
+  - id: fb
+    type: command
+    label: "Filtro B"
+    pos: [330, 204]
+    program: "micromamba"
+    args: ["run", "-n", "{var:env}", "bcftools", "view", "-i", "QUAL>={var:min_qual} && INFO/DP>={var:min_dp}", "-"]
+  - id: qa
+    type: command
+    label: "Tabella A"
+    pos: [620, 40]
+    program: "micromamba"
+    args: ["run", "-n", "{var:env}", "bcftools", "query", "-f", "%CHROM:%POS:%REF:%ALT\\t%QUAL\\t%INFO/DP\\n", "-"]
+  - id: qb
+    type: command
+    label: "Tabella B"
+    pos: [620, 204]
+    program: "micromamba"
+    args: ["run", "-n", "{var:env}", "bcftools", "query", "-f", "%CHROM:%POS:%REF:%ALT\\t%QUAL\\t%INFO/DP\\n", "-"]
+  - id: shared
+    type: logic
+    label: "Comuni"
+    pos: [910, 122]
+    logic_op: "intersect"
+    inputs: 2
+    key: "fields"
+    key_fields: "1"
+    key_sep: "\t"
+  - id: onlya
+    type: logic
+    label: "Solo A"
+    pos: [910, 286]
+    logic_op: "diff"
+    inputs: 2
+    key: "fields"
+    key_fields: "1"
+    key_sep: "\t"
+  - id: onlyb
+    type: logic
+    label: "Solo B"
+    pos: [910, 450]
+    logic_op: "diff"
+    inputs: 2
+    key: "fields"
+    key_fields: "1"
+    key_sep: "\t"
+  - id: counts
+    type: script
+    label: "Conteggi SNV/indel"
+    pos: [1200, 387]
+    lang: "python"
+    input: "none"
+    inputs: 3
+    args: ["{in}", "{in2}", "{in3}"]
+    code: |
+      import sys
+
+      print("set\tvariants\tSNV\tindel")
+      for name, path in zip(("shared", "only_A", "only_B"), sys.argv[1:4]):
+          snv = indel = 0
+          for line in open(path):
+              chrom, pos, ref, alt = line.split("\t")[0].split(":")
+              if len(ref) == 1 and len(alt) == 1:
+                  snv += 1
+              else:
+                  indel += 1
+          print("%s\t%d\t%d\t%d" % (name, snv + indel, snv, indel))
+  - id: annot
+    type: script
+    label: "Varianti comuni per gene"
+    pos: [1200, 223]
+    lang: "python"
+    inputs: 2
+    args: ["{in2}"]
+    code: |
+      import sys
+
+      genes = []
+      for line in open(sys.argv[1]):
+          f = line.rstrip("\n").split("\t")
+          if len(f) == 9 and f[2] == "gene":
+              name = dict(kv.split("=") for kv in f[8].split(";"))["Name"]
+              genes.append((f[0], int(f[3]), int(f[4]), name))
+      hits = {}
+      intergenic = 0
+      for line in sys.stdin:
+          chrom, pos = line.split(":")[:2]
+          pos = int(pos)
+          found = [g[3] for g in genes if g[0] == chrom and g[1] <= pos <= g[2]]
+          for g in found:
+              hits[g] = hits.get(g, 0) + 1
+          intergenic += not found
+      print("gene\tshared_variants")
+      for g in sorted(hits, key=lambda g: (-hits[g], g)):
+          print("%s\t%d" % (g, hits[g]))
+      print("intergenic\t%d" % intergenic)
+  - id: each
+    type: foreach
+    label: "Statistiche di ogni VCF"
+    pos: [40, 466]
+    split: "files"
+    glob: "{dir}/../data/*.vcf"
+    body: "command"
+    program: "micromamba"
+    args: ["run", "-n", "{var:env}", "bcftools", "stats", "{file}"]
+    input: "none"
+    workers: 2
+  - id: sn
+    type: command
+    label: "Righe di riepilogo (SN)"
+    pos: [330, 466]
+    program: "awk"
+    args: ["-F", "\t", "$1 == \"ID\" {n = split($3, p, \"/\"); print \"== \" p[n] \" ==\"} $1 == \"SN\" && $3 ~ /records|SNPs|indels/ {print $3, $4}"]
+  - id: t_report_in1
+    type: command
+    label: "Titolo: Varianti per insieme"
+    pos: [1490, 387]
+    program: "sed"
+    args: ["1i == Varianti per insieme =="]
+  - id: t_report_in2
+    type: command
+    label: "Titolo: Varianti comuni per gene"
+    pos: [1490, 223]
+    program: "sed"
+    args: ["1i == Varianti comuni per gene =="]
+  - id: t_report_in3
+    type: command
+    label: "Titolo: bcftools stats di ogni VCF"
+    pos: [620, 466]
+    program: "sed"
+    args: ["1i == bcftools stats di ogni VCF =="]
+  - id: report
+    type: merge
+    label: "Rapporto"
+    pos: [1780, 358]
+    mode: "concat"
+    inputs: 3
+  - id: out
+    type: output
+    label: "Salva rapporto"
+    pos: [2070, 358]
+    path: "{dir}/results/variant-report.tsv"
+edges:
+  - [a.out, fa.in]
+  - [b.out, fb.in]
+  - [fa.out, qa.in]
+  - [fb.out, qb.in]
+  - [qa.out, shared.in1]
+  - [qb.out, shared.in2]
+  - [qa.out, onlya.in1]
+  - [qb.out, onlya.in2]
+  - [qb.out, onlyb.in1]
+  - [qa.out, onlyb.in2]
+  - [shared.out, counts.in]
+  - [onlya.out, counts.in2]
+  - [onlyb.out, counts.in3]
+  - [shared.out, annot.in]
+  - [genes.out, annot.in2]
+  - [each.out, sn.in]
+  - [counts.out, t_report_in1.in]
+  - [annot.out, t_report_in2.in]
+  - [sn.out, t_report_in3.in]
+  - [report.out, out.in]
+  - [t_report_in1.out, report.in1]
+  - [t_report_in2.out, report.in2]
+  - [t_report_in3.out, report.in3]

@@ -1,0 +1,128 @@
+# DataPipe — esempio avanzato: correlazione tra gli accessi SSH falliti, la blocklist
+# del firewall e la allowlist con le porte logiche. Produce le regole nftables per gli
+# IP da bloccare e un rapporto. I dati sono sintetici.
+datapipe: 1
+name: "Correlazione di sicurezza"
+vars:
+  - name: min_fail
+    value: "10"
+    min: 1
+    max: 200
+    step: 1
+nodes:
+  - id: auth
+    type: input
+    label: "auth.log"
+    pos: [40, 40]
+    source: "file"
+    path: "../data/auth.log"
+  - id: fw
+    type: input
+    label: "Blocklist del firewall"
+    pos: [40, 182]
+    source: "file"
+    path: "../data/firewall-blocklist.txt"
+  - id: allow
+    type: input
+    label: "Allowlist"
+    pos: [40, 324]
+    source: "file"
+    path: "../data/allowlist.txt"
+  - id: fails
+    type: script
+    label: "Fallimenti per IP"
+    pos: [330, 40]
+    lang: "sh"
+    flags: ["full_input"]
+    code: |
+      grep -E 'Failed password|Invalid user' | grep -oE 'from [0-9.]+' |
+        awk -v m="$1" '{c[$2]++} END {for (i in c) if (c[i] >= m) printf "%s %d\n", i, c[i]}' | sort
+    args: ["{var:min_fail}"]
+  - id: toban
+    type: logic
+    label: "Da bloccare"
+    pos: [620, 275]
+    logic_op: "diff"
+    inputs: 3
+    key: "regex"
+    key_regex: "[0-9]+(\\.[0-9]+){3}"
+  - id: known
+    type: logic
+    label: "Già bloccati"
+    pos: [620, 111]
+    logic_op: "intersect"
+    inputs: 2
+    key: "regex"
+    key_regex: "[0-9]+(\\.[0-9]+){3}"
+  - id: trusted
+    type: logic
+    label: "Fidati con fallimenti"
+    pos: [620, 461]
+    logic_op: "intersect"
+    inputs: 2
+    key: "regex"
+    key_regex: "[0-9]+(\\.[0-9]+){3}"
+  - id: any
+    type: condition
+    label: "Nessuno da bloccare?"
+    pos: [910, 275]
+    test: "empty"
+  - id: rules
+    type: command
+    label: "Regole nftables"
+    pos: [1200, 275]
+    program: "awk"
+    args: ["{print \"add element inet filter blocklist { \" $1 \" }\"}"]
+  - id: saverules
+    type: output
+    label: "Salva regole"
+    pos: [1490, 275]
+    path: "{dir}/results/ban-rules.nft"
+  - id: h1
+    type: command
+    label: "Sezione: da bloccare"
+    pos: [1200, 439]
+    program: "sed"
+    args: ["1i == IP da bloccare (fallimenti) =="]
+  - id: h2
+    type: command
+    label: "Sezione: già bloccati"
+    pos: [910, 111]
+    program: "sed"
+    args: ["1i == IP già nella blocklist =="]
+  - id: h3
+    type: command
+    label: "Sezione: fidati"
+    pos: [910, 461]
+    program: "sed"
+    args: ["1i == IP fidati con accessi falliti: verificare =="]
+  - id: report
+    type: merge
+    label: "Rapporto"
+    pos: [1490, 417]
+    mode: "concat"
+    inputs: 3
+  - id: out
+    type: output
+    label: "Salva rapporto"
+    pos: [1780, 417]
+    path: "{dir}/results/security-report.txt"
+edges:
+  - [auth.out, fails.in]
+  - [fails.out, toban.in1]
+  - [fw.out, toban.in2]
+  - [allow.out, toban.in3]
+  - [fails.out, known.in1]
+  - [fw.out, known.in2]
+  - [fails.out, trusted.in1]
+  - [allow.out, trusted.in2]
+  - [toban.out, any.in]
+  - [any.false, rules.in]
+  - [rules.out, saverules.in]
+  - [any.false, h1.in]
+  - [known.out, h2.in]
+  - [trusted.out, h3.in]
+  - [h1.out, report.in1]
+  - [h2.out, report.in2]
+  - [h3.out, report.in3]
+  - [report.out, out.in]
