@@ -1,6 +1,6 @@
 # DataPipe — Guido Cauli <guido.cauli@gmail.com>
 # Compila la GUI nativa per macOS (amd64 e arm64), dove serve CGO con l'SDK Apple,
-# e allega datapipe-macos-gui.zip alla release del tag.
+# e allega datapipe-macos-gui.zip alla release (alla pubblicazione o al push del tag).
 # Builds the native macOS GUI (amd64 and arm64) and attaches it to the tag's release.
 name: build-macos
 on:
@@ -11,6 +11,8 @@ on:
         required: false
   push:
     tags: ["v*"]
+  release:
+    types: [published]
 permissions:
   contents: write
 jobs:
@@ -36,7 +38,7 @@ jobs:
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          TAG: ${{ github.event.release.tag_name || github.event.inputs.tag || github.ref_name }}
         run: |
           case "$TAG" in v*) ;; *) echo "no tag: package kept as workflow artifact"; exit 0 ;; esac
           # la release può essere creata pochi istanti dopo il tag
