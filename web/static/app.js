@@ -1,0 +1,1340 @@
+// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// Editor web a nodi: canvas, ispettore, anteprima, variabili, esecuzione live.
+'use strict';
+
+// ---------------------------------------------------------------- traduzioni
+
+// Il catalogo arriva da /i18n.js (window.DATAPIPE_I18N, servito da datapipe serve).
+const I18N = (() => {
+  const cat = window.DATAPIPE_I18N || { langs: {}, forced: '' };
+  let lang = cat.forced;
+  if (!lang) {
+    const nav = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
+    lang = nav.toLowerCase().startsWith('it') ? 'it' : 'en';
+  }
+  if (!cat.langs[lang]) lang = 'en';
+  return { lang, msgs: cat.langs[lang] || {}, fallback: cat.langs.en || {} };
+})();
+
+// t(chiave, ...argomenti): testo tradotto; %s %d %v %q e simili prendono gli argomenti in ordine.
+function t(key, ...args) {
+  let s = I18N.msgs[key] ?? I18N.fallback[key] ?? key;
+  if (args.length) {
+    let i = 0;
+    s = s.replace(/%[-+# 0-9.]*([a-zA-Z%])/g, (m, v) => {
+      if (v === '%') return '%';
+      const a = args[i++];
+      if (v === 'q') return JSON.stringify(String(a));
+      if (v === 'd') return String(Math.trunc(Number(a)));
+      return String(a);
+    });
+  }
+  return s;
+}
+
+// Testi statici di index.html: data-i18n (testo), data-i18n-title (suggerimento).
+function translatePage() {
+  document.documentElement.lang = I18N.lang;
+  for (const e of document.querySelectorAll('[data-i18n]')) e.textContent = t(e.dataset.i18n);
+  for (const e of document.querySelectorAll('[data-i18n-title]')) e.title = t(e.dataset.i18nTitle);
+  for (const e of document.querySelectorAll('[data-i18n-html]')) {
+    e.textContent = '';
+    t(e.dataset.i18nHtml).split('\n').forEach((line, i) => {
+      if (i) e.appendChild(document.createElement('br'));
+      e.appendChild(document.createTextNode(line));
+    });
+  }
+}
+
+// ---------------------------------------------------------------- costanti
+
+const W = 220, HEAD = 30, SUM = 22, SNIP = 22, PROW = 22;
+
+const TYPES = {
+  input:     { name: t('node.type.input'),      ic: 'IN', color: 'var(--t-input)',     desc: t('node.type.input_desc') },
+  command:   { name: t('node.type.command'),    ic: '$',  color: 'var(--t-command)',   desc: t('node.type.command_desc') },
+  script:    { name: t('node.type.script'),     ic: 'λ',  color: 'var(--t-script)',    desc: t('web.type.script_desc') },
+  condition: { name: t('node.type.condition'), ic: '?',  color: 'var(--t-condition)', desc: t('node.type.condition_desc') },
+  merge:     { name: t('node.type.merge'),     ic: '⋈',  color: 'var(--t-merge)',     desc: t('node.type.merge_desc') },
+  output:    { name: t('node.type.output'),     ic: '↧',  color: 'var(--t-output)',    desc: t('node.type.output_desc') },
+  foreach:   { name: t('node.type.foreach'),   ic: '∀',  color: '#e07bb0',            desc: t('node.type.foreach_desc') },
+  subpipeline: { name: t('node.type.sub'), ic: '▣', color: '#9fd36a',       desc: t('node.type.sub_desc') },
+};
+
+const STATUS_IT = {
+  ok: 'ok', error: t('status.error'), skipped: t('status.skipped'), blocked: t('status.blocked'),
+  waiting: t('gui.status.waiting'), running: t('gui.status.running'), cancelled: t('status.cancelled'),
+};
+
+const PORT_IT = { out: 'stdout', err: 'stderr', true: t('common.true'), false: t('common.false'), in: 'in' };
+
+const LANGS = [['bash', 'bash'], ['sh', 'sh (POSIX)'], ['python', 'python'], ['pwsh', 'PowerShell'],
+  ['node', 'node'], ['perl', 'perl'], ['ruby', 'ruby'], ['custom', t('gui.lang.other')]];
+
+// ---------------------------------------------------------------- stato
+
+const S = {
+  token: '',
+  version: '',
+  cwd: '',
+  p: null,          // pipeline
+  path: '',         // file salvato
+  dirty: false,
+  trusted: true,
+  results: {},      // id nodo -> risultato
+  stale: new Set(),
+  sel: null,        // {kind:'node'|'edge', id}
+  view: { x: 40, y: 40, k: 1 },
+  tab: 'out',
+  argsText: {},     // id nodo -> testo argomenti in modifica
+  ctrl: null,       // AbortController dell'esecuzione in corso
+  runTimer: 0,
+  lastMode: 'sample',
+};
+
+const $ = (s) => document.querySelector(s);
+
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'text') e.textContent = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) {
+    if (k === null || k === undefined || k === false) continue;
+    e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  }
+  return e;
+}
+
+// ---------------------------------------------------------------- API
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({ 'X-DataPipe-Token': S.token, 'X-DataPipe-Lang': I18N.lang }, opts.headers || {});
+  const res = await fetch(path, Object.assign({}, opts, { headers }));
+  if (!res.ok) {
+    let msg = res.statusText;
+    try { msg = (await res.json()).error || msg; } catch (e) { /* testo non JSON */ }
+    throw new Error(msg);
+  }
+  return res;
+}
+
+async function apiJSON(path, body) {
+  const opts = body === undefined ? {} : {
+    method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' },
+  };
+  return (await api(path, opts)).json();
+}
+
+// ---------------------------------------------------------------- modello
+
+function inPorts(n) {
+  if (n.type === 'command' || n.type === 'script') {
+    const k = Math.max(1, n.inputs || 1);
+    return Array.from({ length: k }, (_, i) => (i === 0 ? 'in' : 'in' + (i + 1)));
+  }
+  if (n.type === 'merge') {
+    const k = Math.max(2, n.inputs || 2);
+    return Array.from({ length: k }, (_, i) => 'in' + (i + 1));
+  }
+  if (n.type === 'condition' || n.type === 'output' || n.type === 'foreach' || n.type === 'subpipeline') return ['in'];
+  return [];
+}
+
+function outPorts(n) {
+  switch (n.type) {
+    case 'input': case 'merge': return ['out'];
+    case 'command': case 'script': case 'foreach': case 'subpipeline': return ['out', 'err'];
+    case 'condition': return ['true', 'false'];
+  }
+  return [];
+}
+
+function portLabel(p) { return PORT_IT[p] || p; }
+
+const nodeById = (id) => S.p.nodes.find((n) => n.id === id);
+const refNode = (r) => r.slice(0, r.lastIndexOf('.'));
+const refPort = (r) => r.slice(r.lastIndexOf('.') + 1);
+
+function newId(type) {
+  const pre = { input: 'in', command: 'cmd', script: 'scr', condition: 'cond', merge: 'merge', output: 'out', foreach: 'each', subpipeline: 'sub' }[type];
+  let i = 1;
+  while (nodeById(pre + i)) i++;
+  return pre + i;
+}
+
+function defaults(type) {
+  switch (type) {
+    case 'input': return { source: 'text', text: t('gui.sample.text') };
+    case 'command': return { program: 'cat', args: [], input: 'stdin', output: 'stdout' };
+    case 'script': return { lang: 'bash', code: t('gui.script.default_code'), input: 'stdin', output: 'stdout' };
+    case 'condition': return { test: 'regex', pattern: 'ERROR' };
+    case 'merge': return { mode: 'first', inputs: 2 };
+    case 'output': return { path: 'output.txt' };
+    case 'foreach': return { split: 'lines', body: 'command', program: 'echo', args: ['{index}: {item}'], input: 'none', output: 'stdout', workers: 4 };
+    case 'subpipeline': return { pipeline: '' };
+  }
+  return {};
+}
+
+function emptyPipeline() {
+  return {
+    datapipe: 1, name: '', settings: {}, vars: [], dir: S.cwd,
+    nodes: [
+      Object.assign({ id: 'in1', type: 'input', label: t('gui.sample.label'), pos: [40, 60] }, defaults('input')),
+      { id: 'cmd1', type: 'command', label: t('gui.sample.sort'), pos: [340, 60], program: 'sort', args: [], input: 'stdin', output: 'stdout' },
+    ],
+    edges: [{ from: 'in1.out', to: 'cmd1.in' }],
+  };
+}
+
+function normalize(p) {
+  p.vars = p.vars || [];
+  p.nodes = p.nodes || [];
+  p.edges = p.edges || [];
+  p.settings = p.settings || {};
+  for (const n of p.nodes) {
+    n.pos = n.pos || [0, 0];
+    if (n.args === undefined && (n.type === 'command' || n.type === 'script' || n.type === 'condition')) n.args = [];
+  }
+  return p;
+}
+
+function hasFlag(n, f) { return (n.flags || []).includes(f); }
+
+function hasEffects(n) { return n.type === 'output' || hasFlag(n, 'effects'); }
+
+// Rimuove gli archi verso porte non più esistenti.
+function pruneEdges() {
+  S.p.edges = S.p.edges.filter((e) => {
+    const a = nodeById(refNode(e.from)), b = nodeById(refNode(e.to));
+    return a && b && outPorts(a).includes(refPort(e.from)) && inPorts(b).includes(refPort(e.to));
+  });
+}
+
+function createsCycle(fromId, toId) {
+  // C'è già un percorso da toId a fromId?
+  const seen = new Set();
+  const stack = [toId];
+  while (stack.length) {
+    const id = stack.pop();
+    if (id === fromId) return true;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    for (const e of S.p.edges) if (refNode(e.from) === id) stack.push(refNode(e.to));
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------- argomenti
+
+function splitArgs(s) {
+  const out = [];
+  let cur = '', q = null, has = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) {
+      if (c === q) q = null;
+      else if (c === '\\' && q === '"' && i + 1 < s.length && /["\\$`]/.test(s[i + 1])) cur += s[++i];
+      else cur += c;
+    } else if (c === "'" || c === '"') { q = c; has = true; }
+    else if (/\s/.test(c)) { if (cur || has) { out.push(cur); cur = ''; has = false; } }
+    else if (c === '\\' && i + 1 < s.length) cur += s[++i];
+    else cur += c;
+  }
+  if (cur || has) out.push(cur);
+  return out;
+}
+
+function joinArgs(a) {
+  return (a || []).map((x) => (x === '' ? "''" : /[\s'"\\$`]/.test(x) ? "'" + x.replace(/'/g, "'\\''") + "'" : x)).join(' ');
+}
+
+// ---------------------------------------------------------------- geometria
+
+function nodeHeight(n) {
+  const rows = Math.max(inPorts(n).length, outPorts(n).length, 1);
+  return HEAD + SUM + SNIP + rows * PROW + 6;
+}
+
+function portPos(n, port, dir) {
+  const list = dir === 'in' ? inPorts(n) : outPorts(n);
+  const i = Math.max(0, list.indexOf(port));
+  const y = n.pos[1] + HEAD + SUM + SNIP + i * PROW + PROW / 2 + 1.5;
+  const x = dir === 'in' ? n.pos[0] - 1 : n.pos[0] + W + 1;
+  return [x, y];
+}
+
+function curve(x1, y1, x2, y2, src) {
+  if (src && x2 < x1) return elbow(x1, y1, x2, y2, src);
+  const dx = Math.max(40, Math.abs(x2 - x1) * 0.5);
+  return `M${x1} ${y1} C${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}`;
+}
+
+// Arco all'indietro: esce a destra, passa sotto (o sopra) il nodo sorgente, entra da sinistra.
+function elbow(x1, y1, x2, y2, src) {
+  const top = src.pos[1], bottom = src.pos[1] + nodeHeight(src);
+  const my = y2 >= y1 ? bottom + 20 : top - 20;
+  const a = x1 + 24, b = x2 - 24;
+  return rounded([[x1, y1], [a, y1], [a, my], [b, my], [b, y2], [x2, y2]], 10);
+}
+
+function rounded(pts, r) {
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [px, py] = pts[i - 1], [cx, cy] = pts[i], [nx, ny] = pts[i + 1];
+    const l1 = Math.hypot(cx - px, cy - py), l2 = Math.hypot(nx - cx, ny - cy);
+    const k = Math.min(r, l1 / 2, l2 / 2);
+    if (!k) { d += ` L${cx} ${cy}`; continue; }
+    d += ` L${cx - ((cx - px) / l1) * k} ${cy - ((cy - py) / l1) * k}`;
+    d += ` Q${cx} ${cy} ${cx + ((nx - cx) / l2) * k} ${cy + ((ny - cy) / l2) * k}`;
+  }
+  const [lx, ly] = pts[pts.length - 1];
+  return d + ` L${lx} ${ly}`;
+}
+
+function applyView() {
+  const v = S.view;
+  $('#world').style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.k})`;
+  const c = $('#canvas');
+  const g = 22 * v.k;
+  c.style.backgroundSize = `${g}px ${g}px`;
+  c.style.backgroundPosition = `${v.x}px ${v.y}px`;
+  $('#zoom-val').textContent = Math.round(v.k * 100) + '%';
+}
+
+function toWorld(cx, cy) {
+  const r = $('#canvas').getBoundingClientRect();
+  return [(cx - r.left - S.view.x) / S.view.k, (cy - r.top - S.view.y) / S.view.k];
+}
+
+function zoomAt(k, cx, cy) {
+  k = Math.min(2, Math.max(0.3, k));
+  const r = $('#canvas').getBoundingClientRect();
+  const [wx, wy] = toWorld(cx, cy);
+  S.view.k = k;
+  S.view.x = cx - r.left - wx * k;
+  S.view.y = cy - r.top - wy * k;
+  applyView();
+}
+
+function fitView() {
+  if (!S.p.nodes.length) { S.view = { x: 40, y: 40, k: 1 }; applyView(); return; }
+  const xs = S.p.nodes.map((n) => n.pos[0]), ys = S.p.nodes.map((n) => n.pos[1]);
+  const x0 = Math.min(...xs) - 30, y0 = Math.min(...ys) - 30;
+  const x1 = Math.max(...S.p.nodes.map((n) => n.pos[0] + W)) + 30;
+  const y1 = Math.max(...S.p.nodes.map((n) => n.pos[1] + nodeHeight(n))) + 30;
+  const r = $('#canvas').getBoundingClientRect();
+  const k = Math.min(1.2, Math.max(0.3, Math.min(r.width / (x1 - x0), r.height / (y1 - y0))));
+  S.view = { k, x: (r.width - (x1 - x0) * k) / 2 - x0 * k, y: (r.height - (y1 - y0) * k) / 2 - y0 * k };
+  applyView();
+}
+
+// ---------------------------------------------------------------- rendering nodi
+
+function summary(n) {
+  const s = baseSummary(n);
+  if (n.host) return '@' + n.host + ': ' + s;
+  if (n.container) return '[' + n.container.split('/').pop() + '] ' + s;
+  return s;
+}
+
+function baseSummary(n) {
+  switch (n.type) {
+    case 'input': return n.source === 'text' ? t('gui.input.pasted') : (n.path || t('gui.input.no_file'));
+    case 'command': return [n.program || '?', joinArgs(n.args)].filter(Boolean).join(' ');
+    case 'script': {
+      const first = (n.code || '').split('\n').find((l) => l.trim() && !l.trim().startsWith('#')) || '';
+      return (n.lang === 'custom' ? n.interpreter || '?' : n.lang) + ': ' + first.trim();
+    }
+    case 'condition':
+      switch (n.test) {
+        case 'regex': return '/' + (n.pattern || '') + '/';
+        case 'exitcode': return t('gui.node.exitcode') + (n.op || '=') + ' ' + (n.value || '');
+        case 'lines': return t('gui.node.lines') + (n.op || '=') + ' ' + (n.value || '');
+        case 'empty': return t('gui.cond.empty');
+        case 'command': return t('gui.node.test') + [n.program, joinArgs(n.args)].join(' ');
+      }
+      return '';
+    case 'merge': return n.mode === 'concat' ? t('gui.merge.concat') : t('gui.node.first_branch');
+    case 'output': return '→ ' + (n.path || '?');
+    case 'foreach': return t('web.node.foreach') + ({ files: t('eng.prov.file') + (n.glob || ''), blocks: t('eng.prov.block') }[n.split] || t('eng.prov.line')) + ': ' +
+      (n.body === 'pipeline' ? n.pipeline : n.body === 'script' ? n.lang + t('gui.node.script_suffix') : [n.program, joinArgs(n.args)].join(' '));
+    case 'subpipeline': return '▣ ' + (n.pipeline || t('gui.node.no_pipeline'));
+  }
+  return '';
+}
+
+function snippet(n) {
+  const r = S.results[n.id];
+  if (!r) return '';
+  if (r.status === 'running') return '…';
+  if (r.status === 'error' || r.status === 'blocked' || r.status === 'skipped' || r.status === 'waiting') return r.message || STATUS_IT[r.status];
+  if (n.type === 'condition') return t('gui.node.branch') + (r.branch === 'true' ? t('common.true') : t('common.false')) + (r.message ? ' · ' + r.message : '');
+  if (n.type === 'output') return r.message || '';
+  const tt = (r.out && r.out.text) || '';
+  const line = tt.split('\n').find((l) => l.trim()) || '';
+  if (r.out && r.out.binary) return t('gui.node.binary') + fmtSize(r.out.size);
+  return line || t('web.empty');
+}
+
+function renderNodes() {
+  const box = $('#nodes');
+  box.textContent = '';
+  for (const n of S.p.nodes) {
+    const tt = TYPES[n.type];
+    const r = S.results[n.id];
+    const st = r ? r.status : '';
+    const ins = inPorts(n), outs = outPorts(n);
+    const rows = Math.max(ins.length, outs.length, 1);
+    const ports = el('div', { class: 'ports' });
+    for (let i = 0; i < rows; i++) {
+      const row = el('div', { class: 'prow' });
+      if (ins[i]) {
+        const connected = S.p.edges.some((e) => e.to === n.id + '.' + ins[i]);
+        row.append(el('span', { class: 'port in' + (connected ? ' on' : ''), 'data-node': n.id, 'data-port': ins[i], title: t('web.port.in') + ins[i] }),
+          el('span', { class: 'pl', text: portLabel(ins[i]) }));
+      }
+      if (outs[i]) {
+        const active = r && r.active && r.active[outs[i]];
+        row.append(el('span', { class: 'pr', text: portLabel(outs[i]) }),
+          el('span', { class: 'port out' + (active ? ' on' : ''), 'data-node': n.id, 'data-port': outs[i], title: t('web.port.out') + outs[i] }));
+      }
+      ports.append(row);
+    }
+    let stText = st ? STATUS_IT[st] : '';
+    if (n.frozen) stText = t('gui.node.frozen');
+    if (r && r.cached && st === 'ok') stText = 'cache';
+    if (r && st === 'ok' && r.partial) stText = t('gui.node.partial');
+    const div = el('div', {
+      class: `node st-${st || 'none'}` + (S.sel && S.sel.kind === 'node' && S.sel.id === n.id ? ' sel' : '') + (S.stale.has(n.id) ? ' stale' : ''),
+      'data-id': n.id, style: `left:${n.pos[0]}px; top:${n.pos[1]}px`,
+    },
+    el('div', { class: 'head', style: `border-left: 3px solid ${tt.color}` },
+      el('span', { class: 'ic', style: `background:${tt.color}`, text: tt.ic }),
+      el('span', { class: 'lbl', text: n.label || tt.name }),
+      el('span', { class: 'st', text: stText })),
+    el('div', { class: 'sum', title: summary(n) }, el('span', { text: summary(n) })),
+    el('div', { class: 'snip', title: snippet(n) }, el('span', { text: snippet(n) })),
+    ports);
+    box.append(div);
+  }
+  $('#hint').classList.toggle('hidden', S.p.nodes.length > 0);
+}
+
+function renderEdges() {
+  const svg = $('#edges');
+  const NS = 'http://www.w3.org/2000/svg';
+  svg.textContent = '';
+  S.p.edges.forEach((e, i) => {
+    const a = nodeById(refNode(e.from)), b = nodeById(refNode(e.to));
+    if (!a || !b) return;
+    const [x1, y1] = portPos(a, refPort(e.from), 'out');
+    const [x2, y2] = portPos(b, refPort(e.to), 'in');
+    const d = curve(x1, y1, x2, y2, a);
+    const ra = S.results[a.id];
+    const flow = ra && ra.active && ra.active[refPort(e.from)];
+    const sel = S.sel && S.sel.kind === 'edge' && S.sel.id === i;
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d);
+    p.setAttribute('class', 'e' + (flow ? ' flow' : '') + (sel ? ' sel' : ''));
+    const hit = document.createElementNS(NS, 'path');
+    hit.setAttribute('d', d);
+    hit.setAttribute('class', 'hit');
+    hit.dataset.edge = i;
+    svg.append(p, hit);
+  });
+  if (S.drag && S.drag.kind === 'connect' && S.drag.to) {
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', curve(S.drag.x1, S.drag.y1, S.drag.to[0], S.drag.to[1]));
+    p.setAttribute('class', 'tmp');
+    svg.append(p);
+  }
+}
+
+function render() {
+  renderNodes();
+  renderEdges();
+}
+
+// ---------------------------------------------------------------- ispettore
+
+function onEdit(n, rerun = true) {
+  markDirty();
+  renderNodes();
+  renderEdges();
+  if (rerun) scheduleRun();
+}
+
+function field(label, control, help) {
+  return el('div', { class: 'f' }, el('label', { text: label }), control, help ? el('div', { class: 'help', text: help }) : null);
+}
+
+function textInput(obj, key, { placeholder, rerun = true, mono = false, onChange } = {}) {
+  return el('input', {
+    type: 'text', value: obj[key] ?? '', placeholder, spellcheck: 'false',
+    style: mono ? 'font-family: var(--mono)' : '',
+    oninput: (ev) => { obj[key] = ev.target.value; if (onChange) onChange(); else onEdit(obj, rerun); },
+  });
+}
+
+function numInput(obj, key, { min, max, step, placeholder, rerun = true, onChange } = {}) {
+  return el('input', {
+    type: 'number', value: obj[key] ?? '', min, max, step, placeholder,
+    oninput: (ev) => {
+      const v = ev.target.value === '' ? undefined : Number(ev.target.value);
+      if (v === undefined || Number.isNaN(v)) delete obj[key]; else obj[key] = v;
+      if (onChange) onChange(); else onEdit(obj, rerun);
+    },
+  });
+}
+
+function selectInput(obj, key, options, { rerun = true, onChange } = {}) {
+  const s = el('select', {
+    onchange: (ev) => { obj[key] = ev.target.value; if (onChange) onChange(); else onEdit(obj, rerun); },
+  }, options.map(([v, l]) => el('option', { value: v, text: l })));
+  s.value = obj[key] ?? options[0][0];
+  return s;
+}
+
+function codeArea(obj, key, rows) {
+  const ta = el('textarea', { spellcheck: 'false', rows: rows || 10, oninput: (ev) => { obj[key] = ev.target.value; onEdit(obj); } });
+  ta.value = obj[key] || '';
+  ta.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Tab' && !ev.shiftKey) {
+      ev.preventDefault();
+      const s = ta.selectionStart, e = ta.selectionEnd;
+      ta.value = ta.value.slice(0, s) + '    ' + ta.value.slice(e);
+      ta.selectionStart = ta.selectionEnd = s + 4;
+      obj[key] = ta.value;
+      onEdit(obj);
+    }
+  });
+  return ta;
+}
+
+function argsInput(n) {
+  if (S.argsText[n.id] === undefined) S.argsText[n.id] = joinArgs(n.args);
+  return el('input', {
+    type: 'text', value: S.argsText[n.id], spellcheck: 'false', style: 'font-family: var(--mono)',
+    placeholder: t('gui.cmd.args_ph'),
+    oninput: (ev) => { S.argsText[n.id] = ev.target.value; n.args = splitArgs(ev.target.value); onEdit(n); },
+  });
+}
+
+function flagBox(n, flag, title, help) {
+  const cb = el('input', {
+    type: 'checkbox',
+    onchange: (ev) => {
+      const f = new Set(n.flags || []);
+      if (ev.target.checked) f.add(flag); else f.delete(flag);
+      n.flags = [...f];
+      if (!n.flags.length) delete n.flags;
+      onEdit(n);
+    },
+  });
+  cb.checked = hasFlag(n, flag);
+  return el('label', {}, cb, el('span', {}, title, el('small', { text: help })));
+}
+
+function okCodesInput(n) {
+  return el('input', {
+    type: 'text', value: (n.ok_codes || []).join(', '), placeholder: '0',
+    oninput: (ev) => {
+      const codes = ev.target.value.split(/[\s,]+/).filter(Boolean).map(Number).filter((x) => Number.isInteger(x));
+      if (codes.length) n.ok_codes = codes; else delete n.ok_codes;
+      onEdit(n);
+    },
+  });
+}
+
+function execFields(n) {
+  const where = n.host ? 'ssh' : n.container ? 'container' : 'local';
+  const sel = el('select', {
+    onchange: (ev) => {
+      if (ev.target.value === 'local') { delete n.host; delete n.container; }
+      if (ev.target.value === 'ssh') { delete n.container; n.host = n.host || 'utente@host'; }
+      if (ev.target.value === 'container') { delete n.host; n.container = n.container || 'docker.io/library/alpine:3.20'; }
+      renderInspector(); onEdit(n);
+    },
+  }, [['local', t('gui.exec.local')], ['ssh', t('gui.exec.ssh')], ['container', t('gui.exec.container')]].map(([v, l]) => el('option', { value: v, text: l })));
+  sel.value = where;
+  const out = [field(t('gui.exec.where'), sel)];
+  if (where === 'ssh') out.push(field(t('gui.exec.host'), textInput(n, 'host', { mono: true, placeholder: 'utente@host' }), t('web.exec.ssh_help')));
+  if (where === 'container') out.push(field(t('gui.exec.image'), textInput(n, 'container', { mono: true }), t('web.exec.container_help')));
+  return out;
+}
+
+function coreFields(n) {
+  const sel = el('select', { onchange: (ev) => { n.parallel = Number(ev.target.value) || undefined; renderInspector(); onEdit(n); } },
+    [['0', 'no'], ['-1', t('common.automatic')], ['2', t('web.cpu.parts2')], ['4', t('web.cpu.parts4')], ['8', t('web.cpu.parts8')], ['16', t('web.cpu.parts16')]].map(([v, l]) => el('option', { value: v, text: l })));
+  sel.value = String(n.parallel || 0);
+  const out = [el('div', { class: 'f inline' },
+    el('div', {}, el('label', { text: t('gui.cpu.program_cores') }), numInput(n, 'cpus', { min: 1, step: 1, placeholder: '1' })),
+    el('div', {}, el('label', { text: t('gui.cpu.split') }), sel))];
+  if (n.parallel && n.parallel !== 1) out.push(field(t('gui.cpu.reduce'), textInput(n, 'reduce', { mono: true, placeholder: t('web.cpu.reduce_help') })));
+  return out;
+}
+
+function ioFields(n) {
+  return [...execFields(n), ...(n.type === 'command' || n.type === 'script' ? coreFields(n) : []),
+    el('div', { class: 'f inline' },
+      el('div', {}, el('label', { text: t('gui.field.input') }), selectInput(n, 'input', [['stdin', 'stdin'], ['file', t('gui.io.file_in')], ['none', t('common.none')]])),
+      el('div', {}, el('label', { text: t('gui.field.output') }), selectInput(n, 'output', [['stdout', 'stdout'], ['file', t('gui.io.file_out')]]))),
+    el('div', { class: 'f inline' },
+      el('div', {}, el('label', { text: t('gui.field.ok_codes') }), okCodesInput(n)),
+      el('div', {}, el('label', { text: t('gui.field.inputs') }), numInput(n, 'inputs', { min: 1, max: 6, step: 1, placeholder: '1', onChange: () => { pruneEdges(); onEdit(n); } })),
+      el('div', {}, el('label', { text: t('gui.field.timeout') }), numInput(n, 'timeout', { min: 0, step: 1, placeholder: 'auto' }))),
+    el('div', { class: 'f flags' },
+      flagBox(n, 'effects', t('gui.flag.effects'), t('web.flag.effects_help')),
+      flagBox(n, 'nondeterministic', t('gui.flag.nondet'), t('web.flag.nondet_help')),
+      flagBox(n, 'full_input', t('gui.flag.full_input'), t('web.flag.full_input_help')),
+      (() => {
+        const cb = el('input', { type: 'checkbox', onchange: (ev) => { n.crlf_to_lf = ev.target.checked || undefined; onEdit(n); } });
+        cb.checked = !!n.crlf_to_lf;
+        return el('label', {}, cb, el('span', {}, 'CRLF → LF', el('small', { text: t('web.flag.crlf_help') })));
+      })()),
+  ];
+}
+
+function uploadButton(n) {
+  return el('button', {
+    text: t('web.upload'), title: t('web.upload_title'),
+    onclick: () => {
+      const fp = $('#file-pick');
+      fp.onchange = async () => {
+        const f = fp.files[0];
+        fp.value = '';
+        if (!f) return;
+        setStatus(t('web.uploading') + f.name + '…', 'busy');
+        try {
+          const res = await (await api('/api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', body: f })).json();
+          n.source = 'file';
+          n.path = res.path;
+          if (!n.label || n.label === t('gui.sample.label')) n.label = f.name;
+          renderInspector();
+          onEdit(n);
+        } catch (e) { setStatus(t('web.upload_failed') + e.message, 'bad'); }
+      };
+      fp.click();
+    },
+  });
+}
+
+function renderInspector() {
+  const box = $('#inspector');
+  box.textContent = '';
+  const n = S.sel && S.sel.kind === 'node' ? nodeById(S.sel.id) : null;
+  if (!n) {
+    box.append(el('h2', { text: t('gui.sub.pipeline') }),
+      el('div', { class: 'sub', text: S.path || t('gui.pipeline.not_saved') }),
+      field(t('common.name'), textInput(S.p, 'name', { rerun: false, onChange: () => { markDirty(); } })),
+      field(t('gui.pipeline.workdir'), el('input', { type: 'text', value: S.p.dir || '', readonly: true, title: t('web.pipeline.workdir_title') }),
+        t('gui.pipeline.workdir_help')),
+      el('h3', { style: 'margin-top:16px', text: t('web.pipeline.preview_section') }),
+      el('div', { class: 'f inline' },
+        el('div', {}, el('label', { text: t('gui.pipeline.sample_lines') }), numInput(S.p.settings, 'sample_lines', { min: 1, placeholder: '1000' })),
+        el('div', {}, el('label', { text: t('gui.pipeline.sample_kb') }), numInput(S.p.settings, 'sample_kb', { min: 1, placeholder: '1024' })),
+        el('div', {}, el('label', { text: t('gui.field.timeout') }), numInput(S.p.settings, 'preview_timeout', { min: 1, placeholder: '10' }))),
+      (() => {
+        const cb = el('input', { type: 'checkbox', onchange: (ev) => { S.p.settings.stream = ev.target.checked || undefined; markDirty(); } });
+        cb.checked = !!S.p.settings.stream;
+        return el('div', { class: 'f flags' }, el('label', {}, cb, el('span', {}, t('gui.stream.setting'),
+          el('small', { text: t('web.stream.help') }))));
+      })(),
+      el('div', { class: 'help', style: 'color:var(--faint);font-size:12px;margin-top:14px' },
+        t('gui.inspector.hint')));
+    return;
+  }
+  const tt = TYPES[n.type];
+  box.append(el('h2', {}, el('span', { class: 'ic', style: `background:${tt.color};color:#0e1014;border-radius:4px;padding:0 5px;font-family:var(--mono);font-size:12px`, text: tt.ic }), tt.name),
+    el('div', { class: 'sub', text: t('gui.inspector.id') + n.id }),
+    field(t('common.name'), textInput(n, 'label', { rerun: false, placeholder: tt.name })));
+
+  switch (n.type) {
+    case 'input':
+      box.append(field(t('gui.input.source'), selectInput(n, 'source', [['file', 'file'], ['text', t('gui.input.pasted')]], { onChange: () => { renderInspector(); onEdit(n); } })));
+      if (n.source === 'text') box.append(field(t('gui.sample.label'), codeArea(n, 'text', 12)));
+      else box.append(field(t('gui.input.path'), el('div', { class: 'inline' }, textInput(n, 'path', { mono: true, placeholder: '/var/log/syslog' }), uploadButton(n)),
+        t('web.input.path_help')));
+      break;
+    case 'command':
+      box.append(
+        field(t('gui.field.program'), textInput(n, 'program', { mono: true, placeholder: t('gui.cmd.program_ph') }), t('gui.cmd.program_help')),
+        field(t('gui.field.args'), argsInput(n), t('gui.cmd.args_help')),
+        ...ioFields(n));
+      break;
+    case 'script':
+      box.append(field(t('gui.field.language'), selectInput(n, 'lang', LANGS, { onChange: () => { renderInspector(); onEdit(n); } })));
+      if (n.lang === 'custom' || n.interpreter) box.append(field(t('gui.field.interpreter'), textInput(n, 'interpreter', { mono: true, placeholder: t('gui.field.interpreter_ph') })));
+      box.append(
+        field(t('gui.field.code'), codeArea(n, 'code', 14), t('gui.script.code_help')),
+        field(t('gui.field.args'), argsInput(n)),
+        ...ioFields(n));
+      break;
+    case 'condition': {
+      box.append(field(t('gui.cond.test'), selectInput(n, 'test', [['regex', t('gui.cond.regex')], ['exitcode', t('gui.cond.exitcode')],
+        ['lines', t('gui.cond.lines')], ['empty', t('gui.cond.empty')], ['command', t('gui.cond.command')]], { onChange: () => { renderInspector(); onEdit(n); } })));
+      if (n.test === 'regex' || !n.test) box.append(field(t('gui.cond.expression'), textInput(n, 'pattern', { mono: true, placeholder: 'ERROR|FATAL' }), t('gui.cond.regex_help')));
+      if (n.test === 'exitcode' || n.test === 'lines') {
+        box.append(el('div', { class: 'f inline' },
+          el('div', {}, el('label', { text: t('gui.cond.operator') }), selectInput(n, 'op', [['=', '='], ['!=', '≠'], ['<', '<'], ['<=', '≤'], ['>', '>'], ['>=', '≥']])),
+          el('div', {}, el('label', { text: t('gui.cond.value') }), textInput(n, 'value', { mono: true, placeholder: t('gui.cond.value_ph') }))));
+      }
+      if (n.test === 'command') {
+        box.append(field(t('gui.field.program'), textInput(n, 'program', { mono: true, placeholder: 'jq' })),
+          field(t('gui.field.args'), argsInput(n), t('gui.cond.command_help')));
+      }
+      box.append(el('div', { class: 'help', style: 'color:var(--faint);font-size:12px', text: t('gui.cond.help') }));
+      break;
+    }
+    case 'merge':
+      box.append(field(t('gui.merge.mode'), selectInput(n, 'mode', [['first', t('gui.merge.first')], ['concat', t('gui.merge.concat')]])),
+        field(t('gui.field.inputs'), numInput(n, 'inputs', { min: 2, max: 8, step: 1, placeholder: '2', onChange: () => { pruneEdges(); onEdit(n); } })));
+      break;
+    case 'foreach':
+      box.append(field(t('gui.foreach.items'), selectInput(n, 'split', [['lines', t('gui.node.each_line')], ['blocks', t('gui.node.each_block')], ['files', t('gui.foreach.files')]], { onChange: () => { renderInspector(); onEdit(n); } })));
+      if (n.split === 'files') box.append(field(t('gui.foreach.glob'), textInput(n, 'glob', { mono: true, placeholder: '{dir}/*.log' })));
+      box.append(field(t('gui.foreach.body'), selectInput(n, 'body', [['command', t('gui.foreach.body_command')], ['script', 'script'], ['pipeline', 'sotto-pipeline']], { onChange: () => { renderInspector(); onEdit(n); } })));
+      if (n.body === 'pipeline') box.append(field(t('gui.sub.pipeline'), textInput(n, 'pipeline', { mono: true, placeholder: 'altra.pipe.yaml' })));
+      else if (n.body === 'script') box.append(field(t('gui.field.language'), selectInput(n, 'lang', LANGS)), field(t('gui.field.code'), codeArea(n, 'code', 10)), field(t('gui.field.args'), argsInput(n)));
+      else box.append(field(t('gui.field.program'), textInput(n, 'program', { mono: true })), field(t('gui.field.args'), argsInput(n), t('gui.foreach.script_args_help')));
+      box.append(field(t('gui.field.parallel'), numInput(n, 'workers', { min: 1, max: 32, step: 1, placeholder: '1' })));
+      break;
+    case 'subpipeline':
+      box.append(field(t('gui.sub.pipeline'), textInput(n, 'pipeline', { mono: true, placeholder: 'altra.pipe.yaml' }), t('web.sub.relative')),
+        field(t('gui.sub.output_node'), textInput(n, 'output_node', { mono: true, placeholder: t('gui.sub.output_node_ph') })));
+      break;
+    case 'output':
+      box.append(field(t('gui.output.dest'), textInput(n, 'path', { mono: true, placeholder: '{dir}/risultato.txt' }),
+        t('gui.output.dest_help')));
+      break;
+  }
+  box.append(el('div', { style: 'margin-top:18px; display:flex; gap:8px' },
+    el('button', { text: t('common.duplicate'), onclick: () => duplicateNode(n) }),
+    el('button', { class: 'danger', text: t('gui.node.delete'), onclick: () => deleteNode(n.id) })));
+}
+
+// ---------------------------------------------------------------- variabili
+
+function renderVars() {
+  const box = $('#vars');
+  box.textContent = '';
+  if (!S.p.vars.length) {
+    box.append(el('div', { class: 'empty', text: t('gui.vars.none') }));
+    return;
+  }
+  S.p.vars.forEach((v, i) => {
+    const hasRange = v.min !== undefined && v.max !== undefined;
+    const valIn = el('input', { type: v.secret ? 'password' : 'text', class: 'val', value: v.value, spellcheck: 'false', style: 'font-family:var(--mono)', placeholder: v.secret ? t('web.vars.secret_from') + v.name.toUpperCase() : '' });
+    const range = hasRange ? el('input', { type: 'range', min: v.min, max: v.max, step: v.step || 1, value: Number(v.value) || v.min }) : null;
+    valIn.addEventListener('input', () => {
+      v.value = valIn.value;
+      if (range) range.value = valIn.value;
+      markDirty();
+      renderNodes();
+      scheduleRun(250);
+    });
+    if (range) range.addEventListener('input', () => {
+      v.value = range.value;
+      valIn.value = range.value;
+      markDirty();
+      scheduleRun(150);
+    });
+    const limit = (key, ph) => el('input', {
+      type: 'number', value: v[key] ?? '', placeholder: ph, title: ph,
+      onchange: (ev) => {
+        if (ev.target.value === '') delete v[key]; else v[key] = Number(ev.target.value);
+        markDirty();
+        renderVars();
+      },
+    });
+    box.append(el('div', { class: 'var' },
+      el('div', { class: 'row' }, el('span', { class: 'name', text: '{var:' + v.name + '}' }),
+        el('button', { class: 'mini', title: t('web.vars.delete'), text: '×', onclick: () => { S.p.vars.splice(i, 1); markDirty(); renderVars(); scheduleRun(); } })),
+      valIn, range,
+      el('div', { class: 'lim' }, limit('min', 'min'), limit('max', 'max'), limit('step', t('gui.vars.step')))));
+  });
+}
+
+async function addVar() {
+  const name = await promptModal(t('gui.vars.new'), t('web.vars.name_prompt'), t('gui.vars.name_ph'));
+  if (!name) return;
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) { alertModal(t('gui.vars.bad_name'), t('gui.vars.bad_name_help')); return; }
+  if (S.p.vars.some((v) => v.name === name)) { alertModal(t('gui.vars.dup_title'), t('web.vars.dup_prefix') + name + '.'); return; }
+  S.p.vars.push({ name, value: '' });
+  markDirty();
+  renderVars();
+}
+
+// ---------------------------------------------------------------- anteprima
+
+function fmtSize(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(1) + ' MB';
+}
+
+function renderPreview() {
+  const n = S.sel && S.sel.kind === 'node' ? nodeById(S.sel.id) : null;
+  const chips = $('#pv-chips');
+  const body = $('#pv-body');
+  chips.textContent = '';
+  body.classList.remove('wrap');
+  document.querySelectorAll('#pv-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === S.tab));
+  if (!n) {
+    $('#pv-title').textContent = t('gui.preview.title');
+    body.textContent = t('gui.preview.pick_node');
+    return;
+  }
+  $('#pv-title').textContent = n.label || TYPES[n.type].name;
+  const r = S.results[n.id];
+  if (!r) {
+    body.textContent = S.trusted ? t('gui.preview.no_result') : t('gui.preview.suspended');
+    return;
+  }
+  const chip = (text, cls) => chips.append(el('span', { class: 'chip ' + (cls || ''), text }));
+  const stCls = { ok: 'ok', error: 'err', blocked: 'err', waiting: 'warn', running: 'run' }[r.status] || '';
+  chip(STATUS_IT[r.status] || r.status, stCls);
+  chip(r.mode === 'full' ? t('gui.run.full') : t('gui.run.preview'));
+  if (r.sample) chip(t('gui.chip.sample'), 'warn');
+  if (r.partial) chip(t('gui.chip.partial'), 'warn');
+  if (r.cached) chip(t('gui.chip.cached'));
+  if (r.branch) chip(t('gui.node.branch') + (r.branch === 'true' ? t('common.true') : t('common.false')));
+  if (n.type === 'command' || n.type === 'script' || (n.type === 'condition' && n.test === 'command')) chip('exit ' + r.exit_code, r.status === 'error' ? 'err' : '');
+  if (r.status !== 'running' && r.ms !== undefined) chip(r.ms.toFixed(r.ms < 10 ? 1 : 0) + ' ms');
+  if (r.out) chip(fmtSize(r.out.size) + ' · ' + r.out.lines + t('web.lines_suffix'));
+  if (S.stale.has(n.id)) chip(t('gui.chip.updating'), 'run');
+
+  if (S.tab === 'info') {
+    body.classList.add('wrap');
+    const lines = [];
+    lines.push(t('gui.details.status') + (STATUS_IT[r.status] || r.status));
+    if (r.message) lines.push(t('gui.details.message') + r.message);
+    if (r.active) lines.push(t('gui.details.active') + Object.keys(r.active).map(portLabel).join(', '));
+    lines.push('', t('gui.details.config'), summary(n));
+    if (n.type === 'command' && hasEffects(n)) lines.push('', t('gui.details.effects'));
+    body.textContent = lines.join('\n');
+    return;
+  }
+  const pv = S.tab === 'err' ? r.err : r.out;
+  if (!pv || (!pv.size && !pv.text)) {
+    body.textContent = r.message ? r.message : (S.tab === 'err' ? t('gui.preview.stderr_empty') : t('gui.preview.no_output'));
+    return;
+  }
+  let text = pv.text;
+  if (pv.truncated) text += t('web.preview.shown_first') + fmtSize(pv.size) + ')';
+  body.textContent = text;
+}
+
+// ---------------------------------------------------------------- esecuzione
+
+function setStatus(text, cls) {
+  const s = $('#status');
+  s.textContent = text;
+  s.className = 'status ' + (cls || '');
+}
+
+function scheduleRun(delay = 400) {
+  if (!$('#live').checked || !S.trusted) return;
+  clearTimeout(S.runTimer);
+  S.runTimer = setTimeout(() => runPipeline('sample'), delay);
+}
+
+function payload() {
+  return JSON.parse(JSON.stringify(S.p));
+}
+
+async function runPipeline(mode) {
+  if (S.ctrl) S.ctrl.abort();
+  const ctrl = new AbortController();
+  S.ctrl = ctrl;
+  S.lastMode = mode;
+  S.stale = new Set(S.p.nodes.map((n) => n.id));
+  setStatus(mode === 'full' ? t('gui.status.full_running') : 'aggiornamento…', 'busy');
+  renderNodes();
+  let got = 0, errors = 0;
+  try {
+    const res = await api('/api/run', {
+      method: 'POST', signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pipeline: payload(), mode }),
+    });
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    let pending = false;
+    const flush = () => {
+      pending = false;
+      if (S.ctrl !== ctrl) return;
+      renderNodes();
+      renderEdges();
+      renderPreview();
+    };
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        if (!line.trim()) continue;
+        const msg = JSON.parse(line);
+        if (S.ctrl !== ctrl) return;
+        if (msg.done) {
+          S.stale.clear();
+          if (msg.error) setStatus(msg.error, 'bad');
+          else {
+            const hits = msg.cache_hits ? t('gui.status.run_cached', msg.cache_hits) : '';
+            const bad = errors ? t('gui.status.run_errors', errors) : '';
+            setStatus(t('gui.status.run_done', mode === 'full' ? t('gui.run.full') : t('gui.run.preview'), got, msg.ms) + hits + bad, errors ? 'bad' : '');
+          }
+          continue;
+        }
+        if (msg.status !== 'running') {
+          S.stale.delete(msg.node);
+          got++;
+          if (msg.status === 'error') errors++;
+        }
+        S.results[msg.node] = msg;
+        if (!pending) { pending = true; requestAnimationFrame(flush); }
+      }
+    }
+    flush();
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    setStatus(t('web.error_prefix') + e.message, 'bad');
+  } finally {
+    if (S.ctrl === ctrl) {
+      S.ctrl = null;
+      S.stale.clear();
+      renderNodes();
+      renderPreview();
+    }
+  }
+}
+
+async function fullRun() {
+  const effects = S.p.nodes.filter(hasEffects);
+  if (effects.length) {
+    const list = el('ul', {}, effects.map((n) => el('li', { text: (n.label || n.id) + ': ' + summary(n) })));
+    const go = await confirmModal(t('gui.full.title'), [
+      el('p', { text: t('web.full.confirm') }), list,
+    ], t('common.run'));
+    if (!go) return;
+  }
+  clearTimeout(S.runTimer);
+  runPipeline('full');
+}
+
+// ---------------------------------------------------------------- modifiche al grafo
+
+function markDirty() {
+  S.dirty = true;
+  updateTitle();
+}
+
+function updateTitle() {
+  const name = S.p.name || (S.path ? S.path.split(/[\\/]/).pop() : t('gui.untitled'));
+  $('#docname').textContent = (S.dirty ? '● ' : '') + name;
+  document.title = (S.dirty ? '● ' : '') + name + ' — DataPipe';
+}
+
+function addNode(type) {
+  const r = $('#canvas').getBoundingClientRect();
+  const [cx, cy] = toWorld(r.left + r.width / 2, r.top + r.height / 2);
+  const offset = (S.p.nodes.length % 5) * 24;
+  const n = Object.assign({ id: newId(type), type, label: TYPES[type].name, pos: [Math.round(cx - W / 2 + offset), Math.round(cy - 60 + offset)] }, defaults(type));
+  // Collega automaticamente il nuovo nodo al nodo selezionato, se ha un'uscita libera.
+  const prev = S.sel && S.sel.kind === 'node' ? nodeById(S.sel.id) : null;
+  S.p.nodes.push(n);
+  if (prev && outPorts(prev).length && inPorts(n).length) {
+    n.pos = [prev.pos[0] + W + 70, prev.pos[1]];
+    S.p.edges.push({ from: prev.id + '.' + outPorts(prev)[0], to: n.id + '.' + inPorts(n)[0] });
+  }
+  select({ kind: 'node', id: n.id });
+  markDirty();
+  scheduleRun();
+}
+
+function duplicateNode(n) {
+  const c = JSON.parse(JSON.stringify(n));
+  c.id = newId(n.type);
+  c.pos = [n.pos[0] + 30, n.pos[1] + 30];
+  S.p.nodes.push(c);
+  select({ kind: 'node', id: c.id });
+  markDirty();
+}
+
+function deleteNode(id) {
+  S.p.nodes = S.p.nodes.filter((n) => n.id !== id);
+  S.p.edges = S.p.edges.filter((e) => refNode(e.from) !== id && refNode(e.to) !== id);
+  delete S.results[id];
+  delete S.argsText[id];
+  select(null);
+  markDirty();
+  scheduleRun();
+}
+
+function deleteSelection() {
+  if (!S.sel) return;
+  if (S.sel.kind === 'node') deleteNode(S.sel.id);
+  else {
+    S.p.edges.splice(S.sel.id, 1);
+    select(null);
+    markDirty();
+    scheduleRun();
+  }
+}
+
+function select(sel) {
+  S.sel = sel;
+  render();
+  renderInspector();
+  renderPreview();
+}
+
+function connect(from, to) {
+  const a = refNode(from), b = refNode(to);
+  if (a === b) return;
+  if (createsCycle(a, b)) { setStatus(t('gui.status.cycle'), 'bad'); return; }
+  S.p.edges = S.p.edges.filter((e) => e.to !== to);
+  S.p.edges.push({ from, to });
+  markDirty();
+  render();
+  scheduleRun();
+}
+
+// ---------------------------------------------------------------- mouse
+
+function setupCanvas() {
+  const canvas = $('#canvas');
+  canvas.addEventListener('mousedown', (ev) => {
+    if (ev.button !== 0) return;
+    // I nodi non prendono il focus: si toglie dai campi, così Canc agisce sul canvas.
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    const port = ev.target.closest('.port');
+    if (port && port.classList.contains('out')) {
+      const n = nodeById(port.dataset.node);
+      const [x1, y1] = portPos(n, port.dataset.port, 'out');
+      S.drag = { kind: 'connect', from: n.id + '.' + port.dataset.port, x1, y1, to: null };
+      ev.preventDefault();
+      return;
+    }
+    if (port && port.classList.contains('in')) {
+      // Trascinare da un ingresso collegato stacca l'arco e lo riaggancia altrove.
+      const ref = port.dataset.node + '.' + port.dataset.port;
+      const idx = S.p.edges.findIndex((e) => e.to === ref);
+      if (idx >= 0) {
+        const e = S.p.edges[idx];
+        S.p.edges.splice(idx, 1);
+        const n = nodeById(refNode(e.from));
+        const [x1, y1] = portPos(n, refPort(e.from), 'out');
+        S.drag = { kind: 'connect', from: e.from, x1, y1, to: toWorld(ev.clientX, ev.clientY), detached: true };
+        markDirty();
+        renderEdges();
+        renderNodes();
+      }
+      ev.preventDefault();
+      return;
+    }
+    const hit = ev.target.closest('path.hit');
+    if (hit) { select({ kind: 'edge', id: Number(hit.dataset.edge) }); return; }
+    const nodeEl = ev.target.closest('.node');
+    if (nodeEl) {
+      const id = nodeEl.dataset.id;
+      if (!S.sel || S.sel.kind !== 'node' || S.sel.id !== id) select({ kind: 'node', id });
+      if (ev.target.closest('.head')) {
+        const n = nodeById(id);
+        S.drag = { kind: 'node', id, sx: ev.clientX, sy: ev.clientY, ox: n.pos[0], oy: n.pos[1], moved: false };
+        ev.preventDefault();
+      }
+      return;
+    }
+    S.drag = { kind: 'pan', sx: ev.clientX, sy: ev.clientY, ox: S.view.x, oy: S.view.y, moved: false };
+    canvas.classList.add('panning');
+  });
+
+  window.addEventListener('mousemove', (ev) => {
+    const d = S.drag;
+    if (!d) return;
+    if (d.kind === 'pan') {
+      S.view.x = d.ox + ev.clientX - d.sx;
+      S.view.y = d.oy + ev.clientY - d.sy;
+      d.moved = d.moved || Math.abs(ev.clientX - d.sx) + Math.abs(ev.clientY - d.sy) > 3;
+      applyView();
+    } else if (d.kind === 'node') {
+      const n = nodeById(d.id);
+      n.pos = [Math.round(d.ox + (ev.clientX - d.sx) / S.view.k), Math.round(d.oy + (ev.clientY - d.sy) / S.view.k)];
+      d.moved = true;
+      const div = document.querySelector(`.node[data-id="${CSS.escape(d.id)}"]`);
+      if (div) { div.style.left = n.pos[0] + 'px'; div.style.top = n.pos[1] + 'px'; }
+      renderEdges();
+    } else if (d.kind === 'connect') {
+      d.to = toWorld(ev.clientX, ev.clientY);
+      document.querySelectorAll('.port.hot').forEach((p) => p.classList.remove('hot'));
+      const tt = document.elementFromPoint(ev.clientX, ev.clientY);
+      const port = tt && tt.closest && tt.closest('.port.in');
+      if (port) port.classList.add('hot');
+      renderEdges();
+    }
+  });
+
+  window.addEventListener('mouseup', (ev) => {
+    const d = S.drag;
+    if (!d) return;
+    S.drag = null;
+    canvas.classList.remove('panning');
+    if (d.kind === 'pan' && !d.moved) select(null);
+    if (d.kind === 'node' && d.moved) markDirty();
+    if (d.kind === 'connect') {
+      document.querySelectorAll('.port.hot').forEach((p) => p.classList.remove('hot'));
+      const tt = document.elementFromPoint(ev.clientX, ev.clientY);
+      const port = tt && tt.closest && tt.closest('.port.in');
+      if (port) connect(d.from, port.dataset.node + '.' + port.dataset.port);
+      else {
+        renderEdges();
+        if (d.detached) { render(); scheduleRun(); }
+      }
+    }
+  });
+
+  canvas.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    zoomAt(S.view.k * Math.exp(-ev.deltaY * 0.0015), ev.clientX, ev.clientY);
+  }, { passive: false });
+
+  const zoomCenter = (f) => {
+    const r = canvas.getBoundingClientRect();
+    zoomAt(S.view.k * f, r.left + r.width / 2, r.top + r.height / 2);
+  };
+  $('#zoom-in').onclick = () => zoomCenter(1.2);
+  $('#zoom-out').onclick = () => zoomCenter(1 / 1.2);
+  $('#zoom-fit').onclick = fitView;
+}
+
+// ---------------------------------------------------------------- modali
+
+function modal(title, content, buttons) {
+  return new Promise((resolve) => {
+    const root = $('#modal-root');
+    const close = (v) => { root.textContent = ''; document.removeEventListener('keydown', onKey, true); resolve(v); };
+    const onKey = (ev) => {
+      if (ev.key === 'Escape') { ev.stopPropagation(); close(null); }
+      if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { ev.preventDefault(); const def = buttons.find((b) => b.primary); if (def) close(def.value()); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    const back = el('div', { class: 'modal-back', onmousedown: (ev) => { if (ev.target === back) close(null); } },
+      el('div', { class: 'modal', role: 'dialog' },
+        el('h4', { text: title }),
+        el('div', { class: 'mb' }, content),
+        el('div', { class: 'mf' }, buttons.map((b) => el('button', { class: b.primary ? 'primary' : '', text: b.text, onclick: () => close(b.value()) })))));
+    root.append(back);
+    const f = back.querySelector('input, textarea');
+    if (f) { f.focus(); if (f.select) f.select(); }
+  });
+}
+
+function promptModal(title, label, value) {
+  const input = el('input', { type: 'text', value: value || '', spellcheck: 'false', style: 'font-family:var(--mono)' });
+  return modal(title, [el('p', { text: label }), input], [
+    { text: t('common.cancel'), value: () => null },
+    { text: 'OK', primary: true, value: () => input.value.trim() },
+  ]);
+}
+
+function confirmModal(title, content, okText) {
+  return modal(title, content, [
+    { text: t('common.cancel'), value: () => false },
+    { text: okText || 'OK', primary: true, value: () => true },
+  ]);
+}
+
+function alertModal(title, text) {
+  return modal(title, [el('p', { text })], [{ text: 'OK', primary: true, value: () => true }]);
+}
+
+// ---------------------------------------------------------------- file
+
+async function trustAndLoad(data) {
+  const progs = data.programs || [];
+  const content = [
+    el('p', { text: t('web.trust.intro') }),
+    progs.length ? el('ul', {}, progs.map((p) => el('li', { text: p }))) : el('p', { text: t('web.trust.none') }),
+    el('p', { text: t('web.trust.outro') }),
+  ];
+  const v = await modal(t('gui.trust.title_prefix') + (data.path || t('web.trust.the_pipeline')) + '?', content, [
+    { text: t('common.cancel'), value: () => 'no' },
+    { text: t('gui.trust.open_only'), value: () => 'paused' },
+    { text: t('gui.trust.allow'), primary: true, value: () => 'yes' },
+  ]);
+  if (!v || v === 'no') return false;
+  loadPipeline(data.pipeline, data.path);
+  S.trusted = v === 'yes';
+  $('#live').checked = S.trusted;
+  if (!S.trusted) setStatus(t('gui.status.suspended'));
+  else scheduleRun(0);
+  return true;
+}
+
+function loadPipeline(p, path) {
+  S.p = normalize(p);
+  S.path = path || '';
+  S.dirty = false;
+  S.results = {};
+  S.argsText = {};
+  S.sel = null;
+  updateTitle();
+  renderVars();
+  renderInspector();
+  renderPreview();
+  render();
+  requestAnimationFrame(fitView);
+}
+
+async function newPipeline() {
+  if (S.dirty && !(await confirmModal(t('gui.new.title'), [el('p', { text: t('gui.unsaved.lost') })], t('common.continue')))) return;
+  loadPipeline(emptyPipeline(), '');
+  S.trusted = true;
+  $('#live').checked = true;
+  scheduleRun(0);
+}
+
+async function openPipeline() {
+  if (S.dirty && !(await confirmModal(t('common.open'), [el('p', { text: t('gui.unsaved.lost') })], t('common.continue')))) return;
+  const base = S.path ? S.path.replace(/[^\\/]*$/, '') : (S.cwd ? S.cwd + '/' : '');
+  const path = await promptModal(t('web.open.title'), t('web.open.prompt'), base);
+  if (!path) return;
+  try {
+    const data = await (await api('/api/open?path=' + encodeURIComponent(path))).json();
+    await trustAndLoad(data);
+  } catch (e) { alertModal(t('web.open.failed'), e.message); }
+}
+
+async function savePipeline(as) {
+  let path = S.path;
+  if (as || !path) {
+    const def = path || ((S.cwd ? S.cwd + '/' : '') + (S.p.name ? S.p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'pipeline') + '.pipe.yaml');
+    path = await promptModal(t('web.save.title'), t('web.save.prompt'), def);
+    if (!path) return;
+  }
+  try {
+    const res = await apiJSON('/api/save', { path, pipeline: payload() });
+    const dirChanged = res.dir !== S.p.dir;
+    S.path = res.path;
+    S.p.dir = res.dir;
+    S.dirty = false;
+    updateTitle();
+    renderInspector();
+    setStatus(t('gui.status.saved_in') + res.path);
+    if (dirChanged) scheduleRun(0);
+  } catch (e) { alertModal(t('web.save.failed'), e.message); }
+}
+
+async function exportBash() {
+  try {
+    const { script } = await apiJSON('/api/export', { pipeline: payload() });
+    const ta = el('textarea', { readonly: true, spellcheck: 'false' });
+    ta.value = script;
+    const v = await modal(t('web.export.title'), [el('p', { text: t('web.export.desc') }), ta], [
+      { text: t('common.close'), value: () => null },
+      { text: t('common.copy'), value: () => 'copy' },
+      { text: t('web.download'), primary: true, value: () => 'dl' },
+    ]);
+    if (v === 'copy') {
+      try { await navigator.clipboard.writeText(script); setStatus(t('web.export.copied')); } catch (e) { setStatus(t('web.export.copy_failed'), 'bad'); }
+    } else if (v === 'dl') {
+      const a = el('a', { href: URL.createObjectURL(new Blob([script], { type: 'text/x-shellscript' })), download: (S.p.name || 'pipeline').replace(/[^\w.-]+/g, '-') + '.sh' });
+      document.body.append(a);
+      a.click();
+      a.remove();
+    }
+  } catch (e) { alertModal(t('web.export.failed'), e.message); }
+}
+
+async function checkPipeline() {
+  try {
+    const { problems } = await apiJSON('/api/check', { pipeline: payload() });
+    if (!problems || !problems.length) alertModal(t('gui.check.title'), t('gui.check.ok'));
+    else modal(t('gui.check.problems'), [el('ul', {}, problems.map((p) => el('li', { text: p })))], [{ text: 'OK', primary: true, value: () => true }]);
+  } catch (e) { alertModal(t('web.check.failed'), e.message); }
+}
+
+// ---------------------------------------------------------------- avvio
+
+function setupUI() {
+  const pal = $('#palette');
+  for (const [type, ty] of Object.entries(TYPES)) {
+    pal.append(el('button', { class: 'pal', title: t('web.palette.add') + ty.name + t('web.palette.linked'), onclick: () => addNode(type) },
+      el('span', { class: 'ic', style: `background:${ty.color}`, text: ty.ic }),
+      el('span', {}, ty.name, el('small', { text: ty.desc }))));
+  }
+  $('#btn-new').onclick = newPipeline;
+  $('#btn-open').onclick = openPipeline;
+  $('#btn-save').onclick = () => savePipeline(false);
+  $('#btn-saveas').onclick = () => savePipeline(true);
+  $('#btn-run').onclick = fullRun;
+  $('#btn-export').onclick = exportBash;
+  $('#btn-check').onclick = checkPipeline;
+  $('#btn-addvar').onclick = addVar;
+  $('#live').onchange = (ev) => {
+    if (ev.target.checked) { S.trusted = true; scheduleRun(0); }
+    else if (S.ctrl) S.ctrl.abort();
+  };
+  document.querySelectorAll('#pv-tabs button').forEach((b) => { b.onclick = () => { S.tab = b.dataset.tab; renderPreview(); }; });
+
+  document.addEventListener('keydown', (ev) => {
+    if ($('#modal-root').childElementCount) return;
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); savePipeline(false); return; }
+    if (!typing && (ev.key === 'Delete' || ev.key === 'Backspace')) { ev.preventDefault(); deleteSelection(); }
+    if (!typing && ev.key === 'Escape') select(null);
+  });
+  window.addEventListener('beforeunload', (ev) => { if (S.dirty) { ev.preventDefault(); ev.returnValue = ''; } });
+  window.addEventListener('resize', applyView);
+  setupCanvas();
+}
+
+async function init() {
+  const params = new URLSearchParams(location.search);
+  S.token = params.get('t') || '';
+  try {
+    if (S.token) {
+      sessionStorage.setItem('datapipe-token', S.token);
+      history.replaceState(null, '', location.pathname);
+    } else S.token = sessionStorage.getItem('datapipe-token') || '';
+  } catch (e) { /* sessionStorage non disponibile: il token resta nell'URL */ }
+
+  translatePage();
+  setupUI();
+  S.p = emptyPipeline();
+  applyView();
+  render();
+  renderVars();
+  renderInspector();
+  renderPreview();
+  try {
+    const info = await apiJSON('/api/init');
+    S.version = info.version;
+    S.cwd = info.cwd;
+    $('#ver').textContent = info.version;
+    if (info.error) alertModal(t('web.init.open_failed'), info.error);
+    if (info.pipeline) {
+      if (!(await trustAndLoad(info))) { loadPipeline(emptyPipeline(), ''); scheduleRun(0); }
+    } else {
+      S.p.dir = S.cwd;
+      loadPipeline(S.p, '');
+      scheduleRun(0);
+    }
+  } catch (e) {
+    setStatus(t('web.init.unreachable'), 'bad');
+  }
+}
+
+init();

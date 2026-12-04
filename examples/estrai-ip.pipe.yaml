@@ -1,0 +1,27 @@
+# DataPipe — esempio di sotto-pipeline: estrae gli IP dei tentativi falliti.
+# Usata da riepilogo-log.pipe.yaml; si apre e si prova anche da sola.
+datapipe: 1
+name: Estrai IP falliti
+nodes:
+  - id: in
+    type: input
+    label: log
+    pos: [40, 60]
+    source: file
+    path: auth-esempio.log
+  - id: grep
+    type: command
+    label: Solo fallimenti
+    pos: [310, 60]
+    program: grep
+    args: [-i, failed password]
+    ok_codes: [0, 1]
+  - id: ip
+    type: command
+    label: Solo IP
+    pos: [580, 60]
+    program: sed
+    args: [-E, 's/.* from ([0-9.]+) .*/\1/']
+edges:
+  - [in.out, grep.in]
+  - [grep.out, ip.in]

@@ -1,0 +1,280 @@
+//go:build !nogui
+
+// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+//
+// Blocco 2: Per ogni, Sotto-pipeline, import di one-liner, modelli di nodo.
+package gui
+
+import (
+	"github.com/guidocauli/datapipe/i18n"
+
+	"fmt"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/guidocauli/datapipe/engine"
+)
+
+// ------------------------------------------------------------------ ispettori
+
+func (a *App) pipelineField(n *engine.Node) fyne.CanvasObject {
+	pathE := entry(n.Pipeline, "altra.pipe.yaml", true, func(s string) { n.Pipeline = s; a.onEdit(true) })
+	browse := widget.NewButton(i18n.T("common.browse"), func() {
+		d := dialog.NewFileOpen(func(r fyne.URIReadCloser, err error) {
+			if err != nil || r == nil {
+				return
+			}
+			path := r.URI().Path()
+			r.Close()
+			if rel, err := filepath.Rel(a.p.Dir, path); err == nil && !strings.HasPrefix(rel, "..") {
+				path = rel
+			}
+			pathE.SetText(path)
+		}, a.win)
+		d.SetFilter(yamlFilter())
+		setDialogDir(d, a.p.Dir)
+		d.Resize(fyne.NewSize(820, 560))
+		d.Show()
+	})
+	return field(i18n.T("gui.sub.pipeline"), container.NewBorder(nil, nil, nil, browse, pathE),
+		i18n.T("gui.sub.pipeline_help"))
+}
+
+func setVarsText(m map[string]string) string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var lines []string
+	for _, k := range keys {
+		lines = append(lines, k+"="+m[k])
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (a *App) setVarsField(n *engine.Node) fyne.CanvasObject {
+	e := codeEntry(setVarsText(n.SetVars), 3, func(s string) {
+		m := map[string]string{}
+		for _, l := range strings.Split(s, "\n") {
+			if k, v, ok := strings.Cut(l, "="); ok && varName.MatchString(strings.TrimSpace(k)) {
+				m[strings.TrimSpace(k)] = v
+			}
+		}
+		if len(m) == 0 {
+			m = nil
+		}
+		n.SetVars = m
+		a.onEdit(true)
+	})
+	return field(i18n.T("gui.sub.setvars"), e, i18n.T("gui.sub.setvars_help"))
+}
+
+func (a *App) forEachInspector(box *fyne.Container, n *engine.Node) {
+	box.Add(field(i18n.T("gui.foreach.items"), choice([]opt{{"lines", i18n.T("gui.foreach.lines")}, {"blocks", i18n.T("gui.foreach.blocks")},
+		{"files", i18n.T("gui.foreach.files")}}, splitOf(n), func(v string) { n.Split = v; a.renderInspector(); a.onEdit(true) }), ""))
+	if n.Split == "files" {
+		box.Add(field(i18n.T("gui.foreach.glob"), entry(n.Glob, "{dir}/*.log", true, func(s string) { n.Glob = s; a.onEdit(true) }),
+			i18n.T("gui.foreach.glob_help")))
+	}
+	box.Add(field(i18n.T("gui.foreach.body"), choice([]opt{{"command", i18n.T("gui.foreach.body_command")}, {"script", "script"}, {"pipeline", i18n.T("gui.foreach.body_sub")}}, bodyOf(n),
+		func(v string) { n.Body = v; a.renderInspector(); a.onEdit(true) }), ""))
+	switch bodyOf(n) {
+	case "script":
+		box.Add(field(i18n.T("gui.field.language"), choice(langOpts(), n.Lang, func(v string) { n.Lang = v; a.renderInspector(); a.onEdit(true) }), ""))
+		if n.Lang == "custom" || n.Interpreter != "" {
+			box.Add(field(i18n.T("gui.field.interpreter"), entry(n.Interpreter, i18n.T("gui.field.interpreter_ph"), true, func(s string) { n.Interpreter = s; a.onEdit(true) }), ""))
+		}
+		box.Add(field(i18n.T("gui.field.code"), codeEntry(n.Code, 10, func(s string) { n.Code = s; a.onEdit(true) }),
+			i18n.T("gui.foreach.code_help")))
+		box.Add(field(i18n.T("gui.field.args"), a.argsEntry(n), i18n.T("gui.foreach.script_args_help")))
+	case "pipeline":
+		box.Add(a.pipelineField(n))
+		box.Add(a.setVarsField(n))
+	default:
+		box.Add(field(i18n.T("gui.field.program"), a.programEntry(n, i18n.T("gui.foreach.program_ph")), ""))
+		box.Add(field(i18n.T("gui.field.args"), a.argsEntry(n), i18n.T("gui.foreach.args_help")))
+	}
+	if bodyOf(n) != "pipeline" {
+		a.coreFields(box, n, false)
+		for _, o := range a.ioFieldsOpt(n, false) {
+			box.Add(o)
+		}
+	} else {
+		box.Add(row(field(i18n.T("gui.field.parallel"), numEntry(float64(n.Workers), "1", func(v float64, _ bool) { n.Workers = int(v); a.onEdit(true) }), ""), widget.NewLabel("")))
+	}
+	box.Add(help(i18n.T("gui.foreach.concat_help")))
+}
+
+func splitOf(n *engine.Node) string {
+	if n.Split == "" {
+		return "lines"
+	}
+	return n.Split
+}
+
+func bodyOf(n *engine.Node) string {
+	if n.Body == "" {
+		return "command"
+	}
+	return n.Body
+}
+
+func (a *App) subInspector(box *fyne.Container, n *engine.Node) {
+	box.Add(a.pipelineField(n))
+	box.Add(field(i18n.T("gui.sub.output_node"), entry(n.OutputNode, i18n.T("gui.sub.output_node_ph"), true, func(s string) { n.OutputNode = s; a.onEdit(true) }), ""))
+	box.Add(a.setVarsField(n))
+	if n.Pipeline != "" {
+		box.Add(widget.NewButton(i18n.T("gui.sub.open"), func() {
+			path := n.Pipeline
+			if !filepath.IsAbs(path) {
+				path = filepath.Join(a.p.Dir, path)
+			}
+			a.openGuarded(path)
+		}))
+	}
+}
+
+// openGuarded apre un file chiedendo conferma se ci sono modifiche non salvate.
+func (a *App) openGuarded(path string) {
+	if !a.dirty {
+		a.openPath(path)
+		return
+	}
+	dialog.ShowConfirm(i18n.T("common.open"), i18n.T("gui.unsaved.lost"), func(ok bool) {
+		if ok {
+			a.openPath(path)
+		}
+	}, a.win)
+}
+
+// ------------------------------------------------------------------ import
+
+func (a *App) importDialog() {
+	e := widget.NewMultiLineEntry()
+	e.TextStyle = fyne.TextStyle{Monospace: true}
+	e.SetPlaceHolder(i18n.T("gui.import.placeholder"))
+	e.SetMinRowsVisible(4)
+	prev := a.selectedNode()
+	link := widget.NewCheck(i18n.T("gui.import.link_selected"), nil)
+	if prev != nil && len(prev.OutPorts()) > 0 {
+		link.SetText(i18n.T("gui.import.link_to") + nodeTitle(prev) + "»")
+		link.SetChecked(true)
+	} else {
+		link.Disable()
+	}
+	info := help(i18n.T("gui.import.help1") +
+		i18n.T("gui.import.help2"))
+	d := dialog.NewCustomConfirm(i18n.T("gui.import.title"), i18n.T("gui.toolbar.import"), i18n.T("common.cancel"),
+		container.NewVBox(e, link, info), func(ok bool) {
+			if ok {
+				a.importLine(e.Text, link.Checked && prev != nil, prev)
+			}
+		}, a.win)
+	d.Resize(fyne.NewSize(760, 320))
+	d.Show()
+	a.win.Canvas().Focus(e)
+}
+
+func (a *App) importLine(line string, linkPrev bool, prev *engine.Node) {
+	x, y := 40.0, 60.0
+	if linkPrev && prev != nil {
+		x, y = prev.Pos[0]+nodeW+70, prev.Pos[1]
+	} else {
+		s := a.graph.Size()
+		cx, cy := a.graph.toWorld(fyne.NewPos(s.Width/4, s.Height/2))
+		x, y = float64(cx), float64(cy)
+	}
+	frag, err := engine.ImportShell(line, "imp", x, y, linkPrev)
+	if err != nil {
+		dialog.ShowError(err, a.win)
+		return
+	}
+	ren := a.p.Merge(frag)
+	if linkPrev && prev != nil && len(frag.Nodes) > 0 {
+		first := a.p.NodeByID(ren[frag.Nodes[0].ID])
+		if len(first.InPorts()) > 0 {
+			a.p.Edges = append(a.p.Edges, engine.Edge{From: prev.ID + "." + prev.OutPorts()[0], To: first.ID + "." + first.InPorts()[0]})
+		}
+	}
+	last := ren[frag.Nodes[len(frag.Nodes)-1].ID]
+	a.setStatus(fmt.Sprintf(i18n.T("gui.status.imported"), len(frag.Nodes)))
+	a.selectNode(last)
+	a.afterGraphChange()
+}
+
+// ------------------------------------------------------------------ modelli
+
+func (a *App) renderTemplates(q string) {
+	a.tplBox.RemoveAll()
+	q = strings.ToLower(strings.TrimSpace(q))
+	cat := ""
+	shown := 0
+	for _, t := range engine.LoadTemplates() {
+		t := t
+		hay := strings.ToLower(t.Name + " " + t.Desc + " " + t.Category + " " + t.Node.Program)
+		if q != "" && !strings.Contains(hay, q) {
+			continue
+		}
+		if q == "" && shown >= 12 && !t.User {
+			continue
+		}
+		if t.Category != cat {
+			cat = t.Category
+			a.tplBox.Add(styledText(strings.ToUpper(cat), 10, colFaint, fyne.TextStyle{Bold: true}))
+		}
+		b := widget.NewButton(clip(t.Name+" · "+t.Desc, 30), func() {
+			n := t.Node
+			c := clone(&n)
+			if c.Label == "" {
+				c.Label = t.Name
+			}
+			a.placeNode(c)
+		})
+		b.Alignment = widget.ButtonAlignLeading
+		b.Importance = widget.LowImportance
+		a.tplBox.Add(b)
+		shown++
+	}
+	if shown == 0 {
+		a.tplBox.Add(help(i18n.T("gui.templates.none")))
+	} else if q == "" {
+		a.tplBox.Add(help(i18n.T("gui.templates.hint")))
+	}
+	a.refreshLeft()
+}
+
+func (a *App) saveTemplate(n *engine.Node) {
+	name := widget.NewEntry()
+	name.SetText(nodeTitle(n))
+	desc := widget.NewEntry()
+	desc.SetText(summary(n))
+	dialog.ShowForm(i18n.T("gui.templates.save_title"), i18n.T("common.save"), i18n.T("common.cancel"), []*widget.FormItem{
+		widget.NewFormItem(i18n.T("common.name"), name), widget.NewFormItem(i18n.T("common.description"), desc),
+	}, func(ok bool) {
+		if !ok || strings.TrimSpace(name.Text) == "" {
+			return
+		}
+		path, err := engine.SaveTemplate(strings.TrimSpace(name.Text), desc.Text, n)
+		if err != nil {
+			dialog.ShowError(err, a.win)
+			return
+		}
+		a.setStatus(i18n.T("gui.status.template_saved") + path)
+		a.renderTemplates("")
+	}, a.win)
+}
+
+func clip(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n-1]) + "…"
+}

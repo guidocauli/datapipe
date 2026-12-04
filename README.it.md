@@ -1,0 +1,171 @@
+# DataPipe
+
+**DataPipe 2026.12.0 — Guido Cauli <guido.cauli@gmail.com>**
+
+*[Read in English](README.md)*
+
+DataPipe è un editor grafico di pipeline a nodi per Linux, Windows e macOS. Ogni nodo è un programma installato (binario, script bash o python, qualsiasi interprete) oppure un costrutto: condizione, unione, ciclo "per ogni", sotto-pipeline. L'anteprima dell'output di ogni nodo si aggiorna dal vivo mentre modifichi.
+
+L'interfaccia è disponibile in **italiano** e in **inglese**.
+
+## Download
+
+Pacchetti della release, uno per sistema, ciascuno con una cartella `amd64/` e una `arm64/`:
+
+| Pacchetto | Contenuto |
+| --- | --- |
+| `datapipe-linux.tar.gz` | amd64 con la GUI nativa; arm64 con CLI ed editor nel browser |
+| `datapipe-windows.zip` | amd64 con la GUI nativa (`datapipe.exe` con console, `datapipe-gui.exe` solo finestra); arm64 con CLI ed editor nel browser |
+| `datapipe-macos.zip` | CLI ed editor nel browser (compilati su Linux) |
+| `datapipe-macos-gui.zip` | GUI nativa per macOS, compilata dalle GitHub Actions |
+| `datapipe-2026.12.0-bin.tar.gz` | i tre pacchetti di sistema insieme |
+| `datapipe-2026.12.0-src.tar.gz` | sorgenti |
+
+## Avvio
+
+```sh
+datapipe                                   # interfaccia nativa con una pipeline nuova
+datapipe examples/accessi-falliti.pipe.yaml
+datapipe serve file.pipe.yaml              # editor nel browser (anche da remoto con un tunnel SSH)
+```
+
+## Funzioni
+
+**Costruzione delle pipeline**
+- Nodi per qualsiasi programma, script inline (bash, sh, python, PowerShell, node, perl, ruby o qualsiasi interprete), condizioni, unioni, *Per ogni* (righe, blocchi, file) e sotto-pipeline.
+- Import di un one-liner di shell (`cat log | grep -i error | sort | uniq -c`) come catena di nodi; 40 modelli di nodo inclusi più quelli personali.
+- Annulla/Ripeti, salvataggio automatico con recupero dopo una chiusura anomala, selezione multipla, allineamento, copia e incolla di gruppi di nodi tra pipeline, ricerca dei nodi.
+- Autocompletamento dei programmi dal PATH, con il percorso risolto e la versione a richiesta.
+
+**Anteprima live**
+- Si rieseguono solo i nodi la cui configurazione o il cui input è cambiato; gli altri escono dalla cache.
+- L'input è un campione (1000 righe o 1 MB, regolabili); il *Per ogni* elabora i primi 20 file; timeout di 10 s per nodo.
+- Viste tabella (CSV/TSV) e albero (JSON), log colorati, confronto con l'output precedente o con un riferimento, sweep di una variabile.
+- **Congela output** fissa l'output di un nodo lento o remoto in `.datapipe/frozen/`.
+- Sandbox facoltativa (Linux, bubblewrap): i comandi dell'anteprima vedono il filesystem in sola lettura e non hanno rete.
+
+**Esecuzione**
+- In locale, via **SSH** o in un **container** (podman/docker).
+- **Core multipli**: ogni nodo prenota i core che usa (`{cpus}`, `DATAPIPE_CPUS`), con precedenza al percorso critico. I filtri riga per riga possono dividere l'input e far girare le parti in parallelo; con un comando di ricomposizione (`sort -m {parts}`) funziona anche per i nodi che richiedono l'input completo.
+- **File grandi**: gli output oltre 32 MB vanno su disco; con `--stream` le catene lineari di comandi girano come una pipe di sistema.
+- **Cache persistente**: i risultati dei nodi locali lenti restano tra una sessione e l'altra.
+- Export come script **bash** autonomo, oppure come cartella di passi per **make**, **Snakemake** o **HTCondor DAGMan**.
+- Pianificazione con timer systemd o cron, osservazione di cartelle, notifiche email.
+
+**Riproducibilità**
+- Storico dei run completi con versioni dei programmi, hash SHA-256 e output (provenance), con verifica di integrità.
+- Variabili segrete nel portachiavi di sistema, mai scritte nel file della pipeline e oscurate nelle anteprime.
+
+## Riga di comando
+
+```sh
+datapipe run      file.pipe.yaml [-i input] [--set var=valore]... [--sample] [--stream] [--jobs N] [--cache] [-q] [notifiche]
+datapipe check    file.pipe.yaml
+datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman] [-o destinazione]
+datapipe import   'cat log | grep -i error | sort | uniq -c' [-o nuova.pipe.yaml]
+datapipe sweep    file.pipe.yaml --var soglia --values 5,10,20|1:50:5 [--node id] [--full] [--jobs N] [--cache]
+datapipe watch    file.pipe.yaml --dir /srv/incoming [--pattern '*.csv'] [--interval 10s] [--input-new]
+datapipe schedule file.pipe.yaml --every hourly|daily|weekly|"<OnCalendar>" [--install]
+datapipe history  file.pipe.yaml [--show id] [--verify id]
+datapipe cache    [--clear] [--prune]
+datapipe version
+```
+
+Le notifiche (`run`, `watch`, `schedule`) si configurano con `--mail-to a@b,c@d`, `--mail-on error` per riceverle solo in caso di errore, e `--smtp host:porta --smtp-user utente` (senza `--smtp` si usa sendmail). La password SMTP si legge da `DATAPIPE_SMTP_PASSWORD` o dal segreto `smtp` del portachiavi.
+
+## Lingua
+
+DataPipe segue la lingua del sistema: italiano su un sistema italiano, inglese altrimenti. Per sceglierla:
+
+- **GUI**: impostazioni della pipeline → *Lingua* (applicata al prossimo avvio).
+- **Ambiente**: `DATAPIPE_LANG=it` o `DATAPIPE_LANG=en`, per GUI, CLI ed editor nel browser.
+- **Editor nel browser**: segue la lingua del browser, salvo `DATAPIPE_LANG`.
+
+I testi stanno in `i18n/locales/it.json` e `i18n/locales/en.json` come coppie chiave → testo; un test verifica che le due lingue abbiano le stesse chiavi e gli stessi segnaposto.
+
+## Nodi
+
+| Tipo | Ingressi | Uscite | Funzione |
+| --- | --- | --- | --- |
+| Input | — | out | Legge un file o un testo incollato |
+| Comando | in, in2… | stdout, stderr | Esegue un programma, senza shell; in locale, via SSH o in container |
+| Script | in, in2… | stdout, stderr | Codice inline: bash, sh, python, PowerShell, node, perl, ruby o altro interprete |
+| Condizione | in | vero, falso | Regex, exit code, numero di righe, input vuoto, comando di test |
+| Unione | in1, in2… | out | Primo ramo attivo (if/else) o concatenazione |
+| Per ogni | in | stdout, stderr | Un comando, uno script o una sotto-pipeline per ogni riga, blocco o file, anche in parallelo |
+| Sotto-pipeline | in | stdout, stderr | Un altro file .pipe.yaml usato come nodo |
+| Output | in | — | Scrive su file, solo nel run completo |
+
+Segnaposto: `{in}` `{in2}` (input come file), `{out}` (il programma scrive su file), `{dir}` (cartella della pipeline), `{tmp}`, `{cpus}`, `{var:nome}`; nel *Per ogni* anche `{item}`, `{index}`, `{file}`.
+
+Flag dei nodi: **effetti** (gira solo nel run completo), **non deterministico** (niente cache), **richiede input completo** (anteprima su campione marcata come parziale).
+
+## Nodi remoti e container
+
+- **SSH**: il nodo gira sull'host indicato, con la configurazione di `~/.ssh` (alias, chiavi, ProxyJump) in BatchMode. Stdin e stdout passano direttamente; se il comando usa `{in}`, `{in2}`…, `{out}` o `{tmp}`, i file vanno in una cartella temporanea sull'host (`/tmp/datapipe-…`, rimossa alla fine) e viaggiano in un archivio tar sulla stessa connessione: sull'host servono solo `sh` e `tar`. Le variabili d'ambiente del nodo e `DATAPIPE_CPUS` valgono sull'host. Il comando SSH è configurabile, quindi si può usare un wrapper.
+- **Container**: `podman` o `docker run --rm -i`, con la cartella della pipeline su `/work` in sola lettura e i file del nodo su `/pd`; senza rete per default.
+
+## Cache
+
+- I risultati restano in memoria durante la sessione. Quelli dei nodi locali che impiegano almeno 250 ms vanno anche su disco (`~/.cache/datapipe/results` su Linux), con un tetto di 2 GB e una durata di 7 giorni.
+- Un risultato non vale più se cambiano configurazione, input, l'eseguibile del programma o dell'interprete, o un file citato negli argomenti (per esempio `grep -f modelli.txt`).
+- Non vanno mai su disco i nodi remoti o in container, quelli con variabili segrete e quelli non deterministici.
+- GUI: impostazioni della pipeline → *Cache*. CLI: `datapipe run --cache` la usa, `datapipe cache --clear` la svuota. `DATAPIPE_NO_DISK_CACHE=1` la disattiva.
+
+## Storico e provenance
+
+Ogni run completo (dalla GUI, da `run` o da `watch`) crea `.datapipe/runs/<id>/` con:
+
+- la pipeline usata e il suo hash;
+- host, utente, variabili (le segrete restano oscurate);
+- per ogni nodo: stato, durata, comando, versione del programma, hash SHA-256 e output (fino a 16 MB per output), e se il risultato è stato riusato dalla cache.
+
+`datapipe history --verify` ricontrolla gli hash. Dalla GUI, *Storico* riapre i risultati, li confronta con l'anteprima attuale o ripristina la pipeline di quel run.
+
+## Variabili segrete
+
+Una variabile marcata come segreta non viene mai scritta nel file .pipe.yaml. Il valore si legge da `DATAPIPE_SECRET_<NOME>` oppure dal portachiavi di sistema: Secret Service su Linux, Keychain su macOS, Credential Manager su Windows.
+
+## Esempi
+
+- `accessi-falliti.pipe.yaml`: tentativi SSH falliti per IP, con script python, variabile con cursore, condizione e Output.
+- `confronto-config.pipe.yaml`: `diff` a due ingressi, condizione sull'exit code, Unione.
+- `riepilogo-log.pipe.yaml`: Per ogni file `.log` della cartella con la sotto-pipeline `estrai-ip.pipe.yaml`.
+
+Il log `auth-esempio.log` contiene dati sintetici.
+
+## Note Linux
+
+Per eseguire i binari bastano le librerie grafiche di sistema (OpenGL, X11 o Wayland), normalmente già presenti in un desktop.
+
+Pacchetti per **compilare** la GUI nativa:
+
+- **Debian / Ubuntu**: `sudo apt install golang gcc libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols`
+- **RedHat / Fedora / AlmaLinux**: `sudo dnf install golang gcc libXcursor-devel libXrandr-devel mesa-libGL-devel libXi-devel libXinerama-devel libXxf86vm-devel wayland-devel libxkbcommon-devel wayland-protocols-devel`
+- **Arch**: `sudo pacman -S go gcc libxcursor libxrandr libxinerama libxi mesa wayland libxkbcommon wayland-protocols`
+
+Facoltativi: `bubblewrap` (sandbox dell'anteprima), `podman` o `docker` (nodi in container), `openssh` (nodi remoti), un servizio Secret Service come gnome-keyring o KeePassXC (variabili segrete).
+
+## Note Windows e macOS
+
+- **Windows**: `datapipe.exe` apre la GUI e offre la CLI dalla console; `datapipe-gui.exe` apre solo la finestra. Gli script bash richiedono Git Bash o WSL. Ogni nodo gira in un job object: alla fine del nodo terminano anche i processi figli rimasti attivi.
+- **macOS**: la GUI nativa si compila su un Mac (`go build`) o con la GitHub Action `.github/workflows/build.yml`, che allega `datapipe-macos-gui.zip` a ogni release. Il pacchetto `datapipe-macos.zip` compilato su Linux include solo CLI ed editor nel browser. I binari non sono firmati: al primo avvio usa clic destro → Apri.
+
+## Compilazione
+
+Serve Go 1.26 o successivo.
+
+```sh
+go build -o datapipe .                # con GUI nativa (CGO)
+go build -tags nogui -o datapipe .    # solo CLI ed editor nel browser, senza CGO
+./build.sh                            # pacchetti per Linux, Windows e macOS in dist/
+go test ./...
+```
+
+## Limiti noti
+
+- I dati su disco (spool) restano nella cartella temporanea fino alla chiusura di DataPipe.
+- Il nodo *Per ogni* in modalità righe o blocchi carica il proprio input in memoria.
+- In streaming i nodi intermedi non si possono congelare e lo storico ne registra solo l'esito.
+- Niente cicli nel grafo: per le ripetizioni c'è il nodo *Per ogni*.
+- L'editor nel browser copre modifica ed esecuzione, non tutte le funzioni dell'interfaccia nativa (storico, sweep, pianificazione, impostazioni della cache).

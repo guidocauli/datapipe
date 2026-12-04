@@ -1,0 +1,510 @@
+// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+//
+// Modello dei dati: pipeline, nodi, archi, variabili.
+package engine
+
+import (
+	"github.com/guidocauli/datapipe/i18n"
+
+	"bytes"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+const FormatVersion = 1
+
+// Tipi di nodo.
+const (
+	TypeInput     = "input"
+	TypeCommand   = "command"
+	TypeScript    = "script"
+	TypeCondition = "condition"
+	TypeMerge     = "merge"
+	TypeOutput    = "output"
+	TypeForEach   = "foreach"
+	TypeSub       = "subpipeline"
+)
+
+// Flag dei nodi.
+const (
+	FlagEffects          = "effects"
+	FlagNondeterministic = "nondeterministic"
+	FlagFullInput        = "full_input"
+)
+
+type Pipeline struct {
+	Version  int       `yaml:"datapipe" json:"datapipe"`
+	Name     string    `yaml:"name" json:"name"`
+	Settings *Settings `yaml:"settings,omitempty" json:"settings,omitempty"`
+	Vars     []Var     `yaml:"vars,omitempty" json:"vars"`
+	Nodes    []*Node   `yaml:"nodes" json:"nodes"`
+	Edges    []Edge    `yaml:"edges" json:"edges"`
+	// Dir è la cartella di riferimento ({dir}, percorsi relativi). Non salvata.
+	Dir string `yaml:"-" json:"dir"`
+}
+
+type Settings struct {
+	SampleLines int     `yaml:"sample_lines,omitempty" json:"sample_lines,omitempty"`
+	SampleKB    int     `yaml:"sample_kb,omitempty" json:"sample_kb,omitempty"`
+	Timeout     float64 `yaml:"preview_timeout,omitempty" json:"preview_timeout,omitempty"`
+	// Sandbox: "" (nessuna), "preview" (solo anteprima live) o "always" (anche run completo).
+	Sandbox string `yaml:"sandbox,omitempty" json:"sandbox,omitempty"`
+	// MaxCPUs: core usabili dalla pipeline (0 = tutti).
+	MaxCPUs int `yaml:"max_cpus,omitempty" json:"max_cpus,omitempty"`
+	// Stream: nel run completo le catene lineari di comandi girano come una pipe di sistema.
+	Stream bool `yaml:"stream,omitempty" json:"stream,omitempty"`
+	// Provenance: registra ogni run completo in .datapipe/runs (default attivo).
+	NoHistory bool `yaml:"no_history,omitempty" json:"no_history,omitempty"`
+}
+
+type Var struct {
+	Name  string   `yaml:"name" json:"name"`
+	Value string   `yaml:"value" json:"value"`
+	Min   *float64 `yaml:"min,omitempty" json:"min,omitempty"`
+	Max   *float64 `yaml:"max,omitempty" json:"max,omitempty"`
+	Step  *float64 `yaml:"step,omitempty" json:"step,omitempty"`
+	// Secret: il valore non si salva nel file; si legge dal portachiavi di sistema
+	// o dalla variabile d'ambiente DATAPIPE_SECRET_<NOME>.
+	Secret bool `yaml:"secret,omitempty" json:"secret,omitempty"`
+}
+
+type Node struct {
+	ID    string     `yaml:"id" json:"id"`
+	Type  string     `yaml:"type" json:"type"`
+	Label string     `yaml:"label,omitempty" json:"label,omitempty"`
+	Pos   [2]float64 `yaml:"pos,flow" json:"pos"`
+
+	// input
+	Source string `yaml:"source,omitempty" json:"source,omitempty"` // file | text
+	Path   string `yaml:"path,omitempty" json:"path,omitempty"`
+	Text   string `yaml:"text,omitempty" json:"text,omitempty"`
+
+	// command / script / condition(command)
+	Program     string            `yaml:"program,omitempty" json:"program,omitempty"`
+	Args        []string          `yaml:"args,omitempty,flow" json:"args,omitempty"`
+	Input       string            `yaml:"input,omitempty" json:"input,omitempty"`   // stdin | file | none
+	Output      string            `yaml:"output,omitempty" json:"output,omitempty"` // stdout | file
+	OkCodes     []int             `yaml:"ok_codes,omitempty,flow" json:"ok_codes,omitempty"`
+	Inputs      int               `yaml:"inputs,omitempty" json:"inputs,omitempty"`
+	Timeout     float64           `yaml:"timeout,omitempty" json:"timeout,omitempty"`
+	Env         map[string]string `yaml:"env,omitempty" json:"env,omitempty"`
+	Flags       []string          `yaml:"flags,omitempty,flow" json:"flags,omitempty"`
+	CRLFToLF    bool              `yaml:"crlf_to_lf,omitempty" json:"crlf_to_lf,omitempty"`
+	Lang        string            `yaml:"lang,omitempty" json:"lang,omitempty"`
+	Interpreter string            `yaml:"interpreter,omitempty" json:"interpreter,omitempty"`
+	Code        string            `yaml:"code,omitempty" json:"code,omitempty"`
+
+	// condition
+	Test    string `yaml:"test,omitempty" json:"test,omitempty"` // regex | exitcode | lines | empty | command
+	Pattern string `yaml:"pattern,omitempty" json:"pattern,omitempty"`
+	Op      string `yaml:"op,omitempty" json:"op,omitempty"`
+	Value   string `yaml:"value,omitempty" json:"value,omitempty"`
+
+	// merge
+	Mode string `yaml:"mode,omitempty" json:"mode,omitempty"` // first | concat
+
+	// foreach: Split = lines | blocks | files (Glob); Body = command | script | pipeline
+	Split   string `yaml:"split,omitempty" json:"split,omitempty"`
+	Glob    string `yaml:"glob,omitempty" json:"glob,omitempty"`
+	Body    string `yaml:"body,omitempty" json:"body,omitempty"`
+	Workers int    `yaml:"workers,omitempty" json:"workers,omitempty"`
+
+	// subpipeline (e foreach con Body = pipeline)
+	Pipeline   string            `yaml:"pipeline,omitempty" json:"pipeline,omitempty"`
+	OutputNode string            `yaml:"output_node,omitempty" json:"output_node,omitempty"`
+	SetVars    map[string]string `yaml:"set_vars,omitempty" json:"set_vars,omitempty"`
+
+	// esecuzione remota (SSH) o in container
+	Host         string `yaml:"host,omitempty" json:"host,omitempty"`
+	SSHCommand   string `yaml:"ssh_command,omitempty" json:"ssh_command,omitempty"`
+	Container    string `yaml:"container,omitempty" json:"container,omitempty"`
+	Runtime      string `yaml:"runtime,omitempty" json:"runtime,omitempty"`
+	ContainerNet bool   `yaml:"container_network,omitempty" json:"container_network,omitempty"`
+
+	// core multipli: CPUs = core usati dal programma ({cpus} negli argomenti);
+	// Parallel = parti in cui dividere l'input riga per riga (-1 = tutti i core);
+	// Reduce = comando che ricompone le parti (se vuoto: concatenazione in ordine).
+	CPUs     int    `yaml:"cpus,omitempty" json:"cpus,omitempty"`
+	Parallel int    `yaml:"parallel,omitempty" json:"parallel,omitempty"`
+	Reduce   string `yaml:"reduce,omitempty" json:"reduce,omitempty"`
+
+	// Frozen: l'output resta quello congelato in FrozenData, senza rieseguire il nodo.
+	Frozen     bool   `yaml:"frozen,omitempty" json:"frozen,omitempty"`
+	FrozenFile string `yaml:"frozen_file,omitempty" json:"frozen_file,omitempty"`
+}
+
+// Edge collega "nodo.porta" -> "nodo.porta". In YAML si scrive [da, a].
+type Edge struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+func (e Edge) MarshalYAML() (interface{}, error) {
+	n := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
+	n.Content = []*yaml.Node{
+		{Kind: yaml.ScalarNode, Value: e.From},
+		{Kind: yaml.ScalarNode, Value: e.To},
+	}
+	return n, nil
+}
+
+func (e *Edge) UnmarshalYAML(v *yaml.Node) error {
+	switch v.Kind {
+	case yaml.SequenceNode:
+		var s []string
+		if err := v.Decode(&s); err != nil {
+			return err
+		}
+		if len(s) != 2 {
+			return fmt.Errorf(i18n.T("eng.model.edge_pair"), v.Line)
+		}
+		e.From, e.To = s[0], s[1]
+	case yaml.MappingNode:
+		var m struct{ From, To string }
+		if err := v.Decode(&m); err != nil {
+			return err
+		}
+		e.From, e.To = m.From, m.To
+	default:
+		return fmt.Errorf(i18n.T("eng.model.edge_bad"), v.Line)
+	}
+	return nil
+}
+
+func (n *Node) HasFlag(f string) bool {
+	for _, x := range n.Flags {
+		if x == f {
+			return true
+		}
+	}
+	return false
+}
+
+// HasEffects: il nodo non va eseguito nell'anteprima live.
+func (n *Node) HasEffects() bool {
+	return n.Type == TypeOutput || n.HasFlag(FlagEffects)
+}
+
+func (n *Node) NumInputs() int {
+	switch n.Type {
+	case TypeCommand, TypeScript:
+		if n.Inputs < 1 {
+			return 1
+		}
+		return n.Inputs
+	case TypeMerge:
+		if n.Inputs < 2 {
+			return 2
+		}
+		return n.Inputs
+	case TypeCondition, TypeOutput, TypeForEach, TypeSub:
+		return 1
+	}
+	return 0
+}
+
+// InPorts restituisce i nomi delle porte di ingresso.
+func (n *Node) InPorts() []string {
+	k := n.NumInputs()
+	out := make([]string, 0, k)
+	for i := 1; i <= k; i++ {
+		switch {
+		case n.Type == TypeMerge:
+			out = append(out, fmt.Sprintf("in%d", i))
+		case i == 1:
+			out = append(out, "in")
+		default:
+			out = append(out, fmt.Sprintf("in%d", i))
+		}
+	}
+	return out
+}
+
+// OutPorts restituisce i nomi delle porte di uscita.
+func (n *Node) OutPorts() []string {
+	switch n.Type {
+	case TypeInput, TypeMerge:
+		return []string{"out"}
+	case TypeCommand, TypeScript, TypeForEach, TypeSub:
+		return []string{"out", "err"}
+	case TypeCondition:
+		return []string{"true", "false"}
+	}
+	return nil
+}
+
+func (n *Node) okCode(c int) bool {
+	if len(n.OkCodes) == 0 {
+		return c == 0
+	}
+	for _, x := range n.OkCodes {
+		if x == c {
+			return true
+		}
+	}
+	return false
+}
+
+func (n *Node) Name() string {
+	if n.Label != "" {
+		return n.Label
+	}
+	return n.ID
+}
+
+func splitRef(r string) (node, port string) {
+	i := strings.LastIndex(r, ".")
+	if i < 0 {
+		return r, ""
+	}
+	return r[:i], r[i+1:]
+}
+
+func (p *Pipeline) NodeByID(id string) *Node {
+	for _, n := range p.Nodes {
+		if n.ID == id {
+			return n
+		}
+	}
+	return nil
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+var validID = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+var validVar = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// Validate controlla struttura, porte e cicli; restituisce l'ordine topologico.
+func (p *Pipeline) Validate() ([]*Node, error) {
+	seen := map[string]bool{}
+	for _, n := range p.Nodes {
+		if !validID.MatchString(n.ID) {
+			return nil, fmt.Errorf(i18n.T("eng.model.bad_id"), n.ID)
+		}
+		if seen[n.ID] {
+			return nil, fmt.Errorf(i18n.T("eng.model.dup_id"), n.ID)
+		}
+		seen[n.ID] = true
+		switch n.Type {
+		case TypeInput, TypeCommand, TypeScript, TypeCondition, TypeMerge, TypeOutput, TypeForEach, TypeSub:
+		default:
+			return nil, fmt.Errorf(i18n.T("eng.model.bad_type"), n.ID, n.Type)
+		}
+	}
+	for _, v := range p.Vars {
+		if !validVar.MatchString(v.Name) {
+			return nil, fmt.Errorf(i18n.T("eng.model.bad_var"), v.Name)
+		}
+	}
+	taken := map[string]bool{}
+	for _, e := range p.Edges {
+		fn, fp := splitRef(e.From)
+		tn, tp := splitRef(e.To)
+		a, b := p.NodeByID(fn), p.NodeByID(tn)
+		if a == nil || b == nil {
+			return nil, fmt.Errorf(i18n.T("eng.model.edge_node"), e.From, e.To)
+		}
+		if !contains(a.OutPorts(), fp) {
+			return nil, fmt.Errorf(i18n.T("eng.model.edge_out"), e.From, e.To, fp)
+		}
+		if !contains(b.InPorts(), tp) {
+			return nil, fmt.Errorf(i18n.T("eng.model.edge_in"), e.From, e.To, tp)
+		}
+		if taken[e.To] {
+			return nil, fmt.Errorf(i18n.T("eng.model.port_multi"), e.To)
+		}
+		taken[e.To] = true
+	}
+	return p.topo()
+}
+
+func (p *Pipeline) topo() ([]*Node, error) {
+	indeg := map[string]int{}
+	succ := map[string][]string{}
+	for _, n := range p.Nodes {
+		indeg[n.ID] = 0
+	}
+	for _, e := range p.Edges {
+		fn, _ := splitRef(e.From)
+		tn, _ := splitRef(e.To)
+		succ[fn] = append(succ[fn], tn)
+		indeg[tn]++
+	}
+	var queue []string
+	for _, n := range p.Nodes {
+		if indeg[n.ID] == 0 {
+			queue = append(queue, n.ID)
+		}
+	}
+	var order []*Node
+	for len(queue) > 0 {
+		id := queue[0]
+		queue = queue[1:]
+		order = append(order, p.NodeByID(id))
+		for _, s := range succ[id] {
+			indeg[s]--
+			if indeg[s] == 0 {
+				queue = append(queue, s)
+			}
+		}
+	}
+	if len(order) != len(p.Nodes) {
+		var cyc []string
+		for id, d := range indeg {
+			if d > 0 {
+				cyc = append(cyc, id)
+			}
+		}
+		sort.Strings(cyc)
+		return nil, fmt.Errorf(i18n.T("eng.model.cycle"), strings.Join(cyc, ", "))
+	}
+	return order, nil
+}
+
+// Load legge un file .pipe.yaml.
+func Load(path string) (*Pipeline, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	p, err := Parse(b)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	abs, err := filepath.Abs(path)
+	if err == nil {
+		p.Dir = filepath.Dir(abs)
+	}
+	return p, nil
+}
+
+func Parse(b []byte) (*Pipeline, error) {
+	var p Pipeline
+	if err := yaml.Unmarshal(b, &p); err != nil {
+		return nil, err
+	}
+	if p.Version > FormatVersion {
+		return nil, fmt.Errorf(i18n.T("eng.model.version"), p.Version, FormatVersion)
+	}
+	if p.Version == 0 {
+		p.Version = FormatVersion
+	}
+	return &p, nil
+}
+
+// Marshal produce lo YAML della pipeline.
+func (p *Pipeline) Marshal() ([]byte, error) {
+	cp := *p
+	cp.Version = FormatVersion
+	// I valori delle variabili segrete non finiscono mai nel file.
+	cp.Vars = append([]Var(nil), p.Vars...)
+	for i := range cp.Vars {
+		if cp.Vars[i].Secret {
+			cp.Vars[i].Value = ""
+		}
+	}
+	var buf bytes.Buffer
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(&cp); err != nil {
+		return nil, err
+	}
+	enc.Close()
+	return buf.Bytes(), nil
+}
+
+func (p *Pipeline) Save(path string) error {
+	b, err := p.Marshal()
+	if err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+// Programs elenca i programmi e gli interpreti che la pipeline eseguirà.
+func (p *Pipeline) Programs() []string {
+	set := map[string]bool{}
+	for _, n := range p.Nodes {
+		switch n.Type {
+		case TypeCommand:
+			set[n.Program] = true
+			if n.Host != "" {
+				set["ssh → "+n.Host] = true
+			}
+			if n.Container != "" {
+				set["container "+n.Container] = true
+			}
+		case TypeScript:
+			if n.Interpreter != "" {
+				set[n.Interpreter] = true
+			} else {
+				set[n.Lang+i18n.T("eng.prog.interp")] = true
+			}
+		case TypeCondition:
+			if n.Test == "command" {
+				set[n.Program] = true
+			}
+		case TypeForEach:
+			switch n.Body {
+			case "script":
+				if n.Interpreter != "" {
+					set[n.Interpreter] = true
+				} else {
+					set[n.Lang+i18n.T("eng.prog.interp")] = true
+				}
+			case "pipeline":
+				set[i18n.T("eng.prog.sub")+n.Pipeline] = true
+			default:
+				set[n.Program] = true
+			}
+		case TypeSub:
+			set[i18n.T("eng.prog.sub")+n.Pipeline] = true
+		}
+	}
+	var out []string
+	for k := range set {
+		if strings.TrimSpace(k) != "" {
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func (p *Pipeline) sampleLines() int {
+	if p.Settings != nil && p.Settings.SampleLines > 0 {
+		return p.Settings.SampleLines
+	}
+	return 1000
+}
+
+func (p *Pipeline) sampleBytes() int {
+	if p.Settings != nil && p.Settings.SampleKB > 0 {
+		return p.Settings.SampleKB * 1024
+	}
+	return 1024 * 1024
+}
+
+func (p *Pipeline) previewTimeout() float64 {
+	if p.Settings != nil && p.Settings.Timeout > 0 {
+		return p.Settings.Timeout
+	}
+	return 10
+}

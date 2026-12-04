@@ -1,0 +1,68 @@
+# DataPipe — esempio: tentativi di accesso SSH falliti per IP.
+# Il file auth-esempio.log contiene dati sintetici generati per la demo.
+datapipe: 1
+name: Tentativi di accesso falliti
+vars:
+  - name: soglia
+    value: "20"
+    min: 1
+    max: 300
+    step: 5
+nodes:
+  - id: n1
+    type: input
+    label: auth.log
+    pos: [40, 40]
+    source: file
+    path: auth-esempio.log
+  - id: n2
+    type: command
+    label: Solo fallimenti
+    pos: [310, 40]
+    program: grep
+    args: [-i, failed password]
+    input: stdin
+    output: stdout
+    ok_codes: [0, 1]
+  - id: n3
+    type: script
+    label: Conta per IP
+    pos: [580, 40]
+    lang: python
+    flags: [full_input]
+    code: |
+      import sys, re, collections
+      c = collections.Counter(re.findall(r"from (\S+)", sys.stdin.read()))
+      for ip, n in c.most_common():
+          print(f"{n:6d} {ip}")
+  - id: n4
+    type: script
+    label: Sopra soglia
+    pos: [850, 40]
+    lang: bash
+    code: |
+      awk -v s="$1" '$1 >= s'
+    args: ["{var:soglia}"]
+  - id: n5
+    type: condition
+    label: Ci sono attacchi?
+    pos: [40, 270]
+    test: empty
+  - id: n6
+    type: command
+    label: Rapporto
+    pos: [310, 230]
+    program: sed
+    args: [-e, "1i IP sospetti (tentativi falliti, soglia {var:soglia}):"]
+  - id: n7
+    type: output
+    label: Salva rapporto
+    pos: [580, 230]
+    path: "{dir}/rapporto-attacchi.txt"
+edges:
+  - [n1.out, n2.in]
+  - [n2.out, n3.in]
+  - [n3.out, n4.in]
+  - [n4.out, n5.in]
+  - [n5.false, n6.in]
+  - [n6.out, n7.in]

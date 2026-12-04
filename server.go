@@ -1,0 +1,383 @@
+// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+//
+// Server locale: serve l'editor web e l'API del motore su 127.0.0.1.
+package main
+
+import (
+	"github.com/guidocauli/datapipe/i18n"
+
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"io/fs"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/datapipe/web"
+)
+
+type server struct {
+	token     string
+	port      int
+	cache     *engine.Cache
+	cwd       string
+	initial   string // pipeline da aprire all'avvio
+	uploadDir string
+
+	mu     sync.Mutex
+	cancel context.CancelFunc
+	runID  int
+}
+
+func newToken() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return hex.EncodeToString(b)
+}
+
+func (s *server) guard(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		if host != "127.0.0.1" && host != "localhost" {
+			http.Error(w, i18n.T("srv.err.host"), http.StatusForbidden)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			t := r.Header.Get("X-DataPipe-Token")
+			if subtle.ConstantTimeCompare([]byte(t), []byte(s.token)) != 1 {
+				http.Error(w, i18n.T("srv.err.token"), http.StatusUnauthorized)
+				return
+			}
+			// Il server è locale e per un solo utente: i messaggi seguono la
+			// lingua del browser, salvo DATAPIPE_LANG.
+			if l := i18n.Normalize(r.Header.Get("X-DataPipe-Lang")); l != "" && i18n.Normalize(os.Getenv("DATAPIPE_LANG")) == "" && l != i18n.Lang() {
+				i18n.SetLang(l)
+			}
+		}
+		next(w, r)
+	}
+}
+
+func writeJSON(w http.ResponseWriter, v interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(v)
+}
+
+func jsonErr(w http.ResponseWriter, code int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(map[string]string{"error": msg})
+}
+
+func (s *server) fixDir(p *engine.Pipeline) {
+	if p.Dir == "" {
+		p.Dir = s.cwd
+	}
+}
+
+func (s *server) handleInit(w http.ResponseWriter, r *http.Request) {
+	resp := map[string]interface{}{"version": version, "cwd": s.cwd, "os": runtime.GOOS}
+	if s.initial != "" {
+		p, err := engine.Load(s.initial)
+		if err != nil {
+			resp["error"] = err.Error()
+		} else {
+			abs, _ := filepath.Abs(s.initial)
+			resp["pipeline"] = p
+			resp["path"] = abs
+			resp["programs"] = p.Programs()
+		}
+	}
+	writeJSON(w, resp)
+}
+
+type runReq struct {
+	Pipeline *engine.Pipeline `json:"pipeline"`
+	Mode     string           `json:"mode"`
+}
+
+func (s *server) handleRun(w http.ResponseWriter, r *http.Request) {
+	var req runReq
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<20)).Decode(&req); err != nil || req.Pipeline == nil {
+		jsonErr(w, http.StatusBadRequest, i18n.T("srv.err.request"))
+		return
+	}
+	s.fixDir(req.Pipeline)
+	mode := engine.ModeSample
+	if req.Mode == engine.ModeFull {
+		mode = engine.ModeFull
+	}
+
+	// Una nuova esecuzione annulla la precedente.
+	ctx, cancel := context.WithCancel(r.Context())
+	s.mu.Lock()
+	if s.cancel != nil {
+		s.cancel()
+	}
+	s.cancel = cancel
+	s.runID++
+	id := s.runID
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		if s.runID == id {
+			s.cancel = nil
+		}
+		s.mu.Unlock()
+		cancel()
+	}()
+
+	w.Header().Set("Content-Type", "application/x-ndjson")
+	w.Header().Set("Cache-Control", "no-store")
+	fl, _ := w.(http.Flusher)
+	enc := json.NewEncoder(w)
+	var wmu sync.Mutex
+	emit := func(v interface{}) {
+		wmu.Lock()
+		defer wmu.Unlock()
+		if ctx.Err() != nil {
+			return
+		}
+		enc.Encode(v)
+		if fl != nil {
+			fl.Flush()
+		}
+	}
+	t0 := time.Now()
+	hits0 := s.cache.Hits()
+	_, err := engine.Run(ctx, req.Pipeline, engine.Options{
+		Mode: mode, RunEffects: mode == engine.ModeFull, Cache: s.cache,
+	}, func(res engine.Result) { emit(res) })
+	done := map[string]interface{}{"done": true, "ms": time.Since(t0).Milliseconds(), "mode": mode,
+		"cache_hits": s.cache.Hits() - hits0}
+	if err != nil {
+		if ctx.Err() != nil {
+			return
+		}
+		done["error"] = err.Error()
+	}
+	emit(done)
+}
+
+func (s *server) handleOpen(w http.ResponseWriter, r *http.Request) {
+	path := expandHome(r.URL.Query().Get("path"))
+	if path == "" {
+		jsonErr(w, http.StatusBadRequest, i18n.T("srv.err.path"))
+		return
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(s.cwd, path)
+	}
+	p, err := engine.Load(path)
+	if err != nil {
+		jsonErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, map[string]interface{}{"pipeline": p, "path": path, "programs": p.Programs()})
+}
+
+type saveReq struct {
+	Path     string           `json:"path"`
+	Pipeline *engine.Pipeline `json:"pipeline"`
+}
+
+func (s *server) handleSave(w http.ResponseWriter, r *http.Request) {
+	var req saveReq
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<20)).Decode(&req); err != nil || req.Pipeline == nil {
+		jsonErr(w, http.StatusBadRequest, i18n.T("srv.err.request"))
+		return
+	}
+	path := expandHome(req.Path)
+	if path == "" {
+		jsonErr(w, http.StatusBadRequest, i18n.T("srv.err.path"))
+		return
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(s.cwd, path)
+	}
+	if !strings.HasSuffix(path, ".yaml") && !strings.HasSuffix(path, ".yml") {
+		path += ".pipe.yaml"
+	}
+	if _, err := req.Pipeline.Validate(); err != nil {
+		jsonErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := req.Pipeline.Save(path); err != nil {
+		jsonErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, map[string]string{"path": path, "dir": filepath.Dir(path)})
+}
+
+func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
+	var req runReq
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<20)).Decode(&req); err != nil || req.Pipeline == nil {
+		jsonErr(w, http.StatusBadRequest, i18n.T("srv.err.request"))
+		return
+	}
+	s.fixDir(req.Pipeline)
+	sh, err := engine.ExportBash(req.Pipeline, version)
+	if err != nil {
+		jsonErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, map[string]string{"script": sh})
+}
+
+func (s *server) handleCheck(w http.ResponseWriter, r *http.Request) {
+	var req runReq
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<20)).Decode(&req); err != nil || req.Pipeline == nil {
+		jsonErr(w, http.StatusBadRequest, i18n.T("srv.err.request"))
+		return
+	}
+	s.fixDir(req.Pipeline)
+	writeJSON(w, map[string]interface{}{"problems": engine.Check(req.Pipeline)})
+}
+
+func (s *server) handleUpload(w http.ResponseWriter, r *http.Request) {
+	name := filepath.Base(r.URL.Query().Get("name"))
+	if name == "" || name == "." || name == "/" {
+		name = "upload"
+	}
+	dir, err := os.MkdirTemp(s.uploadDir, "u-")
+	if err != nil {
+		jsonErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	path := filepath.Join(dir, name)
+	f, err := os.Create(path)
+	if err != nil {
+		jsonErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	defer f.Close()
+	if _, err := io.Copy(f, io.LimitReader(r.Body, 4<<30)); err != nil {
+		jsonErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, map[string]string{"path": path})
+}
+
+func expandHome(p string) string {
+	p = strings.TrimSpace(p)
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		if h, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(h, strings.TrimPrefix(p, "~"))
+		}
+	}
+	return p
+}
+
+func openBrowser(url string) {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	case "darwin":
+		cmd = exec.Command("open", url)
+	default:
+		cmd = exec.Command("xdg-open", url)
+	}
+	_ = cmd.Start()
+}
+
+func serve(addrPort int, initial string, browser bool) error {
+	cwd, _ := os.Getwd()
+	up, err := os.MkdirTemp("", "datapipe-uploads-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(up)
+	cache := engine.NewCache(256 << 20)
+	if os.Getenv("DATAPIPE_NO_DISK_CACHE") == "" {
+		if c, err := diskBackedCache(); err == nil {
+			cache = c
+		}
+	}
+	s := &server{token: newToken(), cache: cache, cwd: cwd, initial: initial, uploadDir: up}
+
+	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", addrPort))
+	if err != nil {
+		return err
+	}
+	s.port = ln.Addr().(*net.TCPAddr).Port
+
+	static, _ := fs.Sub(web.Files, "static")
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/init", s.guard(s.handleInit))
+	mux.HandleFunc("/api/run", s.guard(s.handleRun))
+	mux.HandleFunc("/api/open", s.guard(s.handleOpen))
+	mux.HandleFunc("/api/save", s.guard(s.handleSave))
+	mux.HandleFunc("/api/export", s.guard(s.handleExport))
+	mux.HandleFunc("/api/check", s.guard(s.handleCheck))
+	mux.HandleFunc("/api/upload", s.guard(s.handleUpload))
+	mux.HandleFunc("/i18n.js", s.guard(handleI18N))
+	fileSrv := http.FileServer(http.FS(static))
+	mux.HandleFunc("/", s.guard(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Frame-Options", "DENY")
+		fileSrv.ServeHTTP(w, r)
+	}))
+
+	url := fmt.Sprintf("http://127.0.0.1:%d/?t=%s", s.port, s.token)
+	fmt.Printf("DataPipe %s — Guido Cauli <guido.cauli@gmail.com>\n", version)
+	fmt.Printf(i18n.T("srv.editor_at"), url)
+	fmt.Println(i18n.T("srv.ctrl_c"))
+	if browser {
+		openBrowser(url)
+	}
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	log.SetFlags(0)
+	// Con Ctrl+C si chiude il server in ordine, così la cartella degli upload
+	// e lo spool vengono rimossi.
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-sig
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		srv.Shutdown(ctx)
+	}()
+	if err := srv.Serve(ln); err != http.ErrServerClosed {
+		return err
+	}
+	fmt.Println(i18n.T("srv.stopped"))
+	return nil
+}
+
+// handleI18N serve i cataloghi delle traduzioni all'editor web. Con
+// DATAPIPE_LANG la lingua è imposta; altrimenti la sceglie il browser.
+func handleI18N(w http.ResponseWriter, r *http.Request) {
+	langs := map[string]map[string]string{}
+	for _, l := range i18n.Langs() {
+		langs[l] = i18n.Catalog(l, "")
+	}
+	b, err := json.Marshal(map[string]interface{}{"langs": langs, "forced": i18n.Normalize(os.Getenv("DATAPIPE_LANG"))})
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	fmt.Fprintf(w, "window.DATAPIPE_I18N = %s;\n", b)
+}

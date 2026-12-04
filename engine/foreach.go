@@ -1,0 +1,407 @@
+// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+//
+// Nodi "Per ogni" e "Sotto-pipeline".
+package engine
+
+import (
+	"github.com/guidocauli/datapipe/i18n"
+
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+)
+
+const maxDepth = 8
+
+// sampleFiles è il numero massimo di file elaborati da un Per ogni nell'anteprima.
+const sampleFiles = 20
+
+func (r *Runner) globFiles(n *Node) ([]string, error) {
+	pat := r.resolvePath(r.subst(n.Glob, nil))
+	if pat == "" {
+		return nil, errors.New(i18n.T("eng.err.no_glob"))
+	}
+	files, err := filepath.Glob(pat)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, f := range files {
+		if st, err := os.Stat(f); err == nil && !st.IsDir() {
+			out = append(out, f)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+type item struct {
+	text []byte // dati passati su stdin
+	name string // {item}
+	file string // {file}
+}
+
+// splitItems divide l'input del nodo negli elementi da elaborare.
+func (r *Runner) splitItems(n *Node, data []byte) ([]item, bool, error) {
+	var items []item
+	cut := false
+	switch n.Split {
+	case "files":
+		files, err := r.globFiles(n)
+		if err != nil {
+			return nil, false, err
+		}
+		if r.opt.Mode == ModeSample && len(files) > sampleFiles {
+			files, cut = files[:sampleFiles], true
+		}
+		for _, f := range files {
+			b, err := os.ReadFile(f)
+			if err != nil {
+				return nil, false, err
+			}
+			if r.opt.Mode == ModeSample {
+				var c bool
+				b, c = cutSample(b, r.p.sampleLines(), r.p.sampleBytes())
+				cut = cut || c
+			}
+			items = append(items, item{text: b, name: f, file: f})
+		}
+	case "blocks":
+		norm := bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+		for _, blk := range bytes.Split(norm, []byte("\n\n")) {
+			blk = bytes.Trim(blk, "\n")
+			if len(bytes.TrimSpace(blk)) == 0 {
+				continue
+			}
+			b := append(append([]byte{}, blk...), '\n')
+			items = append(items, item{text: b, name: string(blk)})
+		}
+	default: // lines
+		for _, l := range strings.SplitAfter(string(data), "\n") {
+			if strings.TrimRight(l, "\r\n") == "" {
+				continue
+			}
+			line := strings.TrimRight(l, "\r\n")
+			items = append(items, item{text: []byte(line + "\n"), name: line})
+		}
+	}
+	return items, cut, nil
+}
+
+type itemResult struct {
+	out, err []byte
+	code     int
+	fail     string
+}
+
+func (r *Runner) execForEach(ctx context.Context, n *Node, ip inPkt, sample bool) *Outcome {
+	var data []byte
+	if ip.pkt != nil && n.Split != "files" {
+		var err error
+		if data, err = ip.pkt.Bytes(); err != nil {
+			return fail(err.Error())
+		}
+	}
+	items, cut, err := r.splitItems(n, data)
+	if err != nil {
+		return fail(err.Error())
+	}
+	workers := n.Workers
+	if workers <= 0 {
+		workers = 1
+	}
+	if workers > 32 {
+		workers = 32
+	}
+	results := make([]itemResult, len(items))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, workers)
+	for i := range items {
+		if ctx.Err() != nil {
+			break
+		}
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(i int) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			results[i] = r.runItem(ctx, n, items[i], i)
+		}(i)
+	}
+	wg.Wait()
+	out := &spoolWriter{}
+	var errb bytes.Buffer
+	failed := 0
+	firstFail := ""
+	for i, res := range results {
+		out.Write(res.out)
+		if len(res.err) > 0 {
+			errb.Write(res.err)
+		}
+		if res.fail != "" {
+			failed++
+			if firstFail == "" {
+				name := items[i].name
+				if items[i].file != "" {
+					name = filepath.Base(items[i].file)
+				}
+				firstFail = fmt.Sprintf(i18n.T("eng.foreach.item_failed"), i+1, short(name), res.fail)
+			}
+		}
+	}
+	res := Result{Sample: cut}
+	msg := fmt.Sprintf(i18n.T("eng.foreach.items"), len(items))
+	if len(items) == 1 {
+		msg = i18n.T("eng.foreach.one_item")
+	}
+	if cut {
+		msg += fmt.Sprintf(i18n.T("eng.foreach.preview_files"), sampleFiles)
+	}
+	outPk, err := out.packet(0, sample || cut)
+	if err != nil {
+		return fail(err.Error())
+	}
+	res.Out = previewPacket(outPk)
+	res.Err = makePreview(errb.Bytes())
+	if failed > 0 {
+		res.Status = StError
+		res.Message = fmt.Sprintf(i18n.T("eng.foreach.failed"), failed, len(items), firstFail)
+		return &Outcome{Result: res, Outputs: map[string]*Packet{}}
+	}
+	res.Status = StOK
+	res.Message = msg
+	return &Outcome{Result: res, Outputs: map[string]*Packet{
+		"out": outPk,
+		"err": {Data: errb.Bytes(), Sample: sample || cut},
+	}}
+}
+
+func short(s string) string {
+	s = strings.ReplaceAll(s, "\n", " ")
+	if len([]rune(s)) > 40 {
+		return string([]rune(s)[:40]) + "…"
+	}
+	return s
+}
+
+func (r *Runner) runItem(ctx context.Context, n *Node, it item, idx int) itemResult {
+	if n.Body == "pipeline" {
+		extra := map[string]string{"item": it.name, "index": strconv.Itoa(idx + 1), "file": it.file}
+		oc := r.execSub(ctx, n, &Packet{Data: it.text}, extra, false)
+		ir := itemResult{code: oc.Result.ExitCode}
+		if p := oc.Outputs["out"]; p != nil {
+			ir.out, _ = p.Bytes()
+		}
+		if p := oc.Outputs["err"]; p != nil {
+			ir.err, _ = p.Bytes()
+		}
+		if oc.Result.Status != StOK {
+			ir.fail = oc.Result.Message
+		}
+		return ir
+	}
+	tmp, err := os.MkdirTemp("", "datapipe-"+n.ID+"-")
+	if err != nil {
+		return itemResult{fail: err.Error()}
+	}
+	defer os.RemoveAll(tmp)
+	inF := filepath.Join(tmp, "in")
+	if err := os.WriteFile(inF, it.text, 0o600); err != nil {
+		return itemResult{fail: err.Error()}
+	}
+	extra := map[string]string{"tmp": tmp, "in": inF, "item": it.name, "index": strconv.Itoa(idx + 1), "file": it.file,
+		"cpus": strconv.Itoa(maxInt(n.CPUs, 1))}
+	outF := filepath.Join(tmp, "out")
+	if n.Output == "file" {
+		extra["out"] = outF
+	}
+	argv, err := r.buildArgv(n, n.Body == "script", tmp, extra)
+	if err != nil {
+		return itemResult{fail: err.Error()}
+	}
+	pr := r.runProc(ctx, n, argv, &Packet{Data: it.text}, n.Input != "none" && n.Input != "file")
+	itemOut, _ := pr.out.Bytes()
+	ir := itemResult{out: itemOut, err: pr.stderr, code: pr.code}
+	switch {
+	case pr.err != nil:
+		ir.fail = pr.err.Error()
+	case pr.timedOut:
+		ir.fail = "timeout"
+	case !n.okCode(pr.code):
+		ir.fail = fmt.Sprintf(i18n.T("eng.msg.exit_code"), pr.code)
+	}
+	if n.Output == "file" && ir.fail == "" {
+		b, err := os.ReadFile(outF)
+		if err != nil {
+			ir.fail = i18n.T("eng.msg.no_out")
+		}
+		ir.out = b
+	}
+	if n.CRLFToLF {
+		ir.out = bytes.ReplaceAll(ir.out, []byte("\r\n"), []byte("\n"))
+	}
+	return ir
+}
+
+// execSub esegue una pipeline salvata come se fosse un nodo: data va al primo
+// nodo Input, il risultato è l'output del nodo indicato o dei nodi finali.
+func (r *Runner) execSub(ctx context.Context, n *Node, in *Packet, extra map[string]string, sample bool) *Outcome {
+	if r.opt.depth >= maxDepth {
+		return fail(fmt.Sprintf(i18n.T("eng.err.too_deep"), maxDepth))
+	}
+	path := r.resolvePath(r.subst(n.Pipeline, extra))
+	if path == "" {
+		return fail(i18n.T("eng.err.no_pipeline"))
+	}
+	sub, err := Load(path)
+	if err != nil {
+		return fail(err.Error())
+	}
+	order, err := sub.Validate()
+	if err != nil {
+		return fail(err.Error())
+	}
+	// Variabili passate dal nodo padre.
+	for k, v := range n.SetVars {
+		val := r.subst(v, extra)
+		found := false
+		for i := range sub.Vars {
+			if sub.Vars[i].Name == k {
+				sub.Vars[i].Value, found = val, true
+			}
+		}
+		if !found {
+			sub.Vars = append(sub.Vars, Var{Name: k, Value: val})
+		}
+	}
+	fed := false
+	for _, sn := range order {
+		if sn.Type == TypeInput {
+			if in != nil && in.File != "" {
+				sn.Source, sn.Text, sn.Path = "file", "", in.File
+			} else {
+				var data []byte
+				if in != nil {
+					data = in.Data
+				}
+				sn.Source, sn.Text, sn.Path = "text", string(data), ""
+			}
+			fed = true
+			break
+		}
+	}
+	_ = fed
+	// Nell'anteprima il campione è già stato preso dal padre: niente secondo taglio.
+	if sub.Settings == nil {
+		sub.Settings = &Settings{}
+	}
+	sub.Settings.SampleLines = 1 << 30
+	sub.Settings.SampleKB = 1 << 21
+	sub.Settings.Timeout = r.p.previewTimeout()
+	opt := r.opt
+	opt.depth++
+	opt.Parallel = 1
+	outs, err := Run(ctx, sub, opt, nil)
+	if err != nil {
+		return fail(err.Error())
+	}
+	res := Result{}
+	var errb bytes.Buffer
+	var failed []string
+	for _, sn := range order {
+		oc := outs[sn.ID]
+		if oc == nil {
+			continue
+		}
+		if oc.Result.Status == StError {
+			failed = append(failed, sn.Name()+": "+oc.Result.Message)
+			if oc.Result.Err != nil {
+				errb.WriteString(oc.Result.Err.Text)
+			}
+		}
+		if p := oc.Outputs["err"]; p != nil {
+			if b, err := p.Bytes(); err == nil {
+				errb.Write(b)
+			}
+		}
+	}
+	if len(failed) > 0 {
+		res.Status = StError
+		res.Message = i18n.T("eng.sub.inside") + strings.Join(failed, "; ")
+		res.Err = makePreview(errb.Bytes())
+		return &Outcome{Result: res, Outputs: map[string]*Packet{}}
+	}
+	var parts []*Packet
+	if n.OutputNode != "" {
+		oc := outs[n.OutputNode]
+		if oc == nil {
+			return fail(i18n.T("eng.sub.out_node") + n.OutputNode + i18n.T("eng.sub.out_node_missing"))
+		}
+		parts = append(parts, firstOutput(oc))
+	} else {
+		for _, id := range Sinks(sub) {
+			if oc := outs[id]; oc != nil {
+				parts = append(parts, firstOutput(oc))
+			}
+		}
+	}
+	var outPk *Packet
+	if len(parts) == 1 && parts[0] != nil {
+		cp := *parts[0]
+		outPk = &cp
+	} else {
+		sw := &spoolWriter{}
+		for _, pk := range parts {
+			if rc, err := pk.Open(); err == nil {
+				io.Copy(sw, rc)
+				rc.Close()
+			}
+		}
+		if outPk, err = sw.packet(0, sample); err != nil {
+			return fail(err.Error())
+		}
+	}
+	outPk.Sample = sample
+	res.Status = StOK
+	res.Out = previewPacket(outPk)
+	res.Err = makePreview(errb.Bytes())
+	res.Message = fmt.Sprintf(i18n.T("eng.sub.label"), filepath.Base(path))
+	return &Outcome{Result: res, Outputs: map[string]*Packet{
+		"out": outPk,
+		"err": {Data: errb.Bytes(), Sample: sample},
+	}}
+}
+
+func firstOutput(oc *Outcome) *Packet {
+	for _, port := range []string{"out", "true", "false"} {
+		if p := oc.Outputs[port]; p != nil {
+			return p
+		}
+	}
+	return nil
+}
+
+// Sinks restituisce, in ordine, i nodi senza archi in uscita (escluso Output).
+func Sinks(p *Pipeline) []string {
+	used := map[string]bool{}
+	for _, e := range p.Edges {
+		fn, _ := splitRef(e.From)
+		used[fn] = true
+	}
+	var out []string
+	for _, n := range p.Nodes {
+		if !used[n.ID] && n.Type != TypeOutput {
+			out = append(out, n.ID)
+		}
+	}
+	sort.Strings(out)
+	return out
+}

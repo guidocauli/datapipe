@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<!-- DataPipe — Guido Cauli <guido.cauli@gmail.com> -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DataPipe</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand"><span class="logo">⟿</span> DataPipe <span id="docname" class="docname" data-i18n="gui.untitled"></span></div>
+  <div class="tools">
+    <button id="btn-new" data-i18n="gui.toolbar.new" data-i18n-title="gui.new.title"></button>
+    <button id="btn-open" data-i18n="gui.toolbar.open" data-i18n-title="web.tip.open"></button>
+    <button id="btn-save" data-i18n="gui.toolbar.save" data-i18n-title="web.tip.save"></button>
+    <button id="btn-saveas" data-i18n="gui.toolbar.save_as" data-i18n-title="gui.toolbar.save_as"></button>
+    <span class="sep"></span>
+    <label class="toggle" data-i18n-title="web.tip.live"><input type="checkbox" id="live" checked> Live</label>
+    <button id="btn-run" class="primary" data-i18n="gui.toolbar.run_full" data-i18n-title="web.tip.run"></button>
+    <span class="sep"></span>
+    <button id="btn-check" data-i18n="gui.toolbar.check" data-i18n-title="web.tip.check"></button>
+    <button id="btn-export" data-i18n="web.export.title" data-i18n-title="web.tip.export"></button>
+  </div>
+  <div id="status" class="status" data-i18n="gui.status.ready"></div>
+</header>
+
+<aside id="left">
+  <section>
+    <h3 data-i18n="web.palette.nodes"></h3>
+    <div id="palette"></div>
+  </section>
+  <section>
+    <h3><span data-i18n="web.vars.title"></span> <button id="btn-addvar" class="mini" data-i18n-title="web.vars.add">+</button></h3>
+    <div id="vars"></div>
+  </section>
+  <footer class="credits">DataPipe <span id="ver"></span><br>Guido Cauli &lt;guido.cauli@gmail.com&gt;</footer>
+</aside>
+
+<main id="canvas">
+  <div id="world">
+    <svg id="edges" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="nodes"></div>
+  </div>
+  <div id="hint" class="hint hidden" data-i18n-html="web.canvas.hint"></div>
+  <div class="zoombox"><button id="zoom-out">−</button><span id="zoom-val">100%</span><button id="zoom-in">+</button><button id="zoom-fit" data-i18n-title="web.tip.fit">⤢</button></div>
+</main>
+
+<aside id="inspector"></aside>
+
+<section id="preview">
+  <div class="pv-head">
+    <div id="pv-title" class="pv-title" data-i18n="gui.preview.title"></div>
+    <div id="pv-chips" class="chips"></div>
+    <div class="tabs" id="pv-tabs">
+      <button data-tab="out" class="active" data-i18n="gui.preview.tab_output"></button>
+      <button data-tab="err" data-i18n="gui.preview.tab_errors"></button>
+      <button data-tab="info" data-i18n="gui.preview.tab_details"></button>
+    </div>
+  </div>
+  <pre id="pv-body" class="pv-body"></pre>
+</section>
+
+<div id="modal-root"></div>
+<input type="file" id="file-pick" hidden>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

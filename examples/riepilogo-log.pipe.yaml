@@ -1,0 +1,31 @@
+# DataPipe — esempio: per ogni file .log della cartella esegue la sotto-pipeline
+# estrai-ip.pipe.yaml, poi conta i tentativi per IP su tutti i file.
+datapipe: 1
+name: Riepilogo IP da tutti i log
+nodes:
+  - id: each
+    type: foreach
+    label: Per ogni log
+    pos: [40, 60]
+    split: files
+    glob: "{dir}/*.log"
+    body: pipeline
+    pipeline: estrai-ip.pipe.yaml
+    workers: 4
+  - id: count
+    type: script
+    label: Conta per IP
+    pos: [310, 60]
+    lang: sh
+    flags: [full_input]
+    code: |
+      sort | uniq -c | sort -nr
+  - id: top
+    type: command
+    label: Primi 5
+    pos: [580, 60]
+    program: head
+    args: [-n, "5"]
+edges:
+  - [each.out, count.in]
+  - [count.out, top.in]

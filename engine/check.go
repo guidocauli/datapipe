@@ -1,0 +1,109 @@
+// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+package engine
+
+import (
+	"github.com/guidocauli/datapipe/i18n"
+
+	"fmt"
+	"os"
+	"os/exec"
+)
+
+// Check verifica struttura, programmi, interpreti e file di input.
+func Check(p *Pipeline) []string { return checkAt(p, 0) }
+
+func checkAt(p *Pipeline, depth int) []string {
+	var probs []string
+	if _, err := p.Validate(); err != nil {
+		return []string{err.Error()}
+	}
+	r := &Runner{p: p, vars: map[string]string{}, opt: Options{depth: depth}}
+	for _, v := range p.Vars {
+		r.vars[v.Name] = v.Value
+	}
+	for _, n := range p.Nodes {
+		switch n.Type {
+		case TypeInput:
+			if n.Source != "text" {
+				path := r.resolvePath(r.subst(n.Path, nil))
+				if _, err := os.Stat(path); err != nil {
+					probs = append(probs, fmt.Sprintf(i18n.T("eng.check.input_missing"), n.Name(), path))
+				}
+			}
+		case TypeCommand:
+			if n.Host != "" || n.Container != "" {
+				probs = append(probs, checkTarget(n)...)
+				continue
+			}
+			if _, err := r.lookProgram(n.Program); err != nil {
+				probs = append(probs, fmt.Sprintf("%s: %v", n.Name(), err))
+			}
+		case TypeScript:
+			if n.Host != "" || n.Container != "" {
+				probs = append(probs, checkTarget(n)...)
+				continue
+			}
+			if _, err := ResolveInterpreter(n); err != nil {
+				probs = append(probs, fmt.Sprintf("%s: %v", n.Name(), err))
+			}
+		case TypeForEach:
+			if n.Split == "files" && n.Glob == "" {
+				probs = append(probs, fmt.Sprintf(i18n.T("eng.check.no_glob"), n.Name()))
+			}
+			switch n.Body {
+			case "script":
+				if _, err := ResolveInterpreter(n); err != nil {
+					probs = append(probs, fmt.Sprintf("%s: %v", n.Name(), err))
+				}
+			case "pipeline":
+				probs = append(probs, r.checkSub(n)...)
+			default:
+				if _, err := r.lookProgram(n.Program); err != nil {
+					probs = append(probs, fmt.Sprintf("%s: %v", n.Name(), err))
+				}
+			}
+		case TypeSub:
+			probs = append(probs, r.checkSub(n)...)
+		case TypeCondition:
+			if n.Test == "command" {
+				if _, err := r.lookProgram(n.Program); err != nil {
+					probs = append(probs, fmt.Sprintf("%s: %v", n.Name(), err))
+				}
+			}
+		}
+	}
+	return probs
+}
+
+func (r *Runner) checkSub(n *Node) []string {
+	if r.opt.depth >= maxDepth {
+		return []string{fmt.Sprintf(i18n.T("eng.check.too_deep"), n.Name())}
+	}
+	path := r.resolvePath(r.subst(n.Pipeline, nil))
+	sub, err := Load(path)
+	if err != nil {
+		return []string{fmt.Sprintf("%s: %v", n.Name(), err)}
+	}
+	var out []string
+	for _, pr := range checkAt(sub, r.opt.depth+1) {
+		out = append(out, fmt.Sprintf("%s → %s", n.Name(), pr))
+	}
+	return out
+}
+
+// checkTarget verifica i prerequisiti locali dei nodi remoti o in container
+// (programmi e interpreti sul lato remoto non si possono controllare da qui).
+func checkTarget(n *Node) []string {
+	if n.Host != "" {
+		ssh := SSHArgs(n)
+		if _, err := exec.LookPath(ssh[0]); err != nil {
+			return []string{fmt.Sprintf(i18n.T("eng.check.no_ssh"), n.Name(), ssh[0])}
+		}
+	}
+	if n.Container != "" {
+		if _, err := ContainerRuntime(n); err != nil {
+			return []string{fmt.Sprintf("%s: %v", n.Name(), err)}
+		}
+	}
+	return nil
+}

@@ -1,0 +1,47 @@
+# DataPipe — Guido Cauli <guido.cauli@gmail.com>
+# Compila la GUI nativa per macOS (amd64 e arm64), dove serve CGO con l'SDK Apple,
+# e allega datapipe-macos-gui.zip alla release del tag.
+# Builds the native macOS GUI (amd64 and arm64) and attaches it to the tag's release.
+name: build-macos
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the package to (e.g. v2026.12.0)"
+        required: false
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./engine/ ./i18n/
+      - name: Build
+        run: |
+          mkdir -p datapipe-macos-gui/amd64 datapipe-macos-gui/arm64
+          CGO_ENABLED=1 GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o datapipe-macos-gui/arm64/datapipe .
+          CGO_ENABLED=1 GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o datapipe-macos-gui/amd64/datapipe .
+          cp README.md README.it.md datapipe-macos-gui/ && cp -r examples datapipe-macos-gui/
+          zip -qr datapipe-macos-gui.zip datapipe-macos-gui
+      - uses: actions/upload-artifact@v4
+        with:
+          name: datapipe-macos-gui
+          path: datapipe-macos-gui.zip
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          case "$TAG" in v*) ;; *) echo "no tag: package kept as workflow artifact"; exit 0 ;; esac
+          # la release può essere creata pochi istanti dopo il tag
+          for i in $(seq 1 20); do
+            gh release view "$TAG" >/dev/null 2>&1 && break
+            sleep 15
+          done
+          gh release upload "$TAG" datapipe-macos-gui.zip --clobber

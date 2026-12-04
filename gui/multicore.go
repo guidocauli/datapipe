@@ -1,0 +1,96 @@
+//go:build !nogui
+
+// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+//
+// Core multipli: opzioni di esecuzione, campi dell'ispettore, indicatore dei core.
+package gui
+
+import (
+	"github.com/guidocauli/datapipe/i18n"
+
+	"fmt"
+	"runtime"
+	"strconv"
+	"time"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/guidocauli/datapipe/engine"
+)
+
+// runOptions: con un limite di core nella pipeline si usa un pool dedicato,
+// altrimenti quello dell'applicazione, condiviso tra anteprima, run e sweep.
+func (a *App) runOptions(mode string) engine.Options {
+	opt := engine.Options{Mode: mode, RunEffects: mode == engine.ModeFull, Cache: a.cache}
+	if a.p.Settings != nil && a.p.Settings.MaxCPUs > 0 {
+		opt.Parallel = a.p.Settings.MaxCPUs
+	} else {
+		opt.Pool = a.pool
+	}
+	return opt
+}
+
+func parallelOpts() []opt {
+	o := []opt{{"0", "no"}, {"-1", i18n.T("gui.cpu.auto")}}
+	for _, k := range []int{2, 4, 8, 16, 32} {
+		if k <= 2*runtime.NumCPU() || k == 2 {
+			o = append(o, opt{strconv.Itoa(k), strconv.Itoa(k) + i18n.T("gui.cpu.parts")})
+		}
+	}
+	return o
+}
+
+// coreFields: core usati dal programma, divisione dell'input, riduzione.
+func (a *App) coreFields(box *fyne.Container, n *engine.Node, dataParallel bool) {
+	box.Add(fieldLabel(i18n.T("gui.cpu.section")))
+	cpus := field(i18n.T("gui.cpu.program_cores"), numEntry(float64(n.CPUs), "1", func(v float64, _ bool) {
+		n.CPUs = int(v)
+		a.onEdit(true)
+	}), i18n.T("gui.cpu.program_cores_help"))
+	if !dataParallel {
+		box.Add(cpus)
+		return
+	}
+	par := field(i18n.T("gui.cpu.split"), choice(parallelOpts(), strconv.Itoa(n.Parallel), func(v string) {
+		n.Parallel, _ = strconv.Atoi(v)
+		a.renderInspector()
+		a.onEdit(true)
+	}), i18n.T("gui.cpu.split_help"))
+	box.Add(row(cpus, par))
+	if n.Parallel != 0 && n.Parallel != 1 {
+		box.Add(field(i18n.T("gui.cpu.reduce"), entry(n.Reduce, i18n.T("gui.cpu.reduce_ph"), true, func(s string) { n.Reduce = s; a.onEdit(true) }),
+			i18n.T("gui.cpu.reduce_help")))
+		if n.HasFlag(engine.FlagFullInput) && n.Reduce == "" {
+			box.Add(help(i18n.T("gui.cpu.full_input_note")))
+		}
+	}
+}
+
+func (a *App) maxCPUSetting(box *fyne.Container) {
+	set := a.p.Settings
+	box.Add(field(i18n.T("gui.cpu.max"), numEntry(float64(set.MaxCPUs), strconv.Itoa(runtime.NumCPU()), func(v float64, _ bool) {
+		set.MaxCPUs = int(v)
+		a.onEdit(false)
+	}), fmt.Sprintf(i18n.T("gui.cpu.max_help"), runtime.NumCPU())))
+}
+
+// startCoreMeter aggiorna l'indicatore dei core in uso mentre qualcosa gira.
+func (a *App) startCoreMeter(lbl *widget.Label) {
+	go func() {
+		t := time.NewTicker(400 * time.Millisecond)
+		defer t.Stop()
+		last := ""
+		for range t.C {
+			used, total := a.pool.InUse(), a.pool.Total()
+			txt := ""
+			if used > 0 {
+				txt = fmt.Sprintf(i18n.T("gui.cpu.meter"), used, total)
+			}
+			if txt != last {
+				last = txt
+				fyne.Do(func() { lbl.SetText(txt) })
+			}
+		}
+	}()
+}
