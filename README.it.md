@@ -159,7 +159,7 @@ Facoltativi: `bubblewrap` (sandbox dell'anteprima), `podman` o `docker` (nodi in
 ## Note Windows e macOS
 
 - **Windows**: `datapipe.exe` apre la GUI e offre la CLI dalla console; `datapipe-gui.exe` apre solo la finestra. Gli script bash richiedono Git Bash o WSL. Ogni nodo gira in un job object: alla fine del nodo terminano anche i processi figli rimasti attivi.
-- **macOS**: l'app e il `.dmg` si compilano su un Mac con la GitHub Action `.github/workflows/build.yml` (`packaging/macos/make-app.sh`), che li allega a ogni release pubblicata. Il pacchetto `datapipe-macos.zip` compilato su Linux include solo CLI ed editor nel browser. L'app ha una firma ad hoc ma non è notarizzata: al primo avvio usa clic destro → Apri. Avviato dal Finder, DataPipe legge il PATH della shell di login, quindi trova i programmi installati con Homebrew.
+- **macOS**: l'app e il `.dmg` si compilano su un Mac con la GitHub Action `.github/workflows/release.yml` (`packaging/macos/make-app.sh`), che li allega a ogni release pubblicata. Il pacchetto `datapipe-macos.zip` compilato su Linux include solo CLI ed editor nel browser. L'app ha una firma ad hoc ma non è notarizzata: al primo avvio usa clic destro → Apri. Avviato dal Finder, DataPipe legge il PATH della shell di login, quindi trova i programmi installati con Homebrew.
 
 ## Compilazione
 
@@ -171,6 +171,14 @@ go build -tags nogui -o datapipe .    # solo CLI ed editor nel browser, senza CG
 ./build.sh                            # pacchetti e installer per Linux, Windows e macOS in dist/
 assets/icon/make-icons.sh            # rigenera le icone da assets/icon/datapipe.svg
 go test ./...
+```
+
+### Release su GitHub
+
+Il workflow `release` (`.github/workflows/release.yml`) parte al push di un tag `v*`, anche quando la release si crea dal sito di GitHub. Controlla che il tag corrisponda alla versione in `main.go`, esegue i test e `build.sh` su Ubuntu, crea la release se manca (note da `.github/release-notes/<tag>.md`, altrimenti generate) e allega i pacchetti Linux e Windows, gli installer e l'archivio complessivo. Un secondo job compila l'app macOS e il `.dmg` su un runner Mac; con la variabile di repository `BUILD_MACOS=false` si salta. Da *Actions → release → Run workflow* si avvia a mano per un tag esistente, o senza tag per avere solo gli artifact.
+
+```sh
+git tag v2026.12.1 && git push origin v2026.12.1
 ```
 
 ## Limiti noti

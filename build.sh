@@ -10,7 +10,7 @@
 #                 Debian 11-12, Ubuntu 20.04+; altrimenti il compilatore di sistema
 #                 (il binario richiede allora la glibc del sistema di compilazione)
 #   windows/amd64 x86_64-w64-mingw32-gcc
-#   darwin/*      solo compilando su un Mac (vedi .github/workflows/build.yml)
+#   darwin/*      solo compilando su un Mac (vedi .github/workflows/release.yml)
 # Le altre piattaforme sono compilate con -tags nogui: CLI + editor nel browser.
 #
 # Installer (facoltativi, creati se gli strumenti ci sono):

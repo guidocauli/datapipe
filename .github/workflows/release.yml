@@ -1,0 +1,132 @@
+# DataPipe — Guido Cauli
+#
+# Release: al push di un tag v* (anche quando la release si crea dal sito, che
+# crea il tag) compila i pacchetti con build.sh e li allega alla release,
+# creandola se non esiste. A mano (Actions → release → Run workflow) si può
+# indicare un tag esistente, o nessun tag per avere solo gli artifact.
+#
+#   linux-windows (ubuntu): pacchetti Linux (.tar.gz, .deb, .rpm, Arch) con la
+#                           GUI per glibc 2.28, Windows (.zip e installer NSIS),
+#                           archivio datapipe-<versione>-bin.tar.gz
+#   macos (facoltativo):    DataPipe.app universale e .dmg; si disattiva con la
+#                           variabile di repository BUILD_MACOS=false o, a mano,
+#                           togliendo la spunta "macos"
+#
+# Note di rilascio: .github/release-notes/<tag>.md se esiste, altrimenti quelle
+# generate da GitHub.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag della release (es. v2026.12.1); vuoto = solo artifact"
+        required: false
+      macos:
+        description: "Compila anche macOS"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+env:
+  TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+
+jobs:
+  linux-windows:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Versione
+        run: |
+          VERSION=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          if [ -n "$TAG" ] && [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::il tag $TAG non corrisponde alla versione v$VERSION di main.go"
+            exit 1
+          fi
+      - name: Strumenti
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64 nsis zip gawk \
+            libgl1-mesa-dev xorg-dev >/dev/null
+          # zig come compilatore C della GUI Linux (glibc 2.28 come obiettivo)
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install -q ziglang==0.17.1
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\nexec "%s" -m ziglang "$@"\n' "$RUNNER_TEMP/zig/bin/python" > "$RUNNER_TEMP/bin/zig"
+          chmod +x "$RUNNER_TEMP/bin/zig"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
+          go install github.com/tc-hib/go-winres@v0.3.3
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Test
+        run: go test ./engine/ ./i18n/ ./docs/
+      - name: Build
+        run: ./build.sh
+      - name: Verifica dei pacchetti
+        run: |
+          cd dist
+          tar -xzf datapipe-linux.tar.gz
+          datapipe-linux/amd64/datapipe version
+          objdump -T datapipe-linux/amd64/datapipe | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
+          test -f datapipe-windows-setup.exe
+          ls datapipe_*_amd64.deb datapipe-*.x86_64.rpm datapipe-*-x86_64.pkg.tar.zst >/dev/null
+          rm -rf datapipe-linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: datapipe-linux-windows
+          path: dist/*
+      - name: Release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            notes=".github/release-notes/$TAG.md"
+            if [ -f "$notes" ]; then
+              gh release create "$TAG" --verify-tag --title "DataPipe $VERSION" --notes-file "$notes"
+            else
+              gh release create "$TAG" --verify-tag --title "DataPipe $VERSION" --generate-notes
+            fi
+          fi
+          cd dist
+          gh release upload "$TAG" --clobber \
+            datapipe-linux.tar.gz datapipe-windows.zip datapipe-windows-setup.exe datapipe-macos.zip \
+            *.deb *.rpm *.pkg.tar.zst "datapipe-$VERSION-bin.tar.gz"
+
+  macos:
+    needs: linux-windows
+    if: ${{ (github.event_name == 'push' && vars.BUILD_MACOS != 'false') || (github.event_name == 'workflow_dispatch' && inputs.macos) }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build
+        run: |
+          VERSION=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go)
+          mkdir -p bin out
+          CGO_ENABLED=1 GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o bin/datapipe-arm64 .
+          CGO_ENABLED=1 GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o bin/datapipe-amd64 .
+          packaging/macos/make-app.sh "$VERSION" bin/datapipe-amd64 bin/datapipe-arm64 "$PWD/out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: datapipe-macos
+          path: out/*
+      - name: Release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$TAG" out/datapipe-macos.dmg out/datapipe-macos-app.zip --clobber
