@@ -51,7 +51,7 @@ datapipe serve file.pipe.yaml              # editor in the browser (also remotel
 - **Multiple cores**: every node reserves the cores it uses (`{cpus}`, `DATAPIPE_CPUS`), with priority to the critical path. Line-by-line filters can split the input and run the parts in parallel; with a recombination command (`sort -m {parts}`) this also works for nodes that need the full input.
 - **Large files**: outputs over 32 MB go to disk; with `--stream` linear chains of commands run as a system pipe.
 - **Persistent cache**: results of slow local nodes survive between sessions.
-- Export to a standalone **bash** script, or to a folder of steps for **make**, **Snakemake** or **HTCondor DAGMan**.
+- Export to a standalone **bash** script, to a folder of steps for **make**, **Snakemake** or **HTCondor DAGMan**, or to a **Galaxy** workflow (usegalaxy.it or custom servers).
 - Scheduling with systemd timers or cron, folder watching, e-mail notifications.
 
 **Reproducibility**
@@ -63,7 +63,8 @@ datapipe serve file.pipe.yaml              # editor in the browser (also remotel
 ```sh
 datapipe run      file.pipe.yaml [-i input] [--set var=value]... [--sample] [--stream] [--jobs N] [--cache] [-q] [notifications]
 datapipe check    file.pipe.yaml
-datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman] [-o destination]
+datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|galaxy] [-o destination]
+datapipe galaxy   servers | add URL [name] | remove URL | key URL | tools URL
 datapipe import   'cat log | grep -i error | sort | uniq -c' [-o new.pipe.yaml]
 datapipe sweep    file.pipe.yaml --var threshold --values 5,10,20|1:50:5 [--node id] [--full] [--jobs N] [--cache]
 datapipe watch    file.pipe.yaml --dir /srv/incoming [--pattern '*.csv'] [--interval 10s] [--input-new]
@@ -128,6 +129,10 @@ Every full run (from the GUI, `run` or `watch`) creates `.datapipe/runs/<id>/` w
 ## Secret variables
 
 A variable marked as secret is never written to the .pipe.yaml file. Its value is read from `DATAPIPE_SECRET_<NAME>` or from the system keyring: Secret Service on Linux, Keychain on macOS, Credential Manager on Windows.
+
+## Galaxy
+
+`Export → Galaxy workflow` (also `datapipe export --format galaxy`) translates the pipeline into a Galaxy workflow in gxformat2 format using the tools installed on the server: **usegalaxy.it** by default, or any custom server added in *Servers…* / `datapipe galaxy add URL`. Text commands (`grep`, `sed`, `awk`, `head`, `tail`, `sort`, `uniq`, `wc`, `cut`, `tr`, `tac`) become the *Text processing* tools, conditions become conditional steps (`when`), merges become `pick_value`/`tp_cat`, *For each* over files becomes a list collection and sub-pipelines become subworkflows. On a server you administer, **wrappers** turn every other node into a Galaxy tool (XML) to install. The workflow can be saved (folder or zip with data to upload, wrappers and report) or imported directly into your account with the API key (`--push`, *Send to Galaxy*). Secret variables are never written into a workflow.
 
 ## Examples
 

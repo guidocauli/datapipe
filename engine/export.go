@@ -344,8 +344,12 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 					sets += " --set " + shq(k+"=") + bashWord(n.SetVars[k], nil, tmp)
 				}
 				w(i18n.T("exp.sub_note"), indent)
-				w("%sdatapipe run %s -q -i \"%s\"%s > \"%s\" 2> \"%s\" || { cat \"%s\" >&2; fail %s; }\n",
-					indent, bashWord(n.Pipeline, nil, tmp), inFiles["in"], sets, outF, errF, errF, shq(n.ID))
+				result := " --result"
+				if n.OutputNode != "" {
+					result = " --result-node " + shq(n.OutputNode)
+				}
+				w("%sdatapipe run %s -q%s -i \"%s\"%s > \"%s\" 2> \"%s\" || { cat \"%s\" >&2; fail %s; }\n",
+					indent, bashWord(n.Pipeline, nil, tmp), result, inFiles["in"], sets, outF, errF, errF, shq(n.ID))
 				w("%sRC_%s=0; %s=1; %s=1\n", indent, id, portVar(n.ID, "out"), portVar(n.ID, "err"))
 				files[n.ID+".out"] = outF
 				files[n.ID+".err"] = errF

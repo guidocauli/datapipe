@@ -341,18 +341,24 @@ func (r *Runner) execSub(ctx context.Context, n *Node, in *Packet, extra map[str
 	}
 	var parts []*Packet
 	if n.OutputNode != "" {
-		oc := outs[n.OutputNode]
-		if oc == nil {
+		if outs[n.OutputNode] == nil && sub.NodeByID(n.OutputNode) == nil {
 			return fail(i18n.T("eng.sub.out_node") + n.OutputNode + i18n.T("eng.sub.out_node_missing"))
 		}
-		parts = append(parts, firstOutput(oc))
+		parts = append(parts, ResultPacket(sub, outs, n.OutputNode))
 	} else {
-		for _, id := range Sinks(sub) {
-			if oc := outs[id]; oc != nil {
-				parts = append(parts, firstOutput(oc))
-			}
+		for _, id := range ResultNodes(sub) {
+			parts = append(parts, ResultPacket(sub, outs, id))
 		}
 	}
+	// i rami non attivi non contribuiscono
+	k := 0
+	for _, pk := range parts {
+		if pk != nil {
+			parts[k] = pk
+			k++
+		}
+	}
+	parts = parts[:k]
 	var outPk *Packet
 	if len(parts) == 1 && parts[0] != nil {
 		cp := *parts[0]
@@ -385,6 +391,42 @@ func firstOutput(oc *Outcome) *Packet {
 		if p := oc.Outputs[port]; p != nil {
 			return p
 		}
+	}
+	return nil
+}
+
+// ResultNodes restituisce i nodi che danno il risultato di una pipeline usata
+// come sotto-pipeline: i nodi Output, se ci sono, altrimenti i nodi finali.
+func ResultNodes(p *Pipeline) []string {
+	var out []string
+	for _, n := range p.Nodes {
+		if n.Type == TypeOutput {
+			out = append(out, n.ID)
+		}
+	}
+	if len(out) == 0 {
+		return Sinks(p)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// ResultPacket restituisce il dato di un nodo; per un nodo Output, quello che
+// riceve.
+func ResultPacket(p *Pipeline, outs map[string]*Outcome, id string) *Packet {
+	if n := p.NodeByID(id); n != nil && n.Type == TypeOutput {
+		for _, e := range p.Edges {
+			if e.To == id+".in" {
+				fn, port := splitRef(e.From)
+				if oc := outs[fn]; oc != nil {
+					return oc.Outputs[port]
+				}
+			}
+		}
+		return nil
+	}
+	if oc := outs[id]; oc != nil {
+		return firstOutput(oc)
 	}
 	return nil
 }

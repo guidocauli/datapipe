@@ -1237,25 +1237,134 @@ async function savePipeline(as) {
   } catch (e) { alertModal(t('web.save.failed'), e.message); }
 }
 
-async function exportBash() {
-  try {
-    const { script } = await apiJSON('/api/export', { pipeline: payload() });
-    const ta = el('textarea', { readonly: true, spellcheck: 'false' });
-    ta.value = script;
-    const v = await modal(t('web.export.title'), [el('p', { text: t('web.export.desc') }), ta], [
-      { text: t('common.close'), value: () => null },
-      { text: t('common.copy'), value: () => 'copy' },
-      { text: t('web.download'), primary: true, value: () => 'dl' },
-    ]);
-    if (v === 'copy') {
-      try { await navigator.clipboard.writeText(script); setStatus(t('web.export.copied')); } catch (e) { setStatus(t('web.export.copy_failed'), 'bad'); }
-    } else if (v === 'dl') {
-      const a = el('a', { href: URL.createObjectURL(new Blob([script], { type: 'text/x-shellscript' })), download: (S.p.name || 'pipeline').replace(/[^\w.-]+/g, '-') + '.sh' });
-      document.body.append(a);
-      a.click();
-      a.remove();
+function downloadBlob(blob, name) {
+  const a = el('a', { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+// Export: script bash o workflow Galaxy (usegalaxy.it o server personalizzati).
+async function exportDialog() {
+  const fmt = el('select', {},
+    el('option', { value: 'bash', text: t('gui.export.bash') }),
+    el('option', { value: 'galaxy', text: t('gui.export.galaxy') }));
+  const server = el('select');
+  const wrap = el('input', { type: 'checkbox' });
+  const addURL = el('input', { type: 'text', placeholder: 'https://galaxy.example.org', spellcheck: 'false' });
+  const removeBtn = el('button', { text: t('common.remove'), title: t('gui.galaxy.remove_tip') });
+  const addBtn = el('button', { text: t('common.add'), title: t('gui.galaxy.add_tip') });
+  const desc = el('p', { text: t('web.export.desc') });
+  const ta = el('textarea', { readonly: true, spellcheck: 'false' });
+  const gxRow = el('div', { class: 'gxrow' },
+    el('div', { class: 'gxline' }, el('label', { text: t('gui.galaxy.server') }), server, removeBtn,
+      el('label', { class: 'chk', title: t('gui.galaxy.wrappers_tip') }, wrap, ' ' + t('gui.galaxy.wrappers'))),
+    el('div', { class: 'gxline' }, el('label', { text: t('gui.galaxy.add_server') }), addURL, addBtn));
+  let servers = [];
+  let cur = null;
+  const url = () => server.value;
+  async function loadServers(sel) {
+    servers = await apiJSON('/api/galaxy/servers');
+    server.textContent = '';
+    for (const s of servers) server.append(el('option', { value: s.url, text: s.name + (s.has_key ? ' 🔑' : '') }));
+    server.value = sel || localStorage.getItem('datapipe.galaxy.server') || servers[0].url;
+    if (!server.value) server.value = servers[0].url;
+    removeBtn.disabled = server.value === servers[0].url;
+  }
+  async function refresh() {
+    cur = null;
+    const galaxy = fmt.value === 'galaxy';
+    gxRow.hidden = !galaxy;
+    desc.textContent = galaxy ? t('web.galaxy.desc') : t('web.export.desc');
+    ta.value = t('web.galaxy.working');
+    try {
+      if (galaxy) {
+        try { localStorage.setItem('datapipe.galaxy.server', url()); } catch (e) { /* storage non disponibile */ }
+        removeBtn.disabled = url() === (servers[0] || {}).url;
+        cur = await apiJSON('/api/galaxy/export', { pipeline: payload(), url: url(), wrappers: wrap.checked });
+        ta.value = (cur.note ? cur.note + '\n\n' : '') + cur.report + '\n' + cur.workflow;
+      } else {
+        cur = await apiJSON('/api/export', { pipeline: payload() });
+        ta.value = cur.script;
+      }
+    } catch (e) { ta.value = t('gui.export.error_prefix') + e.message; }
+  }
+  fmt.onchange = refresh;
+  server.onchange = refresh;
+  wrap.onchange = refresh;
+  addBtn.onclick = async () => {
+    try {
+      const list = servers.slice(1).map((s) => ({ name: s.name, url: s.url }));
+      list.push({ url: addURL.value.trim() });
+      await apiJSON('/api/galaxy/servers', list);
+      const before = new Set(servers.map((s) => s.url));
+      await loadServers();
+      const added = servers.find((s) => !before.has(s.url));
+      if (added) server.value = added.url;
+      addURL.value = '';
+      refresh();
+    } catch (e) { ta.value = t('gui.export.error_prefix') + e.message; }
+  };
+  removeBtn.onclick = async () => {
+    try {
+      const list = servers.slice(1).filter((s) => s.url !== url()).map((s) => ({ name: s.name, url: s.url }));
+      await apiJSON('/api/galaxy/servers', list);
+      await loadServers(servers[0].url);
+      refresh();
+    } catch (e) { ta.value = t('gui.export.error_prefix') + e.message; }
+  };
+  try { await loadServers(); } catch (e) { /* elenco non disponibile */ }
+  gxRow.hidden = true;
+  refresh();
+  const v = await modal(t('web.export.title'), [el('div', { class: 'gxline' }, el('label', { text: t('gui.export.format') }), fmt), gxRow, desc, ta], [
+    { text: t('common.close'), value: () => null },
+    { text: t('common.copy'), value: () => 'copy' },
+    { text: t('gui.galaxy.send'), value: () => 'send' },
+    { text: t('web.download'), primary: true, value: () => 'dl' },
+  ]);
+  if (!v || !cur) return;
+  const galaxy = fmt.value === 'galaxy';
+  const base = (S.p.name || 'pipeline').replace(/[^\w.-]+/g, '-');
+  if (v === 'copy') {
+    try { await navigator.clipboard.writeText(galaxy ? cur.workflow : cur.script); setStatus(t('web.export.copied')); } catch (e) { setStatus(t('web.export.copy_failed'), 'bad'); }
+  } else if (v === 'dl') {
+    if (galaxy) {
+      const bin = Uint8Array.from(atob(cur.zip), (c) => c.charCodeAt(0));
+      downloadBlob(new Blob([bin], { type: 'application/zip' }), cur.zip_name);
+    } else {
+      downloadBlob(new Blob([cur.script], { type: 'text/x-shellscript' }), base + '.sh');
     }
-  } catch (e) { alertModal(t('web.export.failed'), e.message); }
+  } else if (v === 'send') {
+    if (!galaxy) { alertModal(t('gui.galaxy.send'), t('web.galaxy.only_galaxy')); return; }
+    if (!cur.ok) { alertModal(t('gui.galaxy.send'), t('cli.galaxy.no_push_incomplete')); return; }
+    pushGalaxy(cur.server, wrap.checked, cur.has_key);
+  }
+}
+
+async function pushGalaxy(server, wrappers, hasKey) {
+  let key = '';
+  let save = false;
+  if (!hasKey) {
+    const input = el('input', { type: 'password', placeholder: t('gui.galaxy.key_ph'), autocomplete: 'off' });
+    const keep = el('input', { type: 'checkbox', checked: true });
+    const ok = await modal(t('gui.galaxy.key_title'), [el('p', { text: t('gui.galaxy.key_help', server) }), input,
+      el('label', { class: 'chk' }, keep, ' ' + t('web.galaxy.save_key'))], [
+      { text: t('common.cancel'), value: () => false },
+      { text: t('gui.galaxy.send'), primary: true, value: () => true },
+    ]);
+    if (!ok || !input.value.trim()) return;
+    key = input.value.trim();
+    save = keep.checked;
+  }
+  setStatus(t('gui.galaxy.sending', server));
+  try {
+    const res = await apiJSON('/api/galaxy/push', { pipeline: payload(), url: server, wrappers, key, save_key: save });
+    setStatus(t('cli.galaxy.pushed', res.url));
+    const content = [el('p', { text: t('gui.galaxy.sent') }),
+      el('p', {}, el('a', { href: res.url, target: '_blank', rel: 'noopener', text: t('gui.galaxy.open_editor') }))];
+    if (res.wrappers) content.push(el('p', { text: t('cli.galaxy.wrappers_first') }));
+    modal(t('gui.galaxy.send'), content, [{ text: 'OK', primary: true, value: () => true }]);
+  } catch (e) { alertModal(t('gui.galaxy.send'), e.message); }
 }
 
 async function checkPipeline() {
@@ -1280,7 +1389,7 @@ function setupUI() {
   $('#btn-save').onclick = () => savePipeline(false);
   $('#btn-saveas').onclick = () => savePipeline(true);
   $('#btn-run').onclick = fullRun;
-  $('#btn-export').onclick = exportBash;
+  $('#btn-export').onclick = exportDialog;
   $('#btn-manual').onclick = () => window.open('/manual?lang=' + I18N.lang, '_blank', 'noopener');
   $('#btn-check').onclick = checkPipeline;
   $('#btn-addvar').onclick = addVar;

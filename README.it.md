@@ -51,7 +51,7 @@ datapipe serve file.pipe.yaml              # editor nel browser (anche da remoto
 - **Core multipli**: ogni nodo prenota i core che usa (`{cpus}`, `DATAPIPE_CPUS`), con precedenza al percorso critico. I filtri riga per riga possono dividere l'input e far girare le parti in parallelo; con un comando di ricomposizione (`sort -m {parts}`) funziona anche per i nodi che richiedono l'input completo.
 - **File grandi**: gli output oltre 32 MB vanno su disco; con `--stream` le catene lineari di comandi girano come una pipe di sistema.
 - **Cache persistente**: i risultati dei nodi locali lenti restano tra una sessione e l'altra.
-- Export come script **bash** autonomo, oppure come cartella di passi per **make**, **Snakemake** o **HTCondor DAGMan**.
+- Export come script **bash** autonomo, come cartella di passi per **make**, **Snakemake** o **HTCondor DAGMan**, o come workflow **Galaxy** (usegalaxy.it o server personalizzati).
 - Pianificazione con timer systemd o cron, osservazione di cartelle, notifiche email.
 
 **Riproducibilità**
@@ -63,7 +63,8 @@ datapipe serve file.pipe.yaml              # editor nel browser (anche da remoto
 ```sh
 datapipe run      file.pipe.yaml [-i input] [--set var=valore]... [--sample] [--stream] [--jobs N] [--cache] [-q] [notifiche]
 datapipe check    file.pipe.yaml
-datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman] [-o destinazione]
+datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|galaxy] [-o destinazione]
+datapipe galaxy   servers | add URL [nome] | remove URL | key URL | tools URL
 datapipe import   'cat log | grep -i error | sort | uniq -c' [-o nuova.pipe.yaml]
 datapipe sweep    file.pipe.yaml --var soglia --values 5,10,20|1:50:5 [--node id] [--full] [--jobs N] [--cache]
 datapipe watch    file.pipe.yaml --dir /srv/incoming [--pattern '*.csv'] [--interval 10s] [--input-new]
@@ -128,6 +129,10 @@ Ogni run completo (dalla GUI, da `run` o da `watch`) crea `.datapipe/runs/<id>/`
 ## Variabili segrete
 
 Una variabile marcata come segreta non viene mai scritta nel file .pipe.yaml. Il valore si legge da `DATAPIPE_SECRET_<NOME>` oppure dal portachiavi di sistema: Secret Service su Linux, Keychain su macOS, Credential Manager su Windows.
+
+## Galaxy
+
+`Export → Workflow Galaxy` (anche `datapipe export --format galaxy`) traduce la pipeline in un workflow Galaxy in formato gxformat2 con i tool installati sul server: **usegalaxy.it** di default, o qualunque server personalizzato aggiunto in *Server…* / `datapipe galaxy add URL`. I comandi di testo (`grep`, `sed`, `awk`, `head`, `tail`, `sort`, `uniq`, `wc`, `cut`, `tr`, `tac`) diventano i tool *Text processing*, le condizioni passi condizionali (`when`), le unioni `pick_value`/`tp_cat`, *Per ogni* sui file una collection list e le sotto-pipeline sottoworkflow. Su un server che si amministra, i **wrapper** trasformano ogni altro nodo in un tool Galaxy (XML) da installare. Il workflow si salva (cartella o zip con i dati da caricare, i wrapper e il rapporto) o si importa direttamente nel proprio account con la chiave API (`--push`, *Invia a Galaxy*). Le variabili segrete non vengono mai scritte in un workflow.
 
 ## Esempi
 

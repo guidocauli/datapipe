@@ -51,7 +51,7 @@ func TestCatalogsConsistent(t *testing.T) {
 
 // Ogni chiave usata nei sorgenti (Go e editor web) esiste nei cataloghi.
 func TestKeysUsedExist(t *testing.T) {
-	goKey := regexp.MustCompile(`i18n\.(?:T|In)\((?:[^,()]+, )?"([a-z0-9_.]+)"`)
+	goKey := regexp.MustCompile(`i18n\.(?:T|In)\((?:[^,()"]+, )?"([a-z0-9_.]+)"`)
 	jsKey := regexp.MustCompile(`\bt\('([a-z0-9_.]+)'`)
 	n := 0
 	filepath.Walk("..", func(p string, info os.FileInfo, err error) error {

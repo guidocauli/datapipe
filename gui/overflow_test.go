@@ -116,6 +116,9 @@ func checkOverflow(t *testing.T, a *App, where string, bad map[string]bool) {
 // Nessun testo esce dai bordi, in entrambe le lingue e a più dimensioni della finestra.
 func TestNoTextOverflow(t *testing.T) {
 	defer i18n.SetLang(i18n.Italian)
+	t.Setenv("DATAPIPE_GALAXY_OFFLINE", "1")
+	t.Setenv("DATAPIPE_GALAXY_SERVERS", filepath.Join(t.TempDir(), "servers.json"))
+	engine.SaveGalaxyServers([]engine.GalaxyServer{{Name: "Laboratory Galaxy server with a long name", URL: "https://galaxy.laboratory.example.org/galaxy"}})
 	dir := t.TempDir()
 	for _, f := range []string{"auth-esempio.log", "accessi-falliti.pipe.yaml"} {
 		b, _ := os.ReadFile(filepath.Join("..", "examples", "it", f))
@@ -167,7 +170,7 @@ func TestNoTextOverflow(t *testing.T) {
 			a.run(engine.ModeFull)
 			waitRun(t, a)
 			for i, d := range []func(){a.exportDialog, a.scheduleDialog, a.historyDialog, a.importDialog, a.findNodeDialog,
-				func() { a.sweepDialog(&a.p.Vars[0]) }, a.check} {
+				func() { a.sweepDialog(&a.p.Vars[0]) }, a.check, func() { a.exportDialogFormat("galaxy") }, a.galaxyServersDialog} {
 				d()
 				checkOverflow(t, a, "", bad)
 				snap(t, a, fmt.Sprintf("dialog-%s-%.0f-%d.png", lang, sz.Width, i))

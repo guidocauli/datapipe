@@ -24,6 +24,9 @@ func TestMain(m *testing.M) {
 	i18n.SetLang(i18n.Italian) // i test confrontano i messaggi in italiano
 	dir, _ := os.MkdirTemp("", "datapipe-guitest-")
 	os.Setenv("XDG_CACHE_HOME", dir)
+	// Galaxy: nessuna richiesta di rete, elenco dei server temporaneo.
+	os.Setenv("DATAPIPE_GALAXY_OFFLINE", "1")
+	os.Setenv("DATAPIPE_GALAXY_SERVERS", dir+"/galaxy-servers.json")
 	code := m.Run()
 	engine.CleanupSpool()
 	os.RemoveAll(dir)

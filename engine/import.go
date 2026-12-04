@@ -36,8 +36,16 @@ var okOnePrograms = map[string]bool{"grep": true, "egrep": true, "fgrep": true, 
 
 // scan restituisce, per ogni carattere, se è fuori dagli apici (e non preceduto da backslash).
 func scan(s string) ([]rune, []bool) {
+	rs, top, _ := scanQuotes(s)
+	return rs, top
+}
+
+// scanQuotes è come scan e dice anche quali caratteri stanno tra apici singoli
+// (dove la shell non espande niente).
+func scanQuotes(s string) ([]rune, []bool, []bool) {
 	rs := []rune(s)
 	top := make([]bool, len(rs))
+	single := make([]bool, len(rs))
 	var q rune
 	for i := 0; i < len(rs); i++ {
 		c := rs[i]
@@ -45,6 +53,8 @@ func scan(s string) ([]rune, []bool) {
 		case q == '\'':
 			if c == '\'' {
 				q = 0
+			} else {
+				single[i] = true
 			}
 		case q == '"':
 			if c == '\\' && i+1 < len(rs) {
@@ -60,7 +70,7 @@ func scan(s string) ([]rune, []bool) {
 			top[i] = true
 		}
 	}
-	return rs, top
+	return rs, top, single
 }
 
 // splitPipe divide la riga sui | di primo livello; ok è false se ci sono
@@ -100,11 +110,11 @@ func splitPipe(s string) ([]string, bool) {
 // needsShell dice se un segmento usa funzioni della shell (variabili, glob,
 // sostituzioni, redirezioni particolari) e va quindi in un nodo Script.
 func needsShell(seg string) bool {
-	rs, top := scan(seg)
+	rs, top, single := scanQuotes(seg)
 	for i, c := range rs {
 		if !top[i] {
-			// Le variabili tra apici doppi vengono comunque espanse.
-			if c == '$' || c == '`' {
+			// Le variabili tra apici doppi vengono comunque espanse; tra apici singoli no.
+			if !single[i] && (c == '$' || c == '`') {
 				return true
 			}
 			continue

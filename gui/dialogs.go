@@ -30,22 +30,39 @@ func exportFormats() []exportFormat {
 		stepsFormat(engine.FormatMake, "Makefile (make -j)"),
 		stepsFormat(engine.FormatSnakemake, "Snakemake"),
 		stepsFormat(engine.FormatDAGMan, "HTCondor DAGMan"),
+		{key: "galaxy", label: i18n.T("gui.export.galaxy"), dir: true, gen: galaxyDefaultPreview},
 	}
 }
 
-func (a *App) exportDialog() {
+func (a *App) exportDialog() { a.exportDialogFormat("") }
+
+// exportDialogFormat apre la finestra di export con un formato scelto.
+func (a *App) exportDialogFormat(key string) {
 	formats := exportFormats()
 	text := widget.NewMultiLineEntry()
 	text.TextStyle = fyne.TextStyle{Monospace: true}
 	text.Wrapping = fyne.TextWrapOff
 	cur := formats[0]
+	var gx *galaxyPanel
 	gen := func() {
+		if cur.key == "galaxy" {
+			gx.box.Show()
+			text.SetText(gx.preview())
+			return
+		}
+		gx.box.Hide()
 		s, err := cur.gen(clone(a.p), a.Version)
 		if err != nil {
 			s = i18n.T("gui.export.error_prefix") + err.Error()
 		}
 		text.SetText(s)
 	}
+	gx = a.newGalaxyPanel(func() {
+		if cur.key == "galaxy" {
+			gen()
+		}
+	})
+	gx.box.Hide()
 	var labels []string
 	for _, f := range formats {
 		labels = append(labels, f.label)
@@ -58,12 +75,25 @@ func (a *App) exportDialog() {
 		}
 		gen()
 	})
+	for _, f := range formats {
+		if f.key == key {
+			cur = f
+		}
+	}
 	sel.SetSelected(cur.label)
 	copyBtn := tipButton(i18n.T("common.copy"), i18n.T("gui.tip.copy_clip"), func() {
-		a.app.Clipboard().SetContent(text.Text)
+		if cur.key == "galaxy" && gx.last != nil {
+			a.app.Clipboard().SetContent(string(gx.last.Workflow))
+		} else {
+			a.app.Clipboard().SetContent(text.Text)
+		}
 		a.setStatus(i18n.T("gui.status.export_copied"))
 	})
 	saveBtn := tipButton(i18n.T("common.save_dots"), i18n.T("gui.tip.save_file"), func() {
+		if cur.key == "galaxy" {
+			gx.save()
+			return
+		}
 		if cur.dir {
 			a.saveStepsTo(cur)
 			return
@@ -90,7 +120,8 @@ func (a *App) exportDialog() {
 		d.Show()
 	})
 	saveBtn.Importance = widget.HighImportance
-	content := container.NewBorder(container.NewBorder(nil, nil, widget.NewLabel(i18n.T("gui.export.format")), container.NewHBox(copyBtn, saveBtn), sel), nil, nil, nil, text)
+	top := container.NewVBox(container.NewBorder(nil, nil, widget.NewLabel(i18n.T("gui.export.format")), container.NewHBox(copyBtn, saveBtn), sel), gx.box)
+	content := container.NewBorder(top, nil, nil, nil, text)
 	d := dialog.NewCustom(i18n.T("gui.toolbar.export"), i18n.T("common.close"), content, a.win)
 	d.Resize(fyne.NewSize(900, 620))
 	d.Show()

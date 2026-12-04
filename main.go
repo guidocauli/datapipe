@@ -37,6 +37,7 @@ func (s *setFlags) Set(v string) error { *s = append(*s, v); return nil }
 
 func main() {
 	fixPath()
+	engine.GalaxyUserAgent = "DataPipe/" + version
 	var args []string
 	for _, a := range os.Args[1:] {
 		if !strings.HasPrefix(a, "-psn_") { // argomento aggiunto dal Finder sulle vecchie versioni di macOS
@@ -81,6 +82,8 @@ func main() {
 		err = cmdCache(args)
 	case "manual":
 		err = cmdManual(args)
+	case "galaxy":
+		err = cmdGalaxy(args)
 	case "version", "--version", "-v":
 		fmt.Println(credits)
 	case "help", "-h", "--help":
@@ -187,6 +190,8 @@ func cmdRun(args []string) (int, error) {
 	stream := fs.Bool("stream", false, i18n.T("cli.flag.stream"))
 	jobs := fs.Int("jobs", 0, i18n.T("cli.flag.jobs"))
 	useCache := fs.Bool("cache", false, i18n.T("cli.flag.cache"))
+	result := fs.Bool("result", false, i18n.T("cli.flag.result"))
+	resultNode := fs.String("result-node", "", i18n.T("cli.flag.result_node"))
 	var sets setFlags
 	fs.Var(&sets, "set", i18n.T("cli.flag.set"))
 	fs.Usage = usage
@@ -287,8 +292,23 @@ func cmdRun(args []string) (int, error) {
 			failed++
 		}
 	}
+	// --result: su stdout il risultato come per un nodo Sotto-pipeline.
+	if *result || *resultNode != "" {
+		ids := engine.ResultNodes(p)
+		if *resultNode != "" {
+			ids = []string{*resultNode}
+		}
+		for _, id := range ids {
+			if pk := engine.ResultPacket(p, outs, id); pk != nil {
+				if rc, err := pk.Open(); err == nil {
+					io.Copy(os.Stdout, rc)
+					rc.Close()
+				}
+			}
+		}
+	}
 	// Senza nodi Output, l'output dei nodi finali va su stdout.
-	hasOutput := false
+	hasOutput := *result || *resultNode != ""
 	for _, n := range p.Nodes {
 		if n.Type == engine.TypeOutput {
 			hasOutput = true
@@ -359,7 +379,11 @@ func cmdCheck(args []string) (int, error) {
 func cmdExport(args []string) error {
 	fs := flag.NewFlagSet("export", flag.ExitOnError)
 	out := fs.String("o", "", i18n.T("cli.flag.export_out"))
-	format := fs.String("format", "bash", "bash | makefile | snakemake | dagman")
+	format := fs.String("format", "bash", "bash | makefile | snakemake | dagman | galaxy")
+	gxURL := fs.String("galaxy-url", engine.DefaultGalaxyURL, i18n.T("cli.flag.galaxy_url"))
+	gxWrappers := fs.Bool("wrappers", false, i18n.T("cli.flag.galaxy_wrappers"))
+	gxOffline := fs.Bool("offline", false, i18n.T("cli.flag.galaxy_offline"))
+	gxPush := fs.Bool("push", false, i18n.T("cli.flag.galaxy_push"))
 	fs.Usage = usage
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -368,6 +392,9 @@ func cmdExport(args []string) error {
 	p, err := loadArg(pos)
 	if err != nil {
 		return err
+	}
+	if *format == "galaxy" {
+		return exportGalaxy(p, *out, *gxURL, *gxWrappers, *gxOffline, *gxPush)
 	}
 	if *format == "bash" {
 		sh, err := engine.ExportBash(p, version)

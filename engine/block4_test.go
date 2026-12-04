@@ -35,7 +35,7 @@ func TestSSHNode(t *testing.T) {
 	ssh := fakeSSH(t)
 	p := &Pipeline{Vars: []Var{{Name: "pat", Value: "b"}},
 		Nodes: []*Node{textIn("a", "a 1\nb 2\nb 3\n"),
-			{ID: "g", Type: TypeCommand, Program: "grep", Args: []string{"{var:pat} [0-9]"}, Host: "guido@pve01.elixirservices.lan", SSHCommand: ssh},
+			{ID: "g", Type: TypeCommand, Program: "grep", Args: []string{"{var:pat} [0-9]"}, Host: "user@pve01.example.org", SSHCommand: ssh},
 			{ID: "s", Type: TypeScript, Lang: "sh", Code: "wc -l | tr -d ' '; echo \"$1\"\n", Args: []string{"it's ok"}, Host: "pve02", SSHCommand: ssh}},
 		Edges: []Edge{{"a.out", "g.in"}, {"g.out", "s.in"}}}
 	outs := run(t, p, Options{})
@@ -46,7 +46,7 @@ func TestSSHNode(t *testing.T) {
 		t.Fatalf("script remoto: %q %s %v", got, outs["s"].Result.Message, outs["s"].Result.Err)
 	}
 	hosts, _ := os.ReadFile(filepath.Join(filepath.Dir(ssh), "hosts"))
-	if !strings.Contains(string(hosts), "guido@pve01.elixirservices.lan") || !strings.Contains(string(hosts), "pve02") {
+	if !strings.Contains(string(hosts), "user@pve01.example.org") || !strings.Contains(string(hosts), "pve02") {
 		t.Fatalf("host: %q", hosts)
 	}
 }

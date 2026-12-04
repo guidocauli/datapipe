@@ -130,7 +130,7 @@ A **Merge** node joins the branches again: *first active branch* behaves like if
 
 The outputs of the items are joined in the order of the items. In the preview only the first 20 files are processed.
 
-A **Sub-pipeline** node runs another `.pipe.yaml` file: the data goes to its first Input node, and the output is that of its final nodes (or of the node given in *Output node*). Variables can be passed one per line as `name=value`. **Open** opens the sub-pipeline for editing.
+A **Sub-pipeline** node runs another `.pipe.yaml` file: the data goes to its first Input node, and the output is the data reaching its Output nodes, or, if it has none, that of its final nodes (or the node given in *Output node*). Variables can be passed one per line as `name=value`. **Open** opens the sub-pipeline for editing.
 
 ## Multiple cores
 
@@ -163,11 +163,43 @@ The result of a remote node depends on the state of the host: consider the *Nond
 **Export** produces:
 
 - **Bash script**: a standalone script equivalent to the full run;
-- **Makefile**, **Snakemake** or **HTCondor DAGMan**: a folder with one script per node in `steps/` and the orchestration file. Conditions and merges work through state files in `work/`. DAGMan requires a shared filesystem.
+- **Makefile**, **Snakemake** or **HTCondor DAGMan**: a folder with one script per node in `steps/` and the orchestration file. Conditions and merges work through state files in `work/`. DAGMan requires a shared filesystem;
+- **Galaxy workflow**: see *Export to Galaxy*.
 
 Secret variables are not written to the exported files: the script asks for them in the environment.
 
 **Schedule** generates a systemd service and timer (hourly, daily, weekly or an OnCalendar expression) and the equivalent crontab line. **Install** writes the units to `~/.config/systemd/user`. You can add an address for e-mail notifications, also only on errors, and a folder to watch: the pipeline then runs on every new file.
+
+## Export to Galaxy
+
+**Export → Galaxy workflow (gxformat2)** translates the pipeline into a [Galaxy](https://galaxyproject.org) workflow that uses the tools installed on the server. The default server is **usegalaxy.it**; **Servers…** adds custom servers (your institute's Galaxy, a local instance) and stores the API key of each one in the system keyring. DataPipe reads the list of tools installed on the chosen server (kept in cache for one day; **Reload tools** reads it again) and uses only tools that are present.
+
+How the nodes are translated:
+
+| DataPipe | Galaxy |
+|---|---|
+| Input | workflow input (dataset); pasted text is saved in `data/` to be uploaded |
+| Command, Script | `grep`, `sed`, `awk`, `head`, `tail`, `tac` become the *Text processing* tools; `sort`, `uniq`, `wc`, `cut`, `tr` become `awk` programs; one-line bash scripts with pipes become a chain of steps |
+| Condition (lines, empty, regex) | a boolean computed from the data that enables the steps of the branch (`when`, Galaxy 23.0 or later) |
+| Merge | *first active branch* → `pick_value`; *concatenate* → `tp_cat` |
+| For each (files) | list collection input, steps mapped over the collection, then `tp_cat` |
+| Sub-pipeline | subworkflow |
+| Output (or the final nodes) | workflow outputs |
+
+Variables get their current values; **secret variables are never written** into a workflow. SSH and container nodes, `{dir}` and `{tmp}`, the `.err` port and nested conditions cannot be exported. The report lists, node by node, the translation and any approximation (for example `sort` emulated with `gawk` in the C locale).
+
+**Wrappers** (custom servers): a node without an equivalent tool becomes a Galaxy tool written for it (`tools/datapipe_….xml`, with the script and the accepted exit codes), plus `tools/datapipe_tool_conf.xml` to add to `tool_config_file` in `galaxy.yml`. On a server you administer this makes every pipeline exportable, including conditions on the exit code. On public servers such as usegalaxy.it you cannot install tools: leave the option off.
+
+**Save…** writes a folder with the workflow (`.gxwf.yml`), the data to upload, the wrappers and `REPORT.txt`. The workflow can be imported from *Workflows → Import* in Galaxy. **Send to Galaxy** imports it directly into your account through the API: the key is in *User → Preferences → Manage API Key*.
+
+From the command line:
+
+```
+datapipe export file.pipe.yaml --format galaxy [--galaxy-url URL] [--wrappers] [--offline] [--push] [-o folder]
+datapipe galaxy servers | add URL [name] | remove URL | key URL | tools URL
+```
+
+`--offline` uses the list of usegalaxy.it tools without contacting the server; the API key can also be given in `DATAPIPE_GALAXY_KEY`.
 
 ## History and provenance
 
@@ -185,14 +217,15 @@ Every full run is recorded in `.datapipe/runs/<id>/`: the pipeline used, host, u
 
 ## Browser editor
 
-`datapipe serve file.pipe.yaml` opens the editor in the browser, listening only on 127.0.0.1 with a random token. It can be used on a remote server through an SSH tunnel (`ssh -L 8080:127.0.0.1:8080 server`, then `datapipe serve --port 8080` on the server). The browser editor covers editing, live preview, full run, check and bash export; history, sweep, scheduling and cache settings are in the native interface and on the command line.
+`datapipe serve file.pipe.yaml` opens the editor in the browser, listening only on 127.0.0.1 with a random token. It can be used on a remote server through an SSH tunnel (`ssh -L 8080:127.0.0.1:8080 server`, then `datapipe serve --port 8080` on the server). The browser editor covers editing, live preview, full run, check, bash export and Galaxy export; history, sweep, scheduling and cache settings are in the native interface and on the command line.
 
 ## Command line
 
 ```
 datapipe run      file.pipe.yaml [-i input] [--set var=value]... [--sample] [--stream] [--jobs N] [--cache] [-q]
 datapipe check    file.pipe.yaml
-datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman] [-o destination]
+datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|galaxy] [-o destination]
+datapipe galaxy   servers | add URL [name] | remove URL | key URL | tools URL
 datapipe import   'cmd | cmd ...' [-o new.pipe.yaml]
 datapipe sweep    file.pipe.yaml --var name --values 5,10,20|min:max:step [--node id] [--full]
 datapipe watch    file.pipe.yaml --dir folder [--pattern '*.log'] [--interval 10s] [--input-new]

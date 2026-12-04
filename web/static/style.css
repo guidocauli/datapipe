@@ -160,3 +160,12 @@ h3 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing
 /* icona informativa: la spiegazione del campo è nel suggerimento */
 .f label .info { display: inline-block; margin-left: 5px; width: 13px; height: 13px; line-height: 13px; border-radius: 50%;
   border: 1px solid var(--faint); color: var(--faint); font-size: 9px; text-align: center; font-style: italic; cursor: help; }
+
+.gxrow { margin-bottom: 8px; }
+.gxline { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.gxline > label:first-child { flex: 0 0 auto; color: var(--muted); min-width: 64px; }
+.gxline select, .gxline input[type=text] { flex: 1 1 auto; min-width: 0; width: auto; }
+.gxline button { flex: 0 0 auto; }
+.chk { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; cursor: pointer; }
+.chk input { width: auto; }
+.modal:has(.gxrow) { width: min(900px, 94vw); }
