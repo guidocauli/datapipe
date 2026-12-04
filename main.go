@@ -22,7 +22,7 @@ import (
 	"github.com/guidocauli/datapipe/engine"
 )
 
-const version = "2026.12.1"
+const version = "2026.12.2"
 
 const credits = "DataPipe " + version + " — Guido Cauli <guido.cauli@gmail.com>"
 
