@@ -3,7 +3,8 @@
 # Release: al push di un tag v* (anche quando la release si crea dal sito, che
 # crea il tag) compila i pacchetti con build.sh e li allega alla release,
 # creandola se non esiste. A mano (Actions → release → Run workflow) si può
-# indicare un tag esistente, o nessun tag per avere solo gli artifact.
+# indicare un tag: se esiste si compila quello, altrimenti il ramo scelto, e il
+# tag nasce con la release; senza tag si hanno solo gli artifact.
 #
 #   linux-windows (ubuntu): pacchetti Linux (.tar.gz, .deb, .rpm, Arch) con la
 #                           GUI per glibc 2.28, Windows (.zip e installer NSIS),
@@ -21,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag della release (es. v2026.12.1); vuoto = solo artifact"
+        description: "Tag della release, uguale a v + versione di main.go (es. v2026.12.1); vuoto = solo artifact"
         required: false
       macos:
         description: "Compila anche macOS"
@@ -38,10 +39,21 @@ env:
 jobs:
   linux-windows:
     runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.src.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.tag || github.ref }}
+      - name: Sorgente
+        id: src
+        run: |
+          # a mano: se il tag esiste già si compila quello, altrimenti il ramo scelto
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ -n "$TAG" ] &&
+             git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            git fetch -q --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
+            git checkout -q "$TAG"
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git log -1 --oneline
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -92,11 +104,9 @@ jobs:
         run: |
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             notes=".github/release-notes/$TAG.md"
-            if [ -f "$notes" ]; then
-              gh release create "$TAG" --verify-tag --title "DataPipe $VERSION" --notes-file "$notes"
-            else
-              gh release create "$TAG" --verify-tag --title "DataPipe $VERSION" --generate-notes
-            fi
+            if [ -f "$notes" ]; then how=(--notes-file "$notes"); else how=(--generate-notes); fi
+            # se il tag non esiste ancora nasce qui, sul commit compilato
+            gh release create "$TAG" --target "$(git rev-parse HEAD)" --title "DataPipe $VERSION" "${how[@]}"
           fi
           cd dist
           gh release upload "$TAG" --clobber \
@@ -110,7 +120,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ needs.linux-windows.outputs.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
