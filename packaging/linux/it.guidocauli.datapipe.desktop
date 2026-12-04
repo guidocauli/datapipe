@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=DataPipe
+GenericName=Pipeline editor
+GenericName[it]=Editor di pipeline
+Comment=Graphical editor of node pipelines with live preview
+Comment[it]=Editor grafico di pipeline a nodi con anteprima live
+Exec=datapipe %f
+Icon=datapipe
+Terminal=false
+Categories=Development;IDE;
+Keywords=pipeline;shell;grep;awk;sed;jq;data;workflow;
+Keywords[it]=pipeline;shell;grep;awk;sed;jq;dati;flusso;
+MimeType=application/x-datapipe;
+StartupNotify=true
+StartupWMClass=DataPipe

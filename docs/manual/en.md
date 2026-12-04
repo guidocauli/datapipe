@@ -8,6 +8,17 @@ While you edit, DataPipe runs the pipeline on a **sample** of the input and show
 
 A pipeline is saved as a readable `.pipe.yaml` file, which can be versioned with git, run from the command line, scheduled, or exported as a bash script or as steps for make, Snakemake and HTCondor DAGMan.
 
+## Installation
+
+- **Debian and Ubuntu**: `sudo apt install ./datapipe_<version>_amd64.deb`.
+- **RHEL, AlmaLinux, Fedora**: `sudo dnf install ./datapipe-<version>.x86_64.rpm`.
+- **Arch Linux**: `sudo pacman -U datapipe-<version>-x86_64.pkg.tar.zst`.
+- **Other Linux distributions**: unpack `datapipe-linux.tar.gz` and run `./install.sh` (for your user) or `sudo ./install.sh --system` (for everybody). `./install.sh --uninstall` removes it.
+- **Windows**: run `datapipe-windows-setup.exe`. You can choose a desktop shortcut, the PATH entry for the command line and "Open with" for `.yaml` files. DataPipe is uninstalled from Settings → Apps.
+- **macOS**: open `datapipe-macos.dmg` and drag DataPipe to Applications. The first time, right click → Open, because the app is not notarised.
+
+After installing, DataPipe is in the applications menu. On Linux, `.pipe.yaml` files open in DataPipe with a double click. The programs used by the nodes (grep, python…) are those installed on the system: DataPipe does not include them.
+
 ## First steps
 
 1. Open an example: **Open** and choose `examples/en/failed-logins.pipe.yaml` (in the Italian folder `examples/it` there are the same examples with Italian names).

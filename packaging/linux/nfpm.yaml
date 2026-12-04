@@ -1,0 +1,63 @@
+# DataPipe — Guido Cauli <guido.cauli@gmail.com>
+# Pacchetti .deb, .rpm e Arch (nfpm). Variabili d'ambiente usate:
+#   VERSION, ARCH (amd64|arm64), STAGE (cartella preparata da build.sh)
+name: datapipe
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+release: "1"
+section: devel
+priority: optional
+maintainer: Guido Cauli <guido.cauli@gmail.com>
+vendor: Guido Cauli
+homepage: https://github.com/guidocauli/datapipe
+license: Proprietary
+description: |
+  DataPipe — Guido Cauli <guido.cauli@gmail.com>
+  Graphical editor of node pipelines with live preview: chains any installed
+  program, script, condition and loop, shows the output of every node while
+  you edit, and exports to bash, make, Snakemake and HTCondor DAGMan.
+contents:
+  - src: ${STAGE}/datapipe
+    dst: /usr/bin/datapipe
+    file_info: {mode: 0755}
+  - src: ${STAGE}/share/applications/it.guidocauli.datapipe.desktop
+    dst: /usr/share/applications/it.guidocauli.datapipe.desktop
+  - src: ${STAGE}/share/mime/packages/datapipe.xml
+    dst: /usr/share/mime/packages/datapipe.xml
+  - src: ${STAGE}/share/icons/hicolor/16x16/apps/datapipe.png
+    dst: /usr/share/icons/hicolor/16x16/apps/datapipe.png
+  - src: ${STAGE}/share/icons/hicolor/24x24/apps/datapipe.png
+    dst: /usr/share/icons/hicolor/24x24/apps/datapipe.png
+  - src: ${STAGE}/share/icons/hicolor/32x32/apps/datapipe.png
+    dst: /usr/share/icons/hicolor/32x32/apps/datapipe.png
+  - src: ${STAGE}/share/icons/hicolor/48x48/apps/datapipe.png
+    dst: /usr/share/icons/hicolor/48x48/apps/datapipe.png
+  - src: ${STAGE}/share/icons/hicolor/64x64/apps/datapipe.png
+    dst: /usr/share/icons/hicolor/64x64/apps/datapipe.png
+  - src: ${STAGE}/share/icons/hicolor/128x128/apps/datapipe.png
+    dst: /usr/share/icons/hicolor/128x128/apps/datapipe.png
+  - src: ${STAGE}/share/icons/hicolor/256x256/apps/datapipe.png
+    dst: /usr/share/icons/hicolor/256x256/apps/datapipe.png
+  - src: ${STAGE}/share/icons/hicolor/512x512/apps/datapipe.png
+    dst: /usr/share/icons/hicolor/512x512/apps/datapipe.png
+  - src: ${STAGE}/share/icons/hicolor/scalable/apps/datapipe.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/datapipe.svg
+  - src: ${STAGE}/doc
+    dst: /usr/share/doc/datapipe
+    type: tree
+archlinux:
+  packager: Guido Cauli <guido.cauli@gmail.com>
+scripts:
+  postinstall: packaging/linux/postinst.sh
+  postremove: packaging/linux/postrm.sh
+overrides:
+  deb:
+    recommends: [libgl1, libx11-6, xdg-utils]
+    suggests: [bubblewrap, podman, openssh-client]
+  rpm:
+    recommends: [mesa-libGL, libX11, xdg-utils]
+    suggests: [bubblewrap, podman, openssh-clients]
+  archlinux:
+    depends: [libglvnd, libx11]
+    suggests: [bubblewrap, podman, openssh]

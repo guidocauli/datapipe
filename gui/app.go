@@ -124,6 +124,14 @@ func Run(version, initial string) error {
 	} else {
 		a.scheduleRun(100 * time.Millisecond)
 	}
+	// Su X11 la classe della finestra (WM_CLASS) è il titolo al momento della
+	// creazione: con "DataPipe" il menu delle applicazioni riconosce la finestra
+	// (StartupWMClass nel file .desktop). Il titolo vero arriva subito dopo.
+	a.win.SetTitle("DataPipe")
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		fyne.Do(a.updateTitle)
+	}()
 	a.win.ShowAndRun()
 	return nil
 }
@@ -134,6 +142,7 @@ func newApp(fa fyne.App, version string) *App {
 		session: time.Now().UnixNano(), nodeStart: map[string]time.Time{}}
 	a.cwd, _ = os.Getwd()
 	a.app = fa
+	fa.SetIcon(AppIcon)
 	applyLangPref(fa)
 	a.app.Settings().SetTheme(darkTheme{})
 	a.openDiskCache()

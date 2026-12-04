@@ -12,6 +12,13 @@
 #   windows/amd64 x86_64-w64-mingw32-gcc
 #   darwin/*      solo compilando su un Mac (vedi .github/workflows/build.yml)
 # Le altre piattaforme sono compilate con -tags nogui: CLI + editor nel browser.
+#
+# Installer (facoltativi, creati se gli strumenti ci sono):
+#   Linux    install.sh nel pacchetto; .deb, .rpm e Arch con nfpm
+#            (go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest)
+#   Windows  datapipe-windows-setup.exe con NSIS (makensis); icona e versione
+#            dell'eseguibile con go-winres (go install github.com/tc-hib/go-winres@latest)
+#   macOS    DataPipe.app e .dmg dalla GitHub Action (packaging/macos/make-app.sh)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -63,10 +70,50 @@ pkg() { # nome sistema
   rm -rf "$dir"
 }
 
-# Linux: amd64 con GUI, arm64 senza GUI nativa.
+# Risorse Windows (icona e informazioni di versione) con la versione corrente.
+if command -v go-winres >/dev/null || [ -x "$HOME/go/bin/go-winres" ]; then
+  WINRES=$(command -v go-winres || echo "$HOME/go/bin/go-winres")
+  "$WINRES" make --arch amd64,arm64 --product-version "$VERSION.0" --file-version "$VERSION.0"
+fi
+
+# linuxshare DEST: menu (.desktop), tipo di file e icone per Linux.
+linuxshare() {
+  local d=$1
+  install -Dm644 packaging/linux/it.guidocauli.datapipe.desktop "$d/applications/it.guidocauli.datapipe.desktop"
+  install -Dm644 packaging/linux/datapipe-mime.xml "$d/mime/packages/datapipe.xml"
+  install -Dm644 assets/icon/datapipe.svg "$d/icons/hicolor/scalable/apps/datapipe.svg"
+  for s in 16 24 32 48 64 128 256 512; do
+    install -Dm644 "assets/icon/png/datapipe-$s.png" "$d/icons/hicolor/${s}x${s}/apps/datapipe.png"
+  done
+}
+
+# Linux: amd64 con GUI, arm64 senza GUI nativa; install.sh installa menu e icone.
 mkdir -p "$OUT/datapipe-linux/amd64" "$OUT/datapipe-linux/arm64"
 build linux amd64 1 "$OUT/datapipe-linux/amd64/datapipe"
 build linux arm64 0 "$OUT/datapipe-linux/arm64/datapipe"
+linuxshare "$OUT/datapipe-linux/share"
+install -m755 packaging/linux/install.sh "$OUT/datapipe-linux/install.sh"
+
+# Pacchetti .deb, .rpm e Arch (nfpm), se disponibile.
+NFPM=$(command -v nfpm || { [ -x "$HOME/go/bin/nfpm" ] && echo "$HOME/go/bin/nfpm"; } || true)
+if [ -n "$NFPM" ]; then
+  for arch in amd64 arm64; do
+    stage=$(mktemp -d)
+    cp "$OUT/datapipe-linux/$arch/datapipe" "$stage/datapipe"
+    linuxshare "$stage/share"
+    mkdir -p "$stage/doc"
+    cp README.md README.it.md "$stage/doc/"
+    cp docs/manual/en.md "$stage/doc/MANUAL.md"
+    cp docs/manual/it.md "$stage/doc/MANUALE.md"
+    cp -r examples "$stage/doc/"
+    sed -e "s#\${STAGE}#$stage#g" -e "s#\${ARCH}#$arch#g" -e "s#\${VERSION}#$VERSION#g" packaging/linux/nfpm.yaml > "$stage/nfpm.yaml"
+    for f in deb rpm archlinux; do
+      "$NFPM" package -f "$stage/nfpm.yaml" -p "$f" -t "$OUT/" >/dev/null
+    done
+    rm -rf "$stage"
+  done
+  echo "pacchetti .deb, .rpm e Arch creati"
+fi
 pkg datapipe-linux
 
 # Windows: amd64 con GUI (console + finestra), arm64 senza GUI nativa.
@@ -78,6 +125,19 @@ else
   build windows amd64 0 "$OUT/datapipe-windows/amd64/datapipe.exe"
 fi
 build windows arm64 0 "$OUT/datapipe-windows/arm64/datapipe.exe"
+cp assets/icon/datapipe.ico "$OUT/datapipe-windows/"
+
+# Installer Windows (NSIS), se disponibile e se c'è la GUI amd64.
+if command -v makensis >/dev/null && [ -f "$OUT/datapipe-windows/amd64/datapipe-gui.exe" ]; then
+  src=$(mktemp -d)
+  cp "$OUT/datapipe-windows/amd64/datapipe.exe" "$OUT/datapipe-windows/amd64/datapipe-gui.exe" assets/icon/datapipe.ico README.md README.it.md "$src/"
+  cp docs/manual/en.md "$src/MANUAL.md"
+  cp docs/manual/it.md "$src/MANUALE.md"
+  cp -r examples "$src/"
+  makensis -V2 -DVERSION="$VERSION" -DSRCDIR="$src" -DOUTFILE="$PWD/$OUT/datapipe-windows-setup.exe" packaging/windows/datapipe.nsi
+  rm -rf "$src"
+  echo "installer Windows creato"
+fi
 pkg datapipe-windows
 
 # macOS: GUI nativa solo compilando su un Mac.
@@ -91,6 +151,7 @@ else
 fi
 pkg datapipe-macos
 
-tar -C "$OUT" -czf "$OUT/datapipe-$VERSION-bin.tar.gz" datapipe-linux.tar.gz datapipe-windows.zip datapipe-macos.zip
+(cd "$OUT" && tar -czf "datapipe-$VERSION-bin.tar.gz" datapipe-linux.tar.gz datapipe-windows.zip datapipe-macos.zip \
+  $(ls datapipe-windows-setup.exe *.deb *.rpm *.pkg.tar.zst 2>/dev/null))
 echo "DataPipe $VERSION: pacchetti in $OUT/"
 ls -1 "$OUT"

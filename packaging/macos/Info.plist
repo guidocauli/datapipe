@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- DataPipe — Guido Cauli <guido.cauli@gmail.com> -->
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>DataPipe</string>
+  <key>CFBundleDisplayName</key><string>DataPipe</string>
+  <key>CFBundleIdentifier</key><string>it.guidocauli.datapipe</string>
+  <key>CFBundleExecutable</key><string>datapipe</string>
+  <key>CFBundleIconFile</key><string>datapipe</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>@VERSION@</string>
+  <key>CFBundleShortVersionString</key><string>@VERSION@</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>it</string></array>
+  <key>NSHumanReadableCopyright</key><string>Guido Cauli &lt;guido.cauli@gmail.com&gt;</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>

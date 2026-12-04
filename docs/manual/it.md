@@ -8,6 +8,17 @@ Mentre modifichi, DataPipe esegue la pipeline su un **campione** dell'input e mo
 
 Una pipeline si salva come file `.pipe.yaml` leggibile, che si può versionare con git, eseguire da riga di comando, pianificare, oppure esportare come script bash o come passi per make, Snakemake e HTCondor DAGMan.
 
+## Installazione
+
+- **Debian e Ubuntu**: `sudo apt install ./datapipe_<versione>_amd64.deb`.
+- **RHEL, AlmaLinux, Fedora**: `sudo dnf install ./datapipe-<versione>.x86_64.rpm`.
+- **Arch Linux**: `sudo pacman -U datapipe-<versione>-x86_64.pkg.tar.zst`.
+- **Altre distribuzioni Linux**: estrai `datapipe-linux.tar.gz` e lancia `./install.sh` (per il tuo utente) o `sudo ./install.sh --system` (per tutti). `./install.sh --uninstall` lo rimuove.
+- **Windows**: esegui `datapipe-windows-setup.exe`. Puoi scegliere il collegamento sul desktop, la voce nel PATH per la riga di comando e "Apri con" per i file `.yaml`. DataPipe si disinstalla da Impostazioni → App.
+- **macOS**: apri `datapipe-macos.dmg` e trascina DataPipe in Applicazioni. La prima volta usa clic destro → Apri, perché l'app non è notarizzata.
+
+Dopo l'installazione DataPipe è nel menu delle applicazioni. Su Linux i file `.pipe.yaml` si aprono in DataPipe con un doppio clic. I programmi usati dai nodi (grep, python…) sono quelli installati nel sistema: DataPipe non li include.
+
 ## Primi passi
 
 1. Apri un esempio: **Apri** e scegli `examples/it/accessi-falliti.pipe.yaml` (nella cartella `examples/en` ci sono gli stessi esempi con nomi in inglese).

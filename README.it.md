@@ -8,18 +8,20 @@ DataPipe è un editor grafico di pipeline a nodi per Linux, Windows e macOS. Ogn
 
 L'interfaccia è disponibile in **italiano** e in **inglese**, con un manuale d'uso incluso nel programma: **?** nella barra degli strumenti o F1 (nell'editor nel browser **?** lo apre in una nuova scheda; da terminale `datapipe manual`). Ogni pulsante ha la sua spiegazione in un tooltip.
 
-## Download
+## Installazione
 
-Pacchetti della release, uno per sistema, ciascuno con una cartella `amd64/` e una `arm64/`:
+| Sistema | File | Come |
+| --- | --- | --- |
+| Debian, Ubuntu | `datapipe_2026.12.0-1_amd64.deb` (o `arm64`) | `sudo apt install ./datapipe_2026.12.0-1_amd64.deb` |
+| RHEL, AlmaLinux, Fedora | `datapipe-2026.12.0-1.x86_64.rpm` (o `aarch64`) | `sudo dnf install ./datapipe-2026.12.0-1.x86_64.rpm` |
+| Arch Linux | `datapipe-2026.12.0-1-x86_64.pkg.tar.zst` (o `aarch64`) | `sudo pacman -U datapipe-2026.12.0-1-x86_64.pkg.tar.zst` |
+| Qualsiasi Linux | `datapipe-linux.tar.gz` | estrai e lancia `./install.sh` (per l'utente, in `~/.local`) o `sudo ./install.sh --system` (in `/usr/local`); `--uninstall` lo rimuove |
+| Windows | `datapipe-windows-setup.exe` | eseguilo; a scelta collegamento sul desktop, voce nel PATH e "Apri con" per i file `.yaml`; si disinstalla da Impostazioni → App |
+| macOS | `datapipe-macos.dmg` | aprilo e trascina DataPipe in Applicazioni; la prima volta clic destro → Apri (l'app non è notarizzata) |
 
-| Pacchetto | Contenuto |
-| --- | --- |
-| `datapipe-linux.tar.gz` | amd64 con la GUI nativa; arm64 con CLI ed editor nel browser |
-| `datapipe-windows.zip` | amd64 con la GUI nativa (`datapipe.exe` con console, `datapipe-gui.exe` solo finestra); arm64 con CLI ed editor nel browser |
-| `datapipe-macos.zip` | CLI ed editor nel browser (compilati su Linux) |
-| `datapipe-macos-gui.zip` | GUI nativa per macOS, compilata dalle GitHub Actions |
-| `datapipe-2026.12.0-bin.tar.gz` | i tre pacchetti di sistema insieme |
-| `datapipe-2026.12.0-src.tar.gz` | sorgenti |
+Ogni installer aggiunge DataPipe al menu delle applicazioni con la sua icona. Su Linux la voce `.desktop` registra anche i file `.pipe.yaml`, che si aprono in DataPipe con un doppio clic.
+
+Pacchetti portabili, da usare senza installare: `datapipe-linux.tar.gz`, `datapipe-windows.zip`, `datapipe-macos.zip` (CLI ed editor nel browser) e `datapipe-macos-app.zip` (l'app), con una cartella per architettura. `datapipe-2026.12.0-bin.tar.gz` contiene tutti i pacchetti, `datapipe-2026.12.0-src.tar.gz` i sorgenti.
 
 ## Avvio
 
@@ -152,16 +154,17 @@ Facoltativi: `bubblewrap` (sandbox dell'anteprima), `podman` o `docker` (nodi in
 ## Note Windows e macOS
 
 - **Windows**: `datapipe.exe` apre la GUI e offre la CLI dalla console; `datapipe-gui.exe` apre solo la finestra. Gli script bash richiedono Git Bash o WSL. Ogni nodo gira in un job object: alla fine del nodo terminano anche i processi figli rimasti attivi.
-- **macOS**: la GUI nativa si compila su un Mac (`go build`) o con la GitHub Action `.github/workflows/build.yml`, che allega `datapipe-macos-gui.zip` a ogni release. Il pacchetto `datapipe-macos.zip` compilato su Linux include solo CLI ed editor nel browser. I binari non sono firmati: al primo avvio usa clic destro → Apri.
+- **macOS**: l'app e il `.dmg` si compilano su un Mac con la GitHub Action `.github/workflows/build.yml` (`packaging/macos/make-app.sh`), che li allega a ogni release pubblicata. Il pacchetto `datapipe-macos.zip` compilato su Linux include solo CLI ed editor nel browser. L'app ha una firma ad hoc ma non è notarizzata: al primo avvio usa clic destro → Apri. Avviato dal Finder, DataPipe legge il PATH della shell di login, quindi trova i programmi installati con Homebrew.
 
 ## Compilazione
 
-Serve Go 1.26 o successivo.
+Serve Go 1.26 o successivo. `build.sh` crea anche gli installer se gli strumenti ci sono: `nfpm` per i pacchetti .deb, .rpm e Arch, `makensis` (NSIS) per il setup Windows, `go-winres` per icona e informazioni di versione degli eseguibili Windows, `zig` (`pip install ziglang`) per un binario Linux con GUI che gira con la glibc 2.28 o successiva.
 
 ```sh
 go build -o datapipe .                # con GUI nativa (CGO)
 go build -tags nogui -o datapipe .    # solo CLI ed editor nel browser, senza CGO
-./build.sh                            # pacchetti per Linux, Windows e macOS in dist/
+./build.sh                            # pacchetti e installer per Linux, Windows e macOS in dist/
+assets/icon/make-icons.sh            # rigenera le icone da assets/icon/datapipe.svg
 go test ./...
 ```
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DataPipe — Guido Cauli <guido.cauli@gmail.com> — tipo MIME dei file .pipe.yaml -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-datapipe">
+    <comment>DataPipe pipeline</comment>
+    <comment xml:lang="it">Pipeline di DataPipe</comment>
+    <sub-class-of type="application/yaml"/>
+    <icon name="datapipe"/>
+    <glob pattern="*.pipe.yaml" weight="80"/>
+    <glob pattern="*.pipe.yml" weight="80"/>
+  </mime-type>
+</mime-info>

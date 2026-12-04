@@ -36,7 +36,13 @@ func (s *setFlags) String() string     { return strings.Join(*s, ",") }
 func (s *setFlags) Set(v string) error { *s = append(*s, v); return nil }
 
 func main() {
-	args := os.Args[1:]
+	fixPath()
+	var args []string
+	for _, a := range os.Args[1:] {
+		if !strings.HasPrefix(a, "-psn_") { // argomento aggiunto dal Finder sulle vecchie versioni di macOS
+			args = append(args, a)
+		}
+	}
 	cmd := "gui"
 	if !hasGUI {
 		cmd = "serve"
