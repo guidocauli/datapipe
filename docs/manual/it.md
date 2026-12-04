@@ -46,14 +46,26 @@ La riga di stato in alto a destra riporta l'esito dell'ultima esecuzione; l'indi
 
 | Nodo | Funzione |
 | --- | --- |
-| **Input** | Legge un file o un testo incollato. |
+| **Input** | Legge un file, un testo incollato, l'output di un comando con le sue opzioni o uno stream (device a caratteri, FIFO). |
 | **Comando** | Esegue un programma con i suoi argomenti, senza shell. |
 | **Script** | Esegue codice scritto nel nodo: bash, sh, python, PowerShell, node, perl, ruby o un altro interprete. |
 | **Condizione** | Manda i dati al ramo *vero* o al ramo *falso*. |
 | **Unione** | Ricongiunge i rami: il primo attivo, oppure tutti concatenati. |
+| **Porta logica** | Combina i flussi come insiemi: unione, intersezione, esclusione, esclusiva, almeno K ingressi, per chiave. |
 | **Per ogni** | Esegue un comando, uno script o una sotto-pipeline per ogni riga, blocco o file. |
 | **Sotto-pipeline** | Usa un altro file `.pipe.yaml` come un solo nodo. |
 | **Output** | Scrive i dati in un file, solo nel run completo. |
+
+**Wizard.** Con un clic su un tipo della palette si apre un breve wizard: pochi passi con le scelte principali del nodo (per l'Input la sorgente, per la Condizione il test, per la Porta logica l'operazione e la chiave…), un riepilogo e **Crea**. **Senza wizard** aggiunge il nodo direttamente; togliendo la spunta **Usa il wizard** (o nelle impostazioni della pipeline, **Wizard per i nuovi nodi**) la palette aggiunge sempre i nodi senza wizard.
+
+**Sorgenti dell'Input.**
+
+- **File**: un file; i percorsi relativi partono dalla cartella della pipeline.
+- **Testo incollato**: testo scritto nel nodo.
+- **Output di un comando**: un programma con le sue opzioni (`journalctl -u nginx --since today`, `df -h`, `curl -s URL`…); il suo stdout è l'input. Valgono i codici accettati, come per il nodo Comando.
+- **Stream (device)**: un device a caratteri (porta seriale `/dev/ttyUSB0`, `/dev/urandom`…) o una FIFO.
+
+Per comandi e stream, **Righe max**, **Byte max** e **Secondi max** fermano la lettura al primo limite raggiunto: la fine per un limite è normale, non un errore, quindi si possono leggere anche comandi senza fine come `tail -f`. Un device a caratteri non finisce mai: nel run completo serve almeno un limite. Nell'anteprima valgono anche i limiti del campione e il timeout dell'anteprima, e il risultato è marcato come campione. Uno stream non va mai in cache. Nel wizard, **Prova** legge subito un breve campione. Per configurare una porta seriale prima di leggerla si usa un comando: `sh -c 'stty -F /dev/ttyUSB0 115200 raw; cat /dev/ttyUSB0'` con un limite.
 
 **Porte.** I dati entrano da sinistra (`in`, `in2`…) ed escono da destra. I nodi Comando e Script hanno due uscite: `stdout` e `stderr`. La Condizione ha `vero` e `falso`.
 
@@ -98,6 +110,8 @@ L'**anteprima live** gira a ogni modifica, se **Live** è attivo:
 
 Il **run completo** (▶ Run completo, Ctrl+R) elabora l'input intero, esegue i nodi con effetti collaterali e scrive i file degli Output. **Stop** (Ctrl+.) lo interrompe. Se un nodo fallisce, **Vai all'errore** lo seleziona.
 
+**Esegui fino a qui**, nell'ispettore di ogni nodo tranne Output, fa il run completo solo di quel nodo e dei nodi da cui dipende: il resto della pipeline non gira e conserva i risultati che aveva. Non viene registrato nello storico. Dalla riga di comando: `datapipe run file.pipe.yaml --until id`, che scrive su stdout i dati del nodo.
+
 Lo **stato dei nodi** compare nella loro intestazione: *ok*, *errore*, *saltato* (il suo ramo non è attivo), *bloccato* (è fallito un nodo a monte), *in attesa* (effetti collaterali, solo nel run completo), *cache*, *parziale*, *congelato*.
 
 **Schede dell'anteprima.**
@@ -107,6 +121,26 @@ Lo **stato dei nodi** compare nella loro intestazione: *ok*, *errore*, *saltato*
 - **Errori**: lo standard error del programma.
 - **Confronto**: le differenze rispetto all'output precedente, o a un riferimento fissato (**Fissa**).
 - **Dettagli**: stato, messaggio, exit code, durata e configurazione.
+
+## Porte logiche
+
+Il nodo **Porta logica** confronta i record (le righe) dei suoi ingressi per **chiave** e li combina come insiemi:
+
+| Operazione | Risultato |
+| --- | --- |
+| **Unione (OR)** | i record di tutti gli ingressi, in ordine |
+| **Intersezione (AND)** | i record del primo ingresso la cui chiave è in tutti gli altri |
+| **Esclusione** | i record del primo ingresso la cui chiave non è in nessuno degli altri |
+| **Esclusiva (XOR)** | i record la cui chiave è in un solo ingresso |
+| **In almeno K ingressi** | i record la cui chiave è in almeno K ingressi |
+
+La **chiave** è la riga intera, uno o più **campi** (`2`, `1,3`, `2-4`, `3-`: più campi formano una chiave composta; separatore letterale come `,` `;` `:`, oppure spazi e tabulazioni) o la parte trovata da un'**espressione regolare** (ERE POSIX, la corrispondenza più lunga a sinistra; le righe senza corrispondenza si ignorano). **Ignora maiuscole** confronta in minuscolo (con l'espressione regolare la riga va in minuscolo: scrivere l'espressione in minuscolo), **Togli spazi** toglie gli spazi ai bordi della chiave, **Tieni duplicati** emette ogni record e non solo il primo di ogni chiave.
+
+Gli ingressi sono 2 o più (fino a 8). Un ingresso il cui ramo non è attivo vale come vuoto. Esempio: accessi falliti nell'ingresso 1, IP bannati nell'ingresso 2, chiave il campo con l'IP: l'intersezione dà gli accessi da IP già bannati, l'esclusione quelli ancora da bannare. Nell'export bash la porta diventa un programma `awk` equivalente; verso Galaxy un tool wrapper (server personalizzati).
+
+## Tester delle espressioni regolari
+
+**Prova…** accanto alle espressioni regolari (Condizione, chiave della Porta logica, argomenti di `grep` ed `sed` nel nodo Comando) apre il tester: l'espressione si prova sui dati che arrivano al nodo (il campione si può modificare), le corrispondenze sono evidenziate riga per riga, con il conteggio e i gruppi della prima corrispondenza. Il **dialetto** segue il nodo: RE2 per le Condizioni (`\d`, `(?i)`), ERE POSIX per le porte logiche e awk, `grep -E`, `grep -P` e grep di base (BRE, come sed) provati con il grep del sistema. **Usa** riporta l'espressione nel nodo.
 
 ## Condizioni e rami
 
@@ -222,7 +256,7 @@ Ogni run completo viene registrato in `.datapipe/runs/<id>/`: la pipeline usata,
 ## Riga di comando
 
 ```
-datapipe run      file.pipe.yaml [-i input] [--set var=valore]... [--sample] [--stream] [--jobs N] [--cache] [-q]
+datapipe run      file.pipe.yaml [-i input] [--set var=valore]... [--sample] [--stream] [--jobs N] [--cache] [--until id] [-q]
 datapipe check    file.pipe.yaml
 datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|galaxy] [-o destinazione]
 datapipe galaxy   servers | add URL [nome] | remove URL | key URL | tools URL

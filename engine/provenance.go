@@ -196,7 +196,14 @@ func Record(p *Pipeline, path, mode, version string, start time.Time, outs map[s
 			h := sha256.Sum256([]byte(n.Code))
 			nr.Command += " sha256:" + hex.EncodeToString(h[:8])
 		case TypeInput:
-			if n.Source != "text" {
+			switch n.Source {
+			case SourceText:
+			case SourceCommand:
+				nr.Command = n.Program + " " + JoinArgs(n.Args)
+				nr.Tool = n.Program
+			case SourceStream:
+				nr.Command = i18n.T("eng.prov.stream") + n.Path
+			default:
 				nr.Command = i18n.T("eng.prov.file") + n.Path
 			}
 		case TypeSub, TypeForEach:

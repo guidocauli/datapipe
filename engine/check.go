@@ -24,7 +24,15 @@ func checkAt(p *Pipeline, depth int) []string {
 	for _, n := range p.Nodes {
 		switch n.Type {
 		case TypeInput:
-			if n.Source != "text" {
+			switch n.Source {
+			case SourceText:
+			case SourceCommand:
+				if n.Host != "" || n.Container != "" {
+					probs = append(probs, checkTarget(n)...)
+				} else if _, err := r.lookProgram(n.Program); err != nil {
+					probs = append(probs, fmt.Sprintf("%s: %v", n.Name(), err))
+				}
+			default:
 				path := r.resolvePath(r.subst(n.Path, nil))
 				if _, err := os.Stat(path); err != nil {
 					probs = append(probs, fmt.Sprintf(i18n.T("eng.check.input_missing"), n.Name(), path))

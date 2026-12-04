@@ -34,6 +34,7 @@ func paletteTypes() []paletteType {
 		{"script", i18n.T("node.type.script"), i18n.T("node.type.script_desc"), "λ"},
 		{"condition", i18n.T("node.type.condition"), i18n.T("node.type.condition_desc"), "?"},
 		{"merge", i18n.T("node.type.merge"), i18n.T("node.type.merge_desc"), "⋈"},
+		{"logic", i18n.T("node.type.logic"), i18n.T("node.type.logic_desc"), "∩"},
 		{"output", i18n.T("node.type.output"), i18n.T("node.type.output_desc"), "↧"},
 		{"foreach", i18n.T("node.type.foreach"), i18n.T("node.type.foreach_desc"), "∀"},
 		{"subpipeline", i18n.T("node.type.sub"), i18n.T("node.type.sub_desc"), "▣"},
@@ -90,6 +91,8 @@ func defaultNode(typ string) *engine.Node {
 		n.Test, n.Pattern = "regex", "ERROR"
 	case "merge":
 		n.Mode, n.Inputs = "first", 2
+	case "logic":
+		n.LogicOp, n.Key, n.Inputs = engine.LogicIntersect, "line", 2
 	case "output":
 		n.Path = "output.txt"
 	case "foreach":
@@ -122,8 +125,13 @@ func summary(n *engine.Node) string {
 func baseSummary(n *engine.Node) string {
 	switch n.Type {
 	case "input":
-		if n.Source == "text" {
+		switch n.Source {
+		case engine.SourceText:
 			return i18n.T("gui.input.pasted")
+		case engine.SourceCommand:
+			return "$ " + strings.TrimSpace(n.Program+" "+engine.JoinArgs(n.Args))
+		case engine.SourceStream:
+			return "⇶ " + n.Path
 		}
 		if n.Path == "" {
 			return i18n.T("gui.input.no_file")
@@ -166,6 +174,8 @@ func baseSummary(n *engine.Node) string {
 			return i18n.T("gui.merge.concat")
 		}
 		return i18n.T("gui.node.first_branch")
+	case "logic":
+		return engine.LogicSummary(n)
 	case "output":
 		return "→ " + n.Path
 	case "foreach":

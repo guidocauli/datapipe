@@ -264,3 +264,39 @@ edges:
 		}
 	}
 }
+
+func TestGalaxyLogic(t *testing.T) {
+	src := `name: gate
+nodes:
+  - {id: a, type: input, label: A, source: text, text: "u1 x\nu2 y\nu3 z\n"}
+  - {id: b, type: input, label: B, source: text, text: "u3\nu1\n"}
+  - {id: g, type: logic, label: Gate, logic_op: intersect, key: fields, key_fields: "1"}
+  - {id: s, type: command, label: Sorted, program: sort, args: [-r]}
+edges:
+  - [a.out, g.in1]
+  - [b.out, g.in2]
+  - [g.out, s.in]
+`
+	p := parseTestPipe(t, t.TempDir(), src)
+	ex, _ := ExportGalaxy(p, GalaxyOptions{})
+	if ex.OK {
+		t.Fatal("senza wrapper la porta logica non è esportabile")
+	}
+	ex = checkGalaxy(t, p, GalaxyOptions{Wrappers: true}, true)
+	if len(ex.Wrappers) != 1 {
+		t.Fatal(ex.Wrappers)
+	}
+	validateWorkflow(t, ex.Workflow, loadToolDefs(t))
+	// input generato da un comando: dataset da caricare, con una nota
+	p = parseTestPipe(t, t.TempDir(), `name: cmd
+nodes:
+  - {id: a, type: input, label: A, source: command, program: date}
+  - {id: g, type: command, label: G, program: grep, args: ["2"]}
+edges:
+  - [a.out, g.in]
+`)
+	ex, _ = ExportGalaxy(p, GalaxyOptions{})
+	if !ex.OK || !strings.Contains(ex.Report(), "dataset") {
+		t.Fatal(ex.Report())
+	}
+}

@@ -46,14 +46,26 @@ The status line at the top right reports the result of the last run; the core me
 
 | Node | What it does |
 | --- | --- |
-| **Input** | Reads a file or a pasted text. |
+| **Input** | Reads a file, pasted text, the output of a command with its options or a stream (character device, FIFO). |
 | **Command** | Runs a program with its arguments, without a shell. |
 | **Script** | Runs inline code: bash, sh, python, PowerShell, node, perl, ruby or another interpreter. |
 | **Condition** | Sends the data to the *true* or the *false* branch. |
 | **Merge** | Joins branches: the first active one, or all of them concatenated. |
+| **Logic gate** | Combines streams as sets: union, intersection, exclusion, exclusive, at least K inputs, by key. |
 | **For each** | Runs a command, a script or a sub-pipeline for each line, block or file. |
 | **Sub-pipeline** | Uses another `.pipe.yaml` file as a single node. |
 | **Output** | Writes the data to a file, only in the full run. |
+
+**Wizard.** Clicking a type in the palette opens a short wizard: a few steps with the main choices of the node (the source for Input, the test for Condition, the operation and the key for Logic gate…), a summary and **Create**. **Without wizard** adds the node directly; unchecking **Use the wizard** (or, in the pipeline settings, **Wizard for new nodes**) makes the palette always add nodes without the wizard.
+
+**Input sources.**
+
+- **File**: a file; relative paths start from the folder of the pipeline.
+- **Pasted text**: text written in the node.
+- **Command output**: a program with its options (`journalctl -u nginx --since today`, `df -h`, `curl -s URL`…); its stdout is the input. The accepted codes apply, as for the Command node.
+- **Stream (device)**: a character device (serial port `/dev/ttyUSB0`, `/dev/urandom`…) or a FIFO.
+
+For commands and streams, **Max lines**, **Max bytes** and **Max seconds** stop reading at the first limit reached: stopping at a limit is normal, not an error, so even endless commands such as `tail -f` can be read. A character device never ends: the full run needs at least one limit. In the preview the sample limits and the preview timeout apply as well, and the result is marked as a sample. A stream is never cached. In the wizard, **Try** reads a short sample right away. To configure a serial port before reading it use a command: `sh -c 'stty -F /dev/ttyUSB0 115200 raw; cat /dev/ttyUSB0'` with a limit.
 
 **Ports.** Data enters from the left (`in`, `in2`…) and leaves from the right. Command and Script nodes have two outputs: `stdout` and `stderr`. A Condition has `true` and `false`.
 
@@ -98,6 +110,8 @@ The **live preview** runs every time you change something, if **Live** is checke
 
 The **full run** (▶ Full run, Ctrl+R) processes the whole input, runs the nodes with side effects and writes the Output files. **Stop** (Ctrl+.) interrupts it. If a node fails, **Go to error** selects it.
 
+**Run up to here**, in the inspector of every node except Output, makes a full run of that node and of the nodes it depends on only: the rest of the pipeline does not run and keeps the results it had. It is not recorded in the history. From the command line: `datapipe run file.pipe.yaml --until id`, which writes the data of the node to stdout.
+
 **Node status** is shown in the header of each node: *ok*, *error*, *skipped* (its branch is not active), *blocked* (a node upstream failed), *waiting* (side effects, only in the full run), *cache*, *partial*, *frozen*.
 
 **Preview tabs.**
@@ -107,6 +121,26 @@ The **full run** (▶ Full run, Ctrl+R) processes the whole input, runs the node
 - **Errors**: the standard error of the program.
 - **Compare**: the differences from the previous output, or from a pinned reference (**Pin**).
 - **Details**: status, message, exit code, duration and configuration.
+
+## Logic gates
+
+The **Logic gate** node compares the records (lines) of its inputs by **key** and combines them as sets:
+
+| Operation | Result |
+| --- | --- |
+| **Union (OR)** | the records of all the inputs, in order |
+| **Intersection (AND)** | the records of the first input whose key is in all the others |
+| **Exclusion** | the records of the first input whose key is in none of the others |
+| **Exclusive (XOR)** | the records whose key is in one input only |
+| **In at least K inputs** | the records whose key is in at least K inputs |
+
+The **key** is the whole line, one or more **fields** (`2`, `1,3`, `2-4`, `3-`: several fields form a composite key; literal separator such as `,` `;` `:`, or spaces and tabs) or the part found by a **regular expression** (POSIX ERE, longest leftmost match; lines without a match are ignored). **Ignore case** compares in lowercase (with the regular expression the line is lowercased: write the expression in lowercase), **Trim spaces** removes the spaces around the key, **Keep duplicates** outputs every record, not only the first one of each key.
+
+There are 2 or more inputs (up to 8). An input whose branch is not active counts as empty. Example: failed logins in input 1, banned IPs in input 2, key the field with the IP: the intersection gives the logins from IPs already banned, the exclusion those still to ban. In the bash export the gate becomes an equivalent `awk` program; towards Galaxy a wrapper tool (custom servers).
+
+## Regular expression tester
+
+**Test…** next to the regular expressions (Condition, key of the Logic gate, arguments of `grep` and `sed` in the Command node) opens the tester: the expression is tried on the data that reach the node (the sample can be edited), the matches are highlighted line by line, with the count and the groups of the first match. The **dialect** follows the node: RE2 for Conditions (`\d`, `(?i)`), POSIX ERE for the logic gates and awk, `grep -E`, `grep -P` and basic grep (BRE, as in sed) tried with the system grep. **Use** puts the expression back in the node.
 
 ## Conditions and branches
 
@@ -222,7 +256,7 @@ Every full run is recorded in `.datapipe/runs/<id>/`: the pipeline used, host, u
 ## Command line
 
 ```
-datapipe run      file.pipe.yaml [-i input] [--set var=value]... [--sample] [--stream] [--jobs N] [--cache] [-q]
+datapipe run      file.pipe.yaml [-i input] [--set var=value]... [--sample] [--stream] [--jobs N] [--cache] [--until id] [-q]
 datapipe check    file.pipe.yaml
 datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|galaxy] [-o destination]
 datapipe galaxy   servers | add URL [name] | remove URL | key URL | tools URL

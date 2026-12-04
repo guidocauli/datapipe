@@ -38,6 +38,10 @@ datapipe serve file.pipe.yaml              # editor in the browser (also remotel
 - Import of a shell one-liner (`cat log | grep -i error | sort | uniq -c`) as a chain of nodes; 40 built-in node templates plus your own.
 - Undo/redo, autosave with recovery after a crash, multiple selection, alignment, copy/paste of node groups between pipelines, node search.
 - Program autocompletion from the PATH, with the resolved path and the version on request.
+- Input from a file, pasted text, the **output of a command** with its options or a **stream** (character device, FIFO), with limits of lines, bytes and seconds.
+- **Logic gates** on streams: union, intersection, exclusion, exclusive, at least K inputs, comparing whole lines, one or more fields or the part found by a regular expression.
+- Optional **wizard** for every node type, and a **regular expression tester** with highlighted matches (RE2, POSIX ERE, grep -E/-P/BRE).
+- **Run up to here**: full run of a node and of the nodes it depends on only (`run --until id`).
 
 **Live preview**
 - Only the nodes whose configuration or input changed are rerun; the others come from the cache.

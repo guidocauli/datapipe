@@ -163,7 +163,7 @@ func (r *Runner) cpuNeed(n *Node, in *Packet) int {
 		if k := r.chunksFor(n, in); k > 1 {
 			need *= k
 		}
-	case TypeInput, TypeCondition, TypeMerge, TypeOutput:
+	case TypeInput, TypeCondition, TypeMerge, TypeOutput, TypeLogic:
 		need = 1
 	}
 	if chain := r.chains[n.ID]; chain != nil {

@@ -153,7 +153,7 @@ func TestNoTextOverflow(t *testing.T) {
 				id := n.ID
 				states = append(states, func() { a.selectNode(id) })
 			}
-			for _, typ := range []string{"foreach", "subpipeline", "merge"} {
+			for _, typ := range []string{"foreach", "subpipeline", "merge", "logic"} {
 				typ := typ
 				states = append(states, func() { a.addNode(typ) })
 			}
@@ -170,7 +170,11 @@ func TestNoTextOverflow(t *testing.T) {
 			a.run(engine.ModeFull)
 			waitRun(t, a)
 			for i, d := range []func(){a.exportDialog, a.scheduleDialog, a.historyDialog, a.importDialog, a.findNodeDialog,
-				func() { a.sweepDialog(&a.p.Vars[0]) }, a.check, func() { a.exportDialogFormat("galaxy") }, a.galaxyServersDialog} {
+				func() { a.sweepDialog(&a.p.Vars[0]) }, a.check, func() { a.exportDialogFormat("galaxy") }, a.galaxyServersDialog,
+				func() { a.nodeWizard("input") }, func() { w := a.nodeWizard("logic"); w.next() }, func() { w := a.nodeWizard("input"); w.node.Source = "command"; w.next() },
+				func() {
+					a.regexTester(regexTest{pattern: "ERROR|error", flavor: flavorRE2, apply: func(string, bool) {}})
+				}} {
 				d()
 				checkOverflow(t, a, "", bad)
 				snap(t, a, fmt.Sprintf("dialog-%s-%.0f-%d.png", lang, sz.Width, i))

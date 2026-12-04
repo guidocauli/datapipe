@@ -223,7 +223,7 @@ func (a *App) build() {
 	palette := container.NewVBox(sectionTitle(i18n.T("gui.section.nodes")))
 	for _, t := range paletteTypes() {
 		t := t
-		b := tipButton(t.name, t.desc+" — "+i18n.T("gui.tip.palette"), func() { a.addNode(t.typ) })
+		b := tipButton(t.name, t.desc+" — "+i18n.T("gui.tip.palette"), func() { a.paletteAdd(t.typ) })
 		b.Alignment = widget.ButtonAlignLeading
 		palette.Add(b)
 	}
@@ -406,7 +406,7 @@ func (a *App) afterGraphChange() {
 
 func (a *App) newID(typ string) string {
 	pre := map[string]string{"input": "in", "command": "cmd", "script": "scr", "condition": "cond",
-		"merge": "merge", "output": "out", "foreach": "each", "subpipeline": "sub"}[typ]
+		"merge": "merge", "logic": "gate", "output": "out", "foreach": "each", "subpipeline": "sub"}[typ]
 	for i := 1; ; i++ {
 		id := fmt.Sprintf("%s%d", pre, i)
 		if a.p.NodeByID(id) == nil {
@@ -580,7 +580,10 @@ func (a *App) scheduleRun(d time.Duration) {
 	})
 }
 
-func (a *App) run(mode string) {
+func (a *App) run(mode string) { a.runWith(mode, "") }
+
+// runWith esegue la pipeline; con until solo fino a quel nodo (compreso).
+func (a *App) runWith(mode, until string) {
 	if a.p == nil {
 		return
 	}
@@ -598,12 +601,21 @@ func (a *App) run(mode string) {
 	p := clone(a.p)
 	p.Dir = a.p.Dir
 	a.stale = map[string]bool{}
+	var keep map[string]bool
+	if until != "" {
+		keep = engine.Ancestors(a.p, until)
+	}
 	for _, n := range a.p.Nodes {
-		a.stale[n.ID] = true
+		if keep == nil || keep[n.ID] {
+			a.stale[n.ID] = true
+		}
 	}
 	a.runStart = time.Now()
 	a.runWhat = i18n.T("gui.run.preview")
-	if mode == engine.ModeFull {
+	if until != "" {
+		a.runWhat = i18n.T("gui.run.until", nodeTitle(a.p.NodeByID(until)))
+		a.setStatus(a.runWhat + "…")
+	} else if mode == engine.ModeFull {
 		a.runWhat = i18n.T("gui.run.full")
 		a.setStatus(i18n.T("gui.status.full_running"))
 	} else {
@@ -616,7 +628,9 @@ func (a *App) run(mode string) {
 	pending := false
 	go func() {
 		got, errs := 0, 0
-		outs, err := engine.Run(ctx, p, a.runOptions(mode), func(r engine.Result) {
+		opt := a.runOptions(mode)
+		opt.Until = until
+		outs, err := engine.Run(ctx, p, opt, func(r engine.Result) {
 			fyne.Do(func() {
 				if gen != a.runGen {
 					return
@@ -645,7 +659,7 @@ func (a *App) run(mode string) {
 				}
 			})
 		})
-		if mode == engine.ModeFull && ctx.Err() == nil && outs != nil {
+		if mode == engine.ModeFull && until == "" && ctx.Err() == nil && outs != nil {
 			fyne.Do(func() { a.recordRun(p, t0, outs, err) })
 		}
 		fyne.Do(func() {
@@ -657,7 +671,15 @@ func (a *App) run(mode string) {
 			a.stopBtn.Disable()
 			a.stale = map[string]bool{}
 			defer a.updateErrorButton()
-			if ctx.Err() == nil && outs != nil {
+			if ctx.Err() == nil && outs != nil && until != "" {
+				// run parziale: si aggiornano solo i nodi eseguiti
+				if a.outcomes == nil {
+					a.outcomes = map[string]*engine.Outcome{}
+				}
+				for k, v := range outs {
+					a.outcomes[k] = v
+				}
+			} else if ctx.Err() == nil && outs != nil {
 				a.outcomes = outs
 				if n := a.selectedNode(); n != nil {
 					a.renderInspector() // aggiorna "Congela output"
@@ -667,7 +689,9 @@ func (a *App) run(mode string) {
 				a.setStatus(err.Error())
 			} else if ctx.Err() == nil {
 				what := i18n.T("gui.run.preview")
-				if mode == engine.ModeFull {
+				if until != "" {
+					what = a.runWhat
+				} else if mode == engine.ModeFull {
 					what = i18n.T("gui.run.full")
 				}
 				msg := fmt.Sprintf(i18n.T("gui.status.run_done"), what, got, time.Since(t0).Milliseconds())
@@ -683,6 +707,30 @@ func (a *App) run(mode string) {
 			a.pv.update()
 		})
 	}()
+}
+
+// runUntilNode esegue (run completo) la pipeline fino al nodo id compreso.
+func (a *App) runUntilNode(id string) {
+	keep := engine.Ancestors(a.p, id)
+	var lines []string
+	for _, n := range a.p.Nodes {
+		if keep[n.ID] && n.HasEffects() {
+			lines = append(lines, "• "+nodeTitle(n)+": "+summary(n))
+		}
+	}
+	if len(lines) == 0 {
+		a.runWith(engine.ModeFull, id)
+		return
+	}
+	msg := widget.NewLabel(i18n.T("gui.full.confirm_intro") + strings.Join(lines, "\n"))
+	msg.Wrapping = fyne.TextWrapWord
+	d := dialog.NewCustomConfirm(i18n.T("gui.run.until_title"), i18n.T("common.run"), i18n.T("common.cancel"), msg, func(ok bool) {
+		if ok {
+			a.runWith(engine.ModeFull, id)
+		}
+	}, a.win)
+	d.Resize(fyne.NewSize(560, 260))
+	d.Show()
 }
 
 func (a *App) fullRun() {

@@ -83,6 +83,7 @@ const TYPES = {
   script:    { name: t('node.type.script'),     ic: 'λ',  color: 'var(--t-script)',    desc: t('web.type.script_desc') },
   condition: { name: t('node.type.condition'), ic: '?',  color: 'var(--t-condition)', desc: t('node.type.condition_desc') },
   merge:     { name: t('node.type.merge'),     ic: '⋈',  color: 'var(--t-merge)',     desc: t('node.type.merge_desc') },
+  logic:     { name: t('node.type.logic'),     ic: '∩',  color: '#7fb2ff',            desc: t('node.type.logic_desc') },
   output:    { name: t('node.type.output'),     ic: '↧',  color: 'var(--t-output)',    desc: t('node.type.output_desc') },
   foreach:   { name: t('node.type.foreach'),   ic: '∀',  color: '#e07bb0',            desc: t('node.type.foreach_desc') },
   subpipeline: { name: t('node.type.sub'), ic: '▣', color: '#9fd36a',       desc: t('node.type.sub_desc') },
@@ -165,7 +166,7 @@ function inPorts(n) {
     const k = Math.max(1, n.inputs || 1);
     return Array.from({ length: k }, (_, i) => (i === 0 ? 'in' : 'in' + (i + 1)));
   }
-  if (n.type === 'merge') {
+  if (n.type === 'merge' || n.type === 'logic') {
     const k = Math.max(2, n.inputs || 2);
     return Array.from({ length: k }, (_, i) => 'in' + (i + 1));
   }
@@ -175,7 +176,7 @@ function inPorts(n) {
 
 function outPorts(n) {
   switch (n.type) {
-    case 'input': case 'merge': return ['out'];
+    case 'input': case 'merge': case 'logic': return ['out'];
     case 'command': case 'script': case 'foreach': case 'subpipeline': return ['out', 'err'];
     case 'condition': return ['true', 'false'];
   }
@@ -189,7 +190,7 @@ const refNode = (r) => r.slice(0, r.lastIndexOf('.'));
 const refPort = (r) => r.slice(r.lastIndexOf('.') + 1);
 
 function newId(type) {
-  const pre = { input: 'in', command: 'cmd', script: 'scr', condition: 'cond', merge: 'merge', output: 'out', foreach: 'each', subpipeline: 'sub' }[type];
+  const pre = { input: 'in', command: 'cmd', script: 'scr', condition: 'cond', merge: 'merge', logic: 'gate', output: 'out', foreach: 'each', subpipeline: 'sub' }[type];
   let i = 1;
   while (nodeById(pre + i)) i++;
   return pre + i;
@@ -202,6 +203,7 @@ function defaults(type) {
     case 'script': return { lang: 'bash', code: t('gui.script.default_code'), input: 'stdin', output: 'stdout' };
     case 'condition': return { test: 'regex', pattern: 'ERROR' };
     case 'merge': return { mode: 'first', inputs: 2 };
+    case 'logic': return { logic_op: 'intersect', key: 'line', inputs: 2 };
     case 'output': return { path: 'output.txt' };
     case 'foreach': return { split: 'lines', body: 'command', program: 'echo', args: ['{index}: {item}'], input: 'none', output: 'stdout', workers: 4 };
     case 'subpipeline': return { pipeline: '' };
@@ -373,7 +375,12 @@ function summary(n) {
 
 function baseSummary(n) {
   switch (n.type) {
-    case 'input': return n.source === 'text' ? t('gui.input.pasted') : (n.path || t('gui.input.no_file'));
+    case 'input':
+      if (n.source === 'text') return t('gui.input.pasted');
+      if (n.source === 'command') return '$ ' + ((n.program || '') + ' ' + (n.args || []).join(' ')).trim();
+      if (n.source === 'stream') return '⇶ ' + (n.path || '');
+      return n.path || t('gui.input.no_file');
+    case 'logic': return logicSummary(n);
     case 'command': return [n.program || '?', joinArgs(n.args)].filter(Boolean).join(' ');
     case 'script': {
       const first = (n.code || '').split('\n').find((l) => l.trim() && !l.trim().startsWith('#')) || '';
@@ -631,6 +638,27 @@ function ioFields(n) {
   ];
 }
 
+function boolBox(n, key, label, help) {
+  const cb = el('input', { type: 'checkbox', onchange: (ev) => { n[key] = ev.target.checked || undefined; onEdit(n); } });
+  cb.checked = !!n[key];
+  return el('label', { title: help }, cb, el('span', {}, label));
+}
+
+function limitFields(n) {
+  return el('div', { class: 'f inline' },
+    el('div', {}, el('label', { text: t('gui.input.limit_lines'), title: t('gui.input.limit_lines_help') }), numInput(n, 'limit_lines', { min: 0, step: 1, placeholder: '∞' })),
+    el('div', {}, el('label', { text: t('gui.input.limit_bytes'), title: t('gui.input.limit_bytes_help') }), numInput(n, 'limit_bytes', { min: 0, step: 1, placeholder: '∞' })),
+    el('div', {}, el('label', { text: t('gui.input.limit_seconds'), title: t('gui.input.limit_seconds_help') }), numInput(n, 'limit_seconds', { min: 0, step: 0.1, placeholder: '∞' })));
+}
+
+function logicSummary(n) {
+  const op = n.logic_op || 'union';
+  let s = op === 'atleast' ? t('eng.logic.op.atleast', n.min_count || 2) : t('eng.logic.op.' + op);
+  if (n.key === 'fields') s += ' · ' + (n.key_sep ? t('eng.logic.by_fields', n.key_fields || '', n.key_sep) : t('eng.logic.by_fields_ws', n.key_fields || ''));
+  if (n.key === 'regex') s += ' · ' + t('eng.logic.by_regex', n.key_regex || '');
+  return s;
+}
+
 function uploadButton(n) {
   return el('button', {
     text: t('web.upload'), title: t('web.upload_title'),
@@ -686,11 +714,39 @@ function renderInspector() {
 
   switch (n.type) {
     case 'input':
-      box.append(field(t('gui.input.source'), selectInput(n, 'source', [['file', 'file'], ['text', t('gui.input.pasted')]], { onChange: () => { renderInspector(); onEdit(n); } })));
+      box.append(field(t('gui.input.source'), selectInput(n, 'source', [['file', t('gui.input.src_file')], ['text', t('gui.input.pasted')],
+        ['command', t('gui.input.src_command')], ['stream', t('gui.input.src_stream')]], { onChange: () => { renderInspector(); onEdit(n); } }), t('gui.input.source_help')));
       if (n.source === 'text') box.append(field(t('gui.sample.label'), codeArea(n, 'text', 12)));
-      else box.append(field(t('gui.input.path'), el('div', { class: 'inline' }, textInput(n, 'path', { mono: true, placeholder: '/var/log/syslog' }), uploadButton(n)),
+      else if (n.source === 'command') {
+        box.append(field(t('gui.field.program'), textInput(n, 'program', { mono: true, placeholder: 'journalctl' }), t('gui.input.command_help')),
+          field(t('gui.field.args'), argsInput(n), t('gui.cmd.args_help')),
+          field(t('gui.field.ok_codes'), okCodesInput(n)), limitFields(n),
+          el('div', { class: 'f flags' },
+            flagBox(n, 'nondeterministic', t('gui.flag.nondet'), t('web.flag.nondet_help')),
+            flagBox(n, 'effects', t('gui.flag.effects'), t('web.flag.effects_help'))));
+      } else if (n.source === 'stream') {
+        box.append(field(t('gui.input.device'), textInput(n, 'path', { mono: true, placeholder: '/dev/ttyUSB0' }), t('gui.input.device_help')), limitFields(n));
+      } else box.append(field(t('gui.input.path'), el('div', { class: 'inline' }, textInput(n, 'path', { mono: true, placeholder: '/var/log/syslog' }), uploadButton(n)),
         t('web.input.path_help')));
       break;
+    case 'logic': {
+      const re = () => { renderInspector(); onEdit(n); };
+      box.append(field(t('gui.logic.op'), selectInput(n, 'logic_op', [['union', t('gui.logic.union')], ['intersect', t('gui.logic.intersect')],
+        ['diff', t('gui.logic.diff')], ['xor', t('gui.logic.xor')], ['atleast', t('gui.logic.atleast')]], { onChange: re }), t('gui.logic.' + (n.logic_op || 'union') + '_desc')),
+      el('div', { class: 'f inline' },
+        el('div', {}, el('label', { text: t('gui.field.inputs') }), numInput(n, 'inputs', { min: 2, max: 8, step: 1, placeholder: '2', onChange: () => { pruneEdges(); onEdit(n); } })),
+        n.logic_op === 'atleast' ? el('div', {}, el('label', { text: t('gui.logic.min_count'), title: t('gui.logic.min_count_help') }), numInput(n, 'min_count', { min: 1, max: 8, step: 1, placeholder: '2' })) : null),
+      field(t('gui.logic.key'), selectInput(n, 'key', [['line', t('gui.logic.key_line')], ['fields', t('gui.logic.key_fields')], ['regex', t('gui.logic.key_regex')]], { onChange: re }), t('gui.logic.key_help')));
+      if (n.key === 'fields') box.append(el('div', { class: 'f inline' },
+        el('div', {}, el('label', { text: t('gui.logic.fields'), title: t('gui.logic.fields_help') }), textInput(n, 'key_fields', { mono: true, placeholder: '1,3' })),
+        el('div', {}, el('label', { text: t('gui.logic.sep'), title: t('gui.logic.sep_help') }), textInput(n, 'key_sep', { mono: true, placeholder: t('gui.logic.sep_ph') }))));
+      if (n.key === 'regex') box.append(field(t('gui.logic.regex'), textInput(n, 'key_regex', { mono: true, placeholder: '[0-9]+(\\.[0-9]+){3}' }), t('gui.logic.regex_help')));
+      box.append(el('div', { class: 'f flags' },
+        boolBox(n, 'ignore_case', t('gui.logic.ignore_case'), t('gui.logic.ignore_case_help')),
+        boolBox(n, 'trim', t('gui.logic.trim'), t('gui.logic.trim_help')),
+        boolBox(n, 'keep_dups', t('gui.logic.keep_dups'), t('gui.logic.keep_dups_help'))));
+      break;
+    }
     case 'command':
       box.append(
         field(t('gui.field.program'), textInput(n, 'program', { mono: true, placeholder: t('gui.cmd.program_ph') }), t('gui.cmd.program_help')),
@@ -741,6 +797,10 @@ function renderInspector() {
       box.append(field(t('gui.output.dest'), textInput(n, 'path', { mono: true, placeholder: '{dir}/risultato.txt' }),
         t('gui.output.dest_help')));
       break;
+  }
+  if (n.type !== 'output') {
+    box.append(el('div', { style: 'margin-top:18px' },
+      el('button', { text: '▶ ' + t('gui.run.until_button'), title: t('gui.run.until_tip'), onclick: () => runUntil(n) })));
   }
   box.append(el('div', { style: 'margin-top:18px; display:flex; gap:8px' },
     el('button', { text: t('common.duplicate'), title: t('gui.tip.duplicate'), onclick: () => duplicateNode(n) }),
@@ -877,20 +937,44 @@ function payload() {
   return JSON.parse(JSON.stringify(S.p));
 }
 
-async function runPipeline(mode) {
+// ancestors: il nodo e tutti quelli da cui dipende.
+function ancestors(id) {
+  const seen = new Set();
+  const visit = (x) => {
+    if (seen.has(x)) return;
+    seen.add(x);
+    for (const e of S.p.edges) if (refNode(e.to) === x) visit(refNode(e.from));
+  };
+  visit(id);
+  return seen;
+}
+
+async function runUntil(n) {
+  const keep = ancestors(n.id);
+  const effects = S.p.nodes.filter((m) => keep.has(m.id) && hasEffects(m));
+  if (effects.length) {
+    const list = el('ul', {}, effects.map((m) => el('li', { text: (m.label || m.id) + ': ' + summary(m) })));
+    const go = await confirmModal(t('gui.run.until_title'), [el('p', { text: t('web.full.confirm') }), list], t('common.run'));
+    if (!go) return;
+  }
+  clearTimeout(S.runTimer);
+  runPipeline('full', n.id);
+}
+
+async function runPipeline(mode, until) {
   if (S.ctrl) S.ctrl.abort();
   const ctrl = new AbortController();
   S.ctrl = ctrl;
   S.lastMode = mode;
-  S.stale = new Set(S.p.nodes.map((n) => n.id));
-  setStatus(mode === 'full' ? t('gui.status.full_running') : 'aggiornamento…', 'busy');
+  S.stale = until ? ancestors(until) : new Set(S.p.nodes.map((n) => n.id));
+  setStatus(until ? t('gui.run.until', (nodeById(until) || {}).label || until) + '…' : (mode === 'full' ? t('gui.status.full_running') : 'aggiornamento…'), 'busy');
   renderNodes();
   let got = 0, errors = 0;
   try {
     const res = await api('/api/run', {
       method: 'POST', signal: ctrl.signal,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pipeline: payload(), mode }),
+      body: JSON.stringify({ pipeline: payload(), mode, until: until || '' }),
     });
     const reader = res.body.getReader();
     const dec = new TextDecoder();

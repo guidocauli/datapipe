@@ -192,6 +192,7 @@ func cmdRun(args []string) (int, error) {
 	useCache := fs.Bool("cache", false, i18n.T("cli.flag.cache"))
 	result := fs.Bool("result", false, i18n.T("cli.flag.result"))
 	resultNode := fs.String("result-node", "", i18n.T("cli.flag.result_node"))
+	until := fs.String("until", "", i18n.T("cli.flag.until"))
 	var sets setFlags
 	fs.Var(&sets, "set", i18n.T("cli.flag.set"))
 	fs.Usage = usage
@@ -242,7 +243,7 @@ func cmdRun(args []string) (int, error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	start := time.Now()
-	opt := engine.Options{Mode: mode, RunEffects: !*sample, Stream: *stream, Parallel: *jobs}
+	opt := engine.Options{Mode: mode, RunEffects: !*sample, Stream: *stream, Parallel: *jobs, Until: *until}
 	if *useCache {
 		if opt.Cache, err = diskBackedCache(); err != nil {
 			return 1, err
@@ -269,7 +270,7 @@ func cmdRun(args []string) (int, error) {
 			fmt.Fprintln(os.Stderr, indent(r.Err.Text))
 		}
 	})
-	if mode == engine.ModeFull && outs != nil {
+	if mode == engine.ModeFull && outs != nil && *until == "" {
 		abs, _ := filepath.Abs(pos[0])
 		if rec, rerr := engine.Record(p, abs, mode, version, start, outs, err); rerr != nil {
 			fmt.Fprintln(os.Stderr, i18n.T("cli.run.history_failed"), rerr)
@@ -291,6 +292,10 @@ func cmdRun(args []string) (int, error) {
 		if oc.Result.Status == engine.StError || oc.Result.Status == engine.StBlocked {
 			failed++
 		}
+	}
+	// --until: su stdout i dati del nodo raggiunto.
+	if *until != "" && !*result && *resultNode == "" {
+		*resultNode = *until
 	}
 	// --result: su stdout il risultato come per un nodo Sotto-pipeline.
 	if *result || *resultNode != "" {

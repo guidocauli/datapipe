@@ -88,7 +88,8 @@ type Outcome struct {
 
 type Options struct {
 	Mode       string
-	RunEffects bool // nel run completo i nodi con effetti girano
+	Until      string // se non vuoto: solo questo nodo e quelli da cui dipende
+	RunEffects bool   // nel run completo i nodi con effetti girano
 	Cache      *Cache
 	Parallel   int      // core usabili (0 = impostazione della pipeline o tutti)
 	Pool       *CPUPool // pool condiviso tra più esecuzioni (sweep, GUI); nil = nuovo
@@ -126,6 +127,20 @@ func Run(ctx context.Context, p *Pipeline, opt Options, cb func(Result)) (map[st
 	if opt.Mode == "" {
 		opt.Mode = ModeSample
 	}
+	if opt.Until != "" {
+		if p.NodeByID(opt.Until) == nil {
+			return nil, fmt.Errorf(i18n.T("eng.err.until_node"), opt.Until)
+		}
+		keep := Ancestors(p, opt.Until)
+		var sub []*Node
+		for _, n := range order {
+			if keep[n.ID] {
+				sub = append(sub, n)
+			}
+		}
+		order = sub
+		opt.Stream = false
+	}
 	if opt.Pool == nil {
 		n := opt.Parallel
 		if n <= 0 && p.Settings != nil {
@@ -160,7 +175,7 @@ func Run(ctx context.Context, p *Pipeline, opt Options, cb func(Result)) (map[st
 	for _, n := range order {
 		r.done[n.ID] = make(chan struct{})
 	}
-	if opt.Mode == ModeFull && (opt.Stream || (p.Settings != nil && p.Settings.Stream)) {
+	if opt.Mode == ModeFull && opt.Until == "" && (opt.Stream || (p.Settings != nil && p.Settings.Stream)) {
 		r.findChains(order)
 	}
 	r.prio = criticalPath(p, order)
@@ -198,6 +213,29 @@ func Run(ctx context.Context, p *Pipeline, opt Options, cb func(Result)) (map[st
 		return r.outcomes, ctx.Err()
 	}
 	return r.outcomes, nil
+}
+
+// Ancestors restituisce il nodo id e tutti quelli da cui dipende.
+func Ancestors(p *Pipeline, id string) map[string]bool {
+	from := map[string][]string{}
+	for _, e := range p.Edges {
+		fn, _ := splitRef(e.From)
+		tn, _ := splitRef(e.To)
+		from[tn] = append(from[tn], fn)
+	}
+	seen := map[string]bool{}
+	var visit func(string)
+	visit = func(n string) {
+		if seen[n] {
+			return
+		}
+		seen[n] = true
+		for _, f := range from[n] {
+			visit(f)
+		}
+	}
+	visit(id)
+	return seen
 }
 
 type inPkt struct {
@@ -270,7 +308,7 @@ func (r *Runner) runNode(ctx context.Context, n *Node, send func(Result)) *Outco
 			skippedUp = r.p.NodeByID(ip.upNode).Name()
 		}
 	}
-	if n.Type == TypeMerge {
+	if n.Type == TypeMerge || n.Type == TypeLogic {
 		if len(active) == 0 {
 			if failedUp != "" {
 				base.Status, base.Message = StBlocked, i18n.T("eng.msg.blocked")+failedUp
@@ -421,7 +459,14 @@ func (r *Runner) cacheKey(n *Node, ins []inPkt) (string, error) {
 	}
 	if n.Type == TypeInput {
 		fmt.Fprintf(h, "|lines=%d|bytes=%d", r.p.sampleLines(), r.p.sampleBytes())
-		if n.Source != "text" {
+		switch n.Source {
+		case SourceStream:
+			return "", errors.New("stream") // uno stream non si mette in cache
+		case SourceCommand:
+			fmt.Fprintf(h, "|timeout=%v", r.p.previewTimeout())
+			r.argFilesKey(h, n)
+		}
+		if n.Source != SourceText && n.Source != SourceCommand {
 			path := r.resolvePath(r.subst(n.Path, nil))
 			if st, err := os.Stat(path); err == nil {
 				fmt.Fprintf(h, "|%d|%d", st.Size(), st.ModTime().UnixNano())
@@ -537,6 +582,12 @@ func ok(out *Packet, res Result) *Outcome {
 func (r *Runner) exec(ctx context.Context, n *Node, ins []inPkt, active []inPkt, sample bool) *Outcome {
 	switch n.Type {
 	case TypeInput:
+		switch n.Source {
+		case SourceCommand:
+			return r.execInputCommand(ctx, n)
+		case SourceStream:
+			return r.execInputStream(ctx, n)
+		}
 		return r.execInput(n)
 	case TypeCommand, TypeScript:
 		return r.execProcess(ctx, n, ins, sample)
@@ -546,6 +597,8 @@ func (r *Runner) exec(ctx context.Context, n *Node, ins []inPkt, active []inPkt,
 		return r.execForEach(ctx, n, ins[0], sample)
 	case TypeSub:
 		return r.execSub(ctx, n, ins[0].pkt, nil, sample)
+	case TypeLogic:
+		return r.execLogic(n, ins, sample)
 	case TypeMerge:
 		res := Result{}
 		if n.Mode != "concat" {
@@ -597,6 +650,34 @@ func (r *Runner) exec(ctx context.Context, n *Node, ins []inPkt, active []inPkt,
 		return &Outcome{Result: res, Outputs: map[string]*Packet{}}
 	}
 	return fail(i18n.T("eng.err.node_type"))
+}
+
+func (r *Runner) execLogic(n *Node, ins []inPkt, sample bool) *Outcome {
+	var pkts []*Packet
+	for _, ip := range ins {
+		if ip.connected {
+			pkts = append(pkts, ip.pkt) // nil: ramo non attivo, vale come vuoto
+		}
+	}
+	rs, closeAll, err := logicReaders(pkts)
+	if err != nil {
+		return fail(err.Error())
+	}
+	defer closeAll()
+	sw := &spoolWriter{}
+	st, err := RunLogic(n, rs, func(s string) string { return r.subst(s, nil) }, sw)
+	if err != nil {
+		return fail(err.Error())
+	}
+	pk, err := sw.packet(0, sample)
+	if err != nil {
+		return fail(err.Error())
+	}
+	parts := make([]string, len(st.In))
+	for i, c := range st.In {
+		parts[i] = strconv.Itoa(c)
+	}
+	return ok(pk, Result{Message: i18n.T("eng.logic.result", LogicSummary(n), strings.Join(parts, " + "), st.Out)})
 }
 
 func (r *Runner) execInput(n *Node) *Outcome {

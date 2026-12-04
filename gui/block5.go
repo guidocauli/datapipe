@@ -40,6 +40,7 @@ func (a *App) securityInspector(box *fyne.Container) {
 	hist.SetChecked(!set.NoHistory)
 	hist.OnChanged = func(on bool) { set.NoHistory = !on; a.markDirty() }
 	box.Add(hist)
+	a.wizardSetting(box)
 	defer a.languageSetting(box)
 	defer a.cacheSetting(box)
 }

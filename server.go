@@ -118,6 +118,7 @@ func (s *server) handleInit(w http.ResponseWriter, r *http.Request) {
 type runReq struct {
 	Pipeline *engine.Pipeline `json:"pipeline"`
 	Mode     string           `json:"mode"`
+	Until    string           `json:"until"`
 }
 
 func (s *server) handleRun(w http.ResponseWriter, r *http.Request) {
@@ -170,7 +171,7 @@ func (s *server) handleRun(w http.ResponseWriter, r *http.Request) {
 	t0 := time.Now()
 	hits0 := s.cache.Hits()
 	_, err := engine.Run(ctx, req.Pipeline, engine.Options{
-		Mode: mode, RunEffects: mode == engine.ModeFull, Cache: s.cache,
+		Mode: mode, RunEffects: mode == engine.ModeFull, Cache: s.cache, Until: req.Until,
 	}, func(res engine.Result) { emit(res) })
 	done := map[string]interface{}{"done": true, "ms": time.Since(t0).Milliseconds(), "mode": mode,
 		"cache_hits": s.cache.Hits() - hits0}

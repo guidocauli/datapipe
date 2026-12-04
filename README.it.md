@@ -38,6 +38,10 @@ datapipe serve file.pipe.yaml              # editor nel browser (anche da remoto
 - Import di un one-liner di shell (`cat log | grep -i error | sort | uniq -c`) come catena di nodi; 40 modelli di nodo inclusi più quelli personali.
 - Annulla/Ripeti, salvataggio automatico con recupero dopo una chiusura anomala, selezione multipla, allineamento, copia e incolla di gruppi di nodi tra pipeline, ricerca dei nodi.
 - Autocompletamento dei programmi dal PATH, con il percorso risolto e la versione a richiesta.
+- Input da file, testo incollato, **output di un comando** con le sue opzioni o **stream** (device a caratteri, FIFO), con limiti di righe, byte e secondi.
+- **Porte logiche** sui flussi: unione, intersezione, esclusione, esclusiva, almeno K ingressi, confrontando righe intere, uno o più campi o la parte trovata da un'espressione regolare.
+- **Wizard** facoltativo per ogni tipo di nodo e **tester delle espressioni regolari** con le corrispondenze evidenziate (RE2, ERE POSIX, grep -E/-P/BRE).
+- **Esegui fino a qui**: run completo di un nodo e solo dei nodi da cui dipende (`run --until id`).
 
 **Anteprima live**
 - Si rieseguono solo i nodi la cui configurazione o il cui input è cambiato; gli altri escono dalla cache.

@@ -45,7 +45,7 @@ var (
 	typeColors = map[string]color.NRGBA{
 		"input": rgb(0x5aa9ff), "command": rgb(0x4fd1c5), "script": rgb(0xb18cff),
 		"condition": rgb(0xe8b04b), "merge": rgb(0x8fb3c9), "output": rgb(0xf0a35e),
-		"foreach": rgb(0xe07bb0), "subpipeline": rgb(0x9fd36a),
+		"foreach": rgb(0xe07bb0), "subpipeline": rgb(0x9fd36a), "logic": rgb(0x7fb2ff),
 	}
 )
 

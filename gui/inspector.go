@@ -13,7 +13,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -240,34 +239,15 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 
 	switch n.Type {
 	case engine.TypeInput:
-		box.Add(field(i18n.T("gui.input.source"), choice([]opt{{"file", "file"}, {"text", i18n.T("gui.input.pasted")}}, sourceOf(n), func(v string) {
-			n.Source = v
-			a.renderInspector()
-			a.onEdit(true)
-		}), ""))
-		if n.Source == "text" {
-			box.Add(field(i18n.T("gui.sample.label"), codeEntry(n.Text, 12, func(s string) { n.Text = s; a.onEdit(true) }), ""))
-		} else {
-			pathE := entry(n.Path, "/var/log/syslog", true, func(s string) { n.Path = s; a.onEdit(true) })
-			browse := tipButton(i18n.T("common.browse"), i18n.T("gui.tip.browse"), func() {
-				d := dialog.NewFileOpen(func(r fyne.URIReadCloser, err error) {
-					if err != nil || r == nil {
-						return
-					}
-					pathE.SetText(r.URI().Path())
-					r.Close()
-				}, a.win)
-				setDialogDir(d, a.p.Dir)
-				d.Resize(fyne.NewSize(820, 560))
-				d.Show()
-			})
-			box.Add(field(i18n.T("gui.input.path"), container.NewBorder(nil, nil, nil, browse, pathE),
-				i18n.T("gui.input.path_help")))
-		}
+		a.inputInspector(box, n)
+	case engine.TypeLogic:
+		a.logicInspector(box, n)
 	case engine.TypeCommand:
 		box.Add(field(i18n.T("gui.field.program"), a.programEntry(n, i18n.T("gui.cmd.program_ph")),
 			i18n.T("gui.cmd.program_help")))
-		box.Add(field(i18n.T("gui.field.args"), a.argsEntry(n), i18n.T("gui.cmd.args_help")))
+		args := a.argsEntry(n)
+		test := tipButton(i18n.T("gui.regex.test"), i18n.T("gui.regex.test_cmd_tip"), func() { a.commandRegexTester(n, args) })
+		box.Add(field(i18n.T("gui.field.args"), container.NewBorder(nil, nil, nil, test, args), i18n.T("gui.cmd.args_help")))
 		a.execFields(box, n)
 		a.coreFields(box, n, true)
 		for _, o := range a.ioFields(n) {
@@ -295,8 +275,17 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 		}), i18n.T("gui.cond.help")))
 		switch testOf(n) {
 		case "regex":
-			box.Add(field(i18n.T("gui.cond.expression"), entry(n.Pattern, "ERROR|FATAL", true, func(s string) { n.Pattern = s; a.onEdit(true) }),
-				i18n.T("gui.cond.regex_help")))
+			re := entry(n.Pattern, "ERROR|FATAL", true, func(s string) { n.Pattern = s; a.onEdit(true) })
+			test := tipButton(i18n.T("gui.regex.test"), i18n.T("gui.regex.test_tip"), func() {
+				a.regexTester(regexTest{pattern: n.Pattern, flavor: flavorRE2, sample: a.inputSample(n),
+					apply: func(p string, ic bool) {
+						if ic && !strings.HasPrefix(p, "(?i)") {
+							p = "(?i)" + p
+						}
+						re.SetText(p)
+					}})
+			})
+			box.Add(field(i18n.T("gui.cond.expression"), container.NewBorder(nil, nil, nil, test, re), i18n.T("gui.cond.regex_help")))
 		case "exitcode", "lines":
 			box.Add(row(
 				field(i18n.T("gui.cond.operator"), choice([]opt{{"=", "="}, {"!=", "≠"}, {"<", "<"}, {"<=", "≤"}, {">", ">"}, {">=", "≥"}}, n.Op, func(v string) { n.Op = v; a.onEdit(true) }), ""),
@@ -325,6 +314,12 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 		box.Add(field(i18n.T("gui.output.dest"), entry(n.Path, "{dir}/risultato.txt", true, func(s string) { n.Path = s; a.onEdit(true) }),
 			i18n.T("gui.output.dest_help")))
 	}
+	if n.Type != engine.TypeOutput {
+		until := tipButton(i18n.T("gui.run.until_button"), i18n.T("gui.run.until_tip"), func() { a.runUntilNode(n.ID) })
+		until.SetIcon(theme.MediaPlayIcon())
+		box.Add(widget.NewSeparator())
+		box.Add(until)
+	}
 	a.extraInspector(box, n)
 	del := tipButton(i18n.T("common.delete"), i18n.T("gui.tip.delete_node"), func() { a.deleteNode(n.ID) })
 	del.Importance = widget.DangerImportance
@@ -336,10 +331,11 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 }
 
 func sourceOf(n *engine.Node) string {
-	if n.Source == "text" {
-		return "text"
+	switch n.Source {
+	case engine.SourceText, engine.SourceCommand, engine.SourceStream:
+		return n.Source
 	}
-	return "file"
+	return engine.SourceFile
 }
 
 func testOf(n *engine.Node) string {

@@ -29,6 +29,24 @@ const (
 	TypeOutput    = "output"
 	TypeForEach   = "foreach"
 	TypeSub       = "subpipeline"
+	TypeLogic     = "logic"
+)
+
+// Sorgenti di un nodo Input.
+const (
+	SourceFile    = "file"
+	SourceText    = "text"
+	SourceCommand = "command" // output di un comando con opzioni
+	SourceStream  = "stream"  // device a caratteri o FIFO
+)
+
+// Operazioni delle porte logiche.
+const (
+	LogicUnion     = "union"     // OR: i record di tutti gli ingressi
+	LogicIntersect = "intersect" // AND: i record del primo presenti in tutti
+	LogicDiff      = "diff"      // primo meno gli altri
+	LogicXor       = "xor"       // presenti in un solo ingresso
+	LogicAtLeast   = "atleast"   // presenti in almeno K ingressi
 )
 
 // Flag dei nodi.
@@ -81,9 +99,13 @@ type Node struct {
 	Pos   [2]float64 `yaml:"pos,flow" json:"pos"`
 
 	// input
-	Source string `yaml:"source,omitempty" json:"source,omitempty"` // file | text
+	Source string `yaml:"source,omitempty" json:"source,omitempty"` // file | text | command | stream
 	Path   string `yaml:"path,omitempty" json:"path,omitempty"`
 	Text   string `yaml:"text,omitempty" json:"text,omitempty"`
+	// limiti della lettura di un comando o di uno stream (0 = nessuno)
+	LimitLines   int     `yaml:"limit_lines,omitempty" json:"limit_lines,omitempty"`
+	LimitBytes   int64   `yaml:"limit_bytes,omitempty" json:"limit_bytes,omitempty"`
+	LimitSeconds float64 `yaml:"limit_seconds,omitempty" json:"limit_seconds,omitempty"`
 
 	// command / script / condition(command)
 	Program     string            `yaml:"program,omitempty" json:"program,omitempty"`
@@ -108,6 +130,17 @@ type Node struct {
 
 	// merge
 	Mode string `yaml:"mode,omitempty" json:"mode,omitempty"` // first | concat
+
+	// logic: operazione e chiave di confronto dei record (righe)
+	LogicOp    string `yaml:"logic_op,omitempty" json:"logic_op,omitempty"`     // union | intersect | diff | xor | atleast
+	Key        string `yaml:"key,omitempty" json:"key,omitempty"`               // line | fields | regex
+	KeyFields  string `yaml:"key_fields,omitempty" json:"key_fields,omitempty"` // es. "1,3" o "2-4"
+	KeySep     string `yaml:"key_sep,omitempty" json:"key_sep,omitempty"`       // "" = spazi e tabulazioni
+	KeyRegex   string `yaml:"key_regex,omitempty" json:"key_regex,omitempty"`   // ERE POSIX: la chiave è la parte trovata
+	IgnoreCase bool   `yaml:"ignore_case,omitempty" json:"ignore_case,omitempty"`
+	TrimSpace  bool   `yaml:"trim,omitempty" json:"trim,omitempty"`
+	KeepDups   bool   `yaml:"keep_dups,omitempty" json:"keep_dups,omitempty"`
+	MinCount   int    `yaml:"min_count,omitempty" json:"min_count,omitempty"` // atleast
 
 	// foreach: Split = lines | blocks | files (Glob); Body = command | script | pipeline
 	Split   string `yaml:"split,omitempty" json:"split,omitempty"`
@@ -198,7 +231,7 @@ func (n *Node) NumInputs() int {
 			return 1
 		}
 		return n.Inputs
-	case TypeMerge:
+	case TypeMerge, TypeLogic:
 		if n.Inputs < 2 {
 			return 2
 		}
@@ -215,7 +248,7 @@ func (n *Node) InPorts() []string {
 	out := make([]string, 0, k)
 	for i := 1; i <= k; i++ {
 		switch {
-		case n.Type == TypeMerge:
+		case n.Type == TypeMerge || n.Type == TypeLogic:
 			out = append(out, fmt.Sprintf("in%d", i))
 		case i == 1:
 			out = append(out, "in")
@@ -229,7 +262,7 @@ func (n *Node) InPorts() []string {
 // OutPorts restituisce i nomi delle porte di uscita.
 func (n *Node) OutPorts() []string {
 	switch n.Type {
-	case TypeInput, TypeMerge:
+	case TypeInput, TypeMerge, TypeLogic:
 		return []string{"out"}
 	case TypeCommand, TypeScript, TypeForEach, TypeSub:
 		return []string{"out", "err"}
@@ -300,8 +333,19 @@ func (p *Pipeline) Validate() ([]*Node, error) {
 		seen[n.ID] = true
 		switch n.Type {
 		case TypeInput, TypeCommand, TypeScript, TypeCondition, TypeMerge, TypeOutput, TypeForEach, TypeSub:
+		case TypeLogic:
+			if err := n.checkLogic(); err != nil {
+				return nil, fmt.Errorf("%s: %w", n.Name(), err)
+			}
 		default:
 			return nil, fmt.Errorf(i18n.T("eng.model.bad_type"), n.ID, n.Type)
+		}
+		if n.Type == TypeInput {
+			switch n.Source {
+			case "", SourceFile, SourceText, SourceCommand, SourceStream:
+			default:
+				return nil, fmt.Errorf(i18n.T("eng.model.bad_source"), n.Name(), n.Source)
+			}
 		}
 	}
 	for _, v := range p.Vars {
@@ -443,6 +487,10 @@ func (p *Pipeline) Programs() []string {
 	set := map[string]bool{}
 	for _, n := range p.Nodes {
 		switch n.Type {
+		case TypeInput:
+			if n.Source == SourceCommand {
+				set[n.Program] = true
+			}
 		case TypeCommand:
 			set[n.Program] = true
 			if n.Host != "" {

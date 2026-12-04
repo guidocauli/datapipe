@@ -150,7 +150,7 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 			inFiles[port] = files[src]
 		}
 		joiner := " && "
-		if n.Type == TypeMerge {
+		if n.Type == TypeMerge || n.Type == TypeLogic {
 			joiner = " || "
 		}
 		indent := ""
@@ -165,7 +165,9 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 			switch n.Type {
 			case TypeInput:
 				f := "$T/" + id + ".out"
-				if n.Source == "text" {
+				if n.Source == SourceCommand || n.Source == SourceStream {
+					exportSource(w, n, indent, id, tmp, f)
+				} else if n.Source == "text" {
 					w("%scat > \"%s\" <<'DATAPIPE_EOF_%s'\n%s\nDATAPIPE_EOF_%s\n", indent, f, id, strings.TrimSuffix(n.Text, "\n"), id)
 					if !strings.HasSuffix(n.Text, "\n") {
 						w("%struncate -s -1 \"%s\" 2>/dev/null || true\n", indent, f)
@@ -303,6 +305,42 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 				w("%sRC_%s=%s\n", indent, id, srcRC)
 				files[n.ID+".true"] = in
 				files[n.ID+".false"] = in
+
+			case TypeLogic:
+				f := "$T/" + id + ".out"
+				// le variabili entrano con il valore attuale
+				prog, err := LogicAwk(n, func(s string) string {
+					return varRe.ReplaceAllStringFunc(s, func(m string) string {
+						name := varRe.FindStringSubmatch(m)[1]
+						for _, v := range p.Vars {
+							if v.Name == name && !v.Secret {
+								return v.Value
+							}
+						}
+						return ""
+					})
+				})
+				if err != nil {
+					return "", nil, fmt.Errorf("%s: %w", n.Name(), err)
+				}
+				pf := tmp + ".awk"
+				w(i18n.T("exp.logic_note"), indent, LogicSummary(n))
+				w("%scat > \"%s\" <<'DATAPIPE_EOF_%s'\n%sDATAPIPE_EOF_%s\n", indent, pf, id, prog, id)
+				var args []string
+				k := 0
+				for _, port := range n.InPorts() {
+					src, ok := edgeTo[n.ID+"."+port]
+					if !ok {
+						continue
+					}
+					k++
+					sn, sp := splitRef(src)
+					// un ramo non attivo vale come ingresso vuoto
+					args = append(args, fmt.Sprintf("fi=%d \"$( [ \"$%s\" = 1 ] && echo \"%s\" || echo /dev/null )\"", k, portVar(sn, sp), files[src]))
+				}
+				w("%sLC_ALL=C awk -v N=%d -f \"%s\" %s > \"%s\" || fail %s\n", indent, k, pf, strings.Join(args, " "), f, shq(n.ID))
+				w("%s%s=1\n", indent, portVar(n.ID, "out"))
+				files[n.ID+".out"] = f
 
 			case TypeMerge:
 				f := "$T/" + id + ".out"
@@ -753,4 +791,46 @@ func containerWord(s string, cmap map[string]string) string {
 		s = strings.ReplaceAll(s, "{"+k+"}", v)
 	}
 	return bashWord(s, nil, "")
+}
+
+// exportSource scrive la lettura di un Input da comando o da stream, con i
+// limiti di righe, byte e secondi (timeout, head).
+func exportSource(w func(string, ...interface{}), n *Node, indent, id, tmp, f string) {
+	var first string
+	if n.Source == SourceCommand {
+		words := []string{bashWord(n.Program, nil, tmp)}
+		for _, a := range n.Args {
+			words = append(words, bashWord(a, nil, tmp))
+		}
+		first = strings.Join(words, " ") + " < /dev/null"
+	} else {
+		first = "cat -- " + bashWord(n.Path, nil, tmp)
+	}
+	limited := n.LimitSeconds > 0 || n.LimitLines > 0 || n.LimitBytes > 0
+	if n.LimitSeconds > 0 {
+		first = fmt.Sprintf("timeout %g %s", n.LimitSeconds, first)
+	}
+	stages := []string{first}
+	if n.LimitLines > 0 {
+		stages = append(stages, fmt.Sprintf("head -n %d", n.LimitLines))
+	}
+	if n.LimitBytes > 0 {
+		stages = append(stages, fmt.Sprintf("head -c %d", n.LimitBytes))
+	}
+	errF := "$T/" + id + ".err"
+	w("%s%s 2> \"%s\" > \"%s\"\n", indent, strings.Join(stages, " | "), errF, f)
+	w("%sRC_%s=${PIPESTATUS[0]}\n", indent, id)
+	codes := n.OkCodes
+	if len(codes) == 0 || n.Source == SourceStream {
+		codes = []int{0}
+	}
+	var cs []string
+	for _, c := range codes {
+		cs = append(cs, fmt.Sprint(c))
+	}
+	if limited {
+		// fermato dal tempo (124) o dalla chiusura della pipe (141): fine normale
+		cs = append(cs, "124", "141")
+	}
+	w("%scase $RC_%s in %s) RC_%s=0 ;; *) cat \"%s\" >&2; fail %s ;; esac\n", indent, id, strings.Join(cs, "|"), id, errF, shq(n.ID))
 }
