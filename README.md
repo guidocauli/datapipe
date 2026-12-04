@@ -148,6 +148,8 @@ The logs `auth-sample.log` and `auth-esempio.log` contain synthetic data.
 
 Running the binaries only needs the system graphics libraries (OpenGL, X11 or Wayland), normally present on a desktop.
 
+Menu entry and icon: the packages and `install.sh` install `it.guidocauli.datapipe.desktop` and the icons in the hicolor theme. The binary of the portable package, started without installing it, registers them for the user in `~/.local/share` on first start (disabled with `DATAPIPE_NO_DESKTOP_ENTRY=1`).
+
 Packages to **build** the native GUI:
 
 - **Debian / Ubuntu**: `sudo apt install golang gcc libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols`

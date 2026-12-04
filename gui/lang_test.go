@@ -19,6 +19,9 @@ import (
 
 // texts raccoglie i testi visibili di un albero di oggetti.
 func texts(o fyne.CanvasObject, out *[]string) {
+	if tt, ok := o.(interface{ ToolTip() string }); ok {
+		*out = append(*out, tt.ToolTip())
+	}
 	switch w := o.(type) {
 	case *widget.Label:
 		*out = append(*out, w.Text)
@@ -64,6 +67,7 @@ func TestGUIEnglish(t *testing.T) {
 	defer i18n.SetLang(i18n.Italian)
 	test.NewTempApp(t)
 	a := newApp(fyne.CurrentApp(), "test")
+	t.Cleanup(a.bg.Wait)
 	a.win.Resize(fyne.NewSize(1480, 900))
 	var all []string
 	collect := func() { texts(a.win.Content(), &all) }
@@ -94,7 +98,8 @@ func TestGUIEnglish(t *testing.T) {
 	if len(seen) < 60 {
 		t.Fatalf("raccolti solo %d testi", len(seen))
 	}
-	if !seen["▶ Full run"] || !seen["Save as"] {
+	tips := strings.Join(all, "\n")
+	if !strings.Contains(tips, "Full run — ") || !strings.Contains(tips, "Save as — ") {
 		t.Fatal("pulsanti non tradotti")
 	}
 }

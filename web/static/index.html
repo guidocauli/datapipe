@@ -10,20 +10,20 @@
 </head>
 <body>
 <header id="topbar">
-  <div class="brand"><span class="logo">⟿</span> DataPipe <span id="docname" class="docname" data-i18n="gui.untitled"></span></div>
+  <div class="brand"><img class="logo" src="favicon.png" alt=""> DataPipe <span id="docname" class="docname" data-i18n="gui.untitled"></span></div>
   <div class="tools">
-    <button id="btn-new" data-i18n="gui.toolbar.new" data-i18n-title="gui.new.title"></button>
-    <button id="btn-open" data-i18n="gui.toolbar.open" data-i18n-title="web.tip.open"></button>
-    <button id="btn-save" data-i18n="gui.toolbar.save" data-i18n-title="web.tip.save"></button>
-    <button id="btn-saveas" data-i18n="gui.toolbar.save_as" data-i18n-title="gui.toolbar.save_as"></button>
+    <button id="btn-new" class="icon" data-icon="new" data-name="gui.toolbar.new" data-tip="gui.new.title"></button>
+    <button id="btn-open" class="icon" data-icon="open" data-name="gui.toolbar.open" data-tip="web.tip.open"></button>
+    <button id="btn-save" class="icon" data-icon="save" data-name="gui.toolbar.save" data-tip="web.tip.save"></button>
+    <button id="btn-saveas" class="icon" data-icon="save_as" data-name="gui.toolbar.save_as" data-tip="gui.tip.save_as"></button>
     <span class="sep"></span>
     <label class="toggle" data-i18n-title="web.tip.live"><input type="checkbox" id="live" checked> Live</label>
-    <button id="btn-run" class="primary" data-i18n="gui.toolbar.run_full" data-i18n-title="web.tip.run"></button>
+    <button id="btn-run" class="primary icon" data-icon="play" data-name="gui.toolbar.run_full" data-tip="web.tip.run"></button>
     <span class="sep"></span>
-    <button id="btn-check" data-i18n="gui.toolbar.check" data-i18n-title="web.tip.check"></button>
-    <button id="btn-export" data-i18n="web.export.title" data-i18n-title="web.tip.export"></button>
+    <button id="btn-check" class="icon" data-icon="check" data-name="gui.toolbar.check" data-tip="web.tip.check"></button>
+    <button id="btn-export" class="icon" data-icon="export" data-name="web.export.title" data-tip="web.tip.export"></button>
     <span class="sep"></span>
-    <button id="btn-manual" data-i18n="gui.toolbar.manual" data-i18n-title="web.tip.manual"></button>
+    <button id="btn-manual" class="icon" data-icon="help" data-name="gui.toolbar.manual_name" data-tip="web.tip.manual"></button>
   </div>
   <div id="status" class="status" data-i18n="gui.status.ready"></div>
 </header>
@@ -34,7 +34,7 @@
     <div id="palette"></div>
   </section>
   <section>
-    <h3><span data-i18n="web.vars.title"></span> <button id="btn-addvar" class="mini" data-i18n-title="web.vars.add">+</button></h3>
+    <h3><span data-i18n="web.vars.title"></span> <button id="btn-addvar" class="mini icon" data-icon="add" data-tip="web.vars.add"></button></h3>
     <div id="vars"></div>
   </section>
   <footer class="credits">DataPipe <span id="ver"></span><br>Guido Cauli &lt;guido.cauli@gmail.com&gt;</footer>
@@ -46,7 +46,7 @@
     <div id="nodes"></div>
   </div>
   <div id="hint" class="hint hidden" data-i18n-html="web.canvas.hint"></div>
-  <div class="zoombox"><button id="zoom-out">−</button><span id="zoom-val">100%</span><button id="zoom-in">+</button><button id="zoom-fit" data-i18n-title="web.tip.fit">⤢</button></div>
+  <div class="zoombox"><button id="zoom-out" class="icon" data-icon="zoom_out" data-tip="gui.tip.zoom_out"></button><span id="zoom-val">100%</span><button id="zoom-in" class="icon" data-icon="zoom_in" data-tip="gui.tip.zoom_in"></button><button id="zoom-fit" class="icon" data-icon="fit" data-tip="web.tip.fit"></button></div>
 </main>
 
 <aside id="inspector"></aside>

@@ -17,7 +17,7 @@ Una pipeline si salva come file `.pipe.yaml` leggibile, che si può versionare c
 - **Windows**: esegui `datapipe-windows-setup.exe`. Puoi scegliere il collegamento sul desktop, la voce nel PATH per la riga di comando e "Apri con" per i file `.yaml`. DataPipe si disinstalla da Impostazioni → App.
 - **macOS**: apri `datapipe-macos.dmg` e trascina DataPipe in Applicazioni. La prima volta usa clic destro → Apri, perché l'app non è notarizzata.
 
-Dopo l'installazione DataPipe è nel menu delle applicazioni. Su Linux i file `.pipe.yaml` si aprono in DataPipe con un doppio clic. I programmi usati dai nodi (grep, python…) sono quelli installati nel sistema: DataPipe non li include.
+Dopo l'installazione DataPipe è nel menu delle applicazioni, con la sua icona. Su Linux anche il binario del pacchetto portabile, avviato senza installarlo, registra al primo avvio la voce del menu e l'icona per l'utente (in `~/.local/share`); la voce segue il programma se viene spostato e lascia il posto a quella del pacchetto se lo si installa. `DATAPIPE_NO_DESKTOP_ENTRY=1` disattiva la registrazione. Su Linux i file `.pipe.yaml` si aprono in DataPipe con un doppio clic. I programmi usati dai nodi (grep, python…) sono quelli installati nel sistema: DataPipe non li include.
 
 ## Primi passi
 
@@ -34,9 +34,9 @@ Per cominciare in fretta: **Importa** trasforma un comando di shell con pipe, co
 
 ## La finestra
 
-- **Barra degli strumenti**: comandi sui file, annulla/ripeti, **Live**, **Run completo**, **Stop**, Importa, Controlla, Export, Pianifica, Storico e questo manuale. Passando con il mouse su un pulsante compare la sua descrizione.
+- **Barra degli strumenti**: icone per Nuova, Apri, Salva, Salva come, annulla/ripeti, **Live**, **Run completo** (▶), **Stop**, Importa, Controlla, Export, Pianifica, Storico e questo manuale (?). Passando con il mouse su un'icona compaiono il nome del comando e la sua descrizione.
 - **Pannello sinistro**: la palette dei nodi, i **modelli** di nodo (comandi già pronti, con ricerca) e le **variabili** della pipeline.
-- **Canvas**: i nodi e i collegamenti. Trascina lo sfondo per spostare la vista, usa la rotella per lo zoom, **Adatta** per vedere tutto.
+- **Canvas**: i nodi e i collegamenti. Trascina lo sfondo per spostare la vista, usa la rotella per lo zoom e le icone in basso a destra per zoom e adattamento.
 - **Ispettore** (a destra): le impostazioni del nodo selezionato; senza nodi selezionati, le impostazioni della pipeline. Le icone **i** accanto ai campi li spiegano quando ci passi sopra con il mouse.
 - **Anteprima** (in basso): l'output del nodo selezionato, con le schede Output, Testo, Errori, Confronto e Dettagli.
 

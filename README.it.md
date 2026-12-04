@@ -148,6 +148,8 @@ I log `auth-esempio.log` e `auth-sample.log` contengono dati sintetici.
 
 Per eseguire i binari bastano le librerie grafiche di sistema (OpenGL, X11 o Wayland), normalmente già presenti in un desktop.
 
+Voce del menu e icona: i pacchetti e `install.sh` installano `it.guidocauli.datapipe.desktop` e le icone nel tema hicolor. Il binario del pacchetto portabile, avviato senza installarlo, le registra per l'utente in `~/.local/share` al primo avvio (si disattiva con `DATAPIPE_NO_DESKTOP_ENTRY=1`).
+
 Pacchetti per **compilare** la GUI nativa:
 
 - **Debian / Ubuntu**: `sudo apt install golang gcc libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols`

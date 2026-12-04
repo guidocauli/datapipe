@@ -44,7 +44,7 @@ textarea { font-family: var(--mono); font-size: 12px; resize: vertical; min-heig
 
 #topbar { grid-area: top; display: flex; align-items: center; gap: 16px; padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--border); }
 .brand { font-weight: 600; font-size: 15px; white-space: nowrap; }
-.brand .logo { color: var(--accent); }
+.brand .logo { width: 20px; height: 20px; vertical-align: -4px; }
 .docname { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 6px; }
 .tools { display: flex; align-items: center; gap: 6px; flex: 1; }
 .sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
@@ -169,3 +169,9 @@ h3 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing
 .chk { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; cursor: pointer; }
 .chk input { width: auto; }
 .modal:has(.gxrow) { width: min(900px, 94vw); }
+
+button.icon { display: inline-flex; align-items: center; justify-content: center; padding: 4px 6px; }
+button.icon svg { width: 20px; height: 20px; fill: currentColor; }
+button.mini.icon { padding: 0 2px; }
+button.mini.icon svg { width: 16px; height: 16px; }
+.zoombox button.icon svg { width: 18px; height: 18px; }

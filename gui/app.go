@@ -24,6 +24,7 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/guidocauli/datapipe/engine"
@@ -98,6 +99,7 @@ type App struct {
 
 // Run avvia l'interfaccia nativa; initial è un file .pipe.yaml opzionale.
 func Run(version, initial string) error {
+	setupDesktop() // Linux: voce del menu e icone, prima di aprire la finestra
 	a := newApp(app.NewWithID("it.guidocauli.datapipe"), version)
 	a.win.SetCloseIntercept(func() {
 		if !a.dirty {
@@ -184,36 +186,36 @@ func (a *App) build() {
 	coreLbl.Importance = widget.LowImportance
 	a.startCoreMeter(coreLbl)
 
-	runBtn := tipButton(i18n.T("gui.toolbar.run_full"), i18n.T("gui.tip.run_full"), a.fullRun)
+	runBtn := iconButton(theme.MediaPlayIcon(), "gui.toolbar.run_full", "gui.tip.run_full", a.fullRun)
 	runBtn.Importance = widget.HighImportance
-	a.stopBtn = tipButton(i18n.T("gui.toolbar.stop"), i18n.T("gui.tip.stop"), a.stopRun)
+	a.stopBtn = iconButton(theme.MediaStopIcon(), "gui.toolbar.stop", "gui.tip.stop", a.stopRun)
 	a.stopBtn.Disable()
-	a.undoBtn = tipButton("↶", i18n.T("gui.tip.undo"), a.doUndo)
-	a.redoBtn = tipButton("↷", i18n.T("gui.tip.redo"), a.doRedo)
+	a.undoBtn = iconButton(theme.ContentUndoIcon(), "", "gui.tip.undo", a.doUndo)
+	a.redoBtn = iconButton(theme.ContentRedoIcon(), "", "gui.tip.redo", a.doRedo)
 	a.undoBtn.Disable()
 	a.redoBtn.Disable()
-	a.errBtn = tipButton(i18n.T("gui.toolbar.goto_error"), i18n.T("gui.tip.goto_error"), a.goToError)
+	a.errBtn = iconButton(theme.ErrorIcon(), "gui.toolbar.goto_error", "gui.tip.goto_error", a.goToError)
 	a.errBtn.Importance = widget.DangerImportance
 	a.errBtn.Hide()
 	a.toolRight = container.NewHBox(a.errBtn, coreLbl)
 	toolbar := container.NewBorder(nil, nil,
 		container.NewHBox(
 			title("DataPipe"),
-			tipButton(i18n.T("gui.toolbar.new"), i18n.T("gui.tip.new"), a.newPipeline),
-			tipButton(i18n.T("gui.toolbar.open"), i18n.T("gui.tip.open"), a.openDialog),
-			tipButton(i18n.T("gui.toolbar.save"), i18n.T("gui.tip.save"), func() { a.save(false) }),
-			tipButton(i18n.T("gui.toolbar.save_as"), i18n.T("gui.tip.save_as"), func() { a.save(true) }),
+			iconButton(theme.DocumentCreateIcon(), "gui.toolbar.new", "gui.tip.new", a.newPipeline),
+			iconButton(theme.FolderOpenIcon(), "gui.toolbar.open", "gui.tip.open", a.openDialog),
+			iconButton(theme.DocumentSaveIcon(), "gui.toolbar.save", "gui.tip.save", func() { a.save(false) }),
+			iconButton(iconSaveAs, "gui.toolbar.save_as", "gui.tip.save_as", func() { a.save(true) }),
 			a.undoBtn, a.redoBtn,
 			widget.NewSeparator(),
 			a.live, runBtn, a.stopBtn,
 			widget.NewSeparator(),
-			tipButton(i18n.T("gui.toolbar.import"), i18n.T("gui.tip.import"), a.importDialog),
-			tipButton(i18n.T("gui.toolbar.check"), i18n.T("gui.tip.check"), a.check),
-			tipButton(i18n.T("gui.toolbar.export"), i18n.T("gui.tip.export"), a.exportDialog),
-			tipButton(i18n.T("gui.toolbar.schedule"), i18n.T("gui.tip.schedule"), a.scheduleDialog),
-			tipButton(i18n.T("gui.toolbar.history"), i18n.T("gui.tip.history"), a.historyDialog),
+			iconButton(iconTerminal, "gui.toolbar.import", "gui.tip.import", a.importDialog),
+			iconButton(iconCheck, "gui.toolbar.check", "gui.tip.check", a.check),
+			iconButton(iconExport, "gui.toolbar.export", "gui.tip.export", a.exportDialog),
+			iconButton(iconSchedule, "gui.toolbar.schedule", "gui.tip.schedule", a.scheduleDialog),
+			iconButton(theme.HistoryIcon(), "gui.toolbar.history", "gui.tip.history", a.historyDialog),
 			widget.NewSeparator(),
-			tipButton(i18n.T("gui.toolbar.manual"), i18n.T("gui.tip.manual"), a.showManual),
+			iconButton(theme.HelpIcon(), "gui.toolbar.manual_name", "gui.tip.manual", a.showManual),
 		), a.toolRight, a.status)
 
 	a.toolbar = toolbar
@@ -237,7 +239,7 @@ func (a *App) build() {
 		tplSearch,
 		a.tplBox,
 		widget.NewSeparator(),
-		container.NewBorder(nil, nil, sectionTitle(i18n.T("gui.section.vars")), tipButton("+", i18n.T("gui.tip.add_var"), a.addVar)),
+		container.NewBorder(nil, nil, sectionTitle(i18n.T("gui.section.vars")), iconButton(theme.ContentAddIcon(), "", "gui.tip.add_var", a.addVar)),
 		a.varsBox,
 		widget.NewSeparator(),
 		credits(a.Version),
@@ -247,10 +249,10 @@ func (a *App) build() {
 
 	// Canvas con zoom.
 	zoom := container.NewHBox(
-		tipButton("−", i18n.T("gui.tip.zoom_out"), func() { a.graph.zoomCenter(1 / 1.2) }),
+		iconButton(theme.ZoomOutIcon(), "", "gui.tip.zoom_out", func() { a.graph.zoomCenter(1 / 1.2) }),
 		a.zoomLbl,
-		tipButton("+", i18n.T("gui.tip.zoom_in"), func() { a.graph.zoomCenter(1.2) }),
-		tipButton(i18n.T("gui.toolbar.fit"), i18n.T("gui.tip.fit"), func() { a.graph.fit() }),
+		iconButton(theme.ZoomInIcon(), "", "gui.tip.zoom_in", func() { a.graph.zoomCenter(1.2) }),
+		iconButton(theme.ZoomFitIcon(), "", "gui.tip.fit", func() { a.graph.fit() }),
 	)
 	graphArea := container.NewBorder(nil, container.NewBorder(nil, nil, nil, zoom), nil, nil, clipped(a.graph))
 
@@ -318,7 +320,9 @@ func (a *App) load(p *engine.Pipeline, path string) {
 	a.renderInspector()
 	a.pv.update()
 	a.graph.Refresh()
+	a.bg.Add(1)
 	go func() {
+		defer a.bg.Done()
 		time.Sleep(60 * time.Millisecond)
 		fyne.Do(a.graph.fit)
 	}()

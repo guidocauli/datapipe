@@ -17,7 +17,7 @@ A pipeline is saved as a readable `.pipe.yaml` file, which can be versioned with
 - **Windows**: run `datapipe-windows-setup.exe`. You can choose a desktop shortcut, the PATH entry for the command line and "Open with" for `.yaml` files. DataPipe is uninstalled from Settings → Apps.
 - **macOS**: open `datapipe-macos.dmg` and drag DataPipe to Applications. The first time, right click → Open, because the app is not notarised.
 
-After installing, DataPipe is in the applications menu. On Linux, `.pipe.yaml` files open in DataPipe with a double click. The programs used by the nodes (grep, python…) are those installed on the system: DataPipe does not include them.
+After installing, DataPipe is in the applications menu, with its icon. On Linux the binary of the portable package, started without installing it, also registers the menu entry and the icon for the user on first start (in `~/.local/share`); the entry follows the program if it is moved and gives way to the package's one if the package is installed. `DATAPIPE_NO_DESKTOP_ENTRY=1` turns this off. On Linux, `.pipe.yaml` files open in DataPipe with a double click. The programs used by the nodes (grep, python…) are those installed on the system: DataPipe does not include them.
 
 ## First steps
 
@@ -34,9 +34,9 @@ A quick way to start: **Import** turns a shell command with pipes, such as `cat 
 
 ## The window
 
-- **Toolbar**: file commands, undo/redo, **Live**, **Full run**, **Stop**, Import, Check, Export, Schedule, History and this manual. Hover over a button to see what it does.
+- **Toolbar**: icons for New, Open, Save, Save as, undo/redo, **Live**, **Full run** (▶), **Stop**, Import, Check, Export, Schedule, History and this manual (?). Hover over an icon to see the name of the command and what it does.
 - **Left panel**: the node palette, the node **templates** (ready-made commands, searchable) and the pipeline **variables**.
-- **Canvas**: the nodes and their connections. Drag the background to move the view, use the mouse wheel to zoom, **Fit** to see everything.
+- **Canvas**: the nodes and their connections. Drag the background to move the view, use the mouse wheel to zoom and the icons at the bottom right to zoom and fit the view.
 - **Inspector** (right): the settings of the selected node; with no node selected, the settings of the pipeline. The **i** icons next to the fields explain them when you hover over them.
 - **Preview** (bottom): the output of the selected node, with the tabs Output, Text, Errors, Compare and Details.
 

@@ -705,6 +705,7 @@
  "gui.toolbar.import": "Importa",
  "gui.toolbar.live": "Live",
  "gui.toolbar.manual": "?",
+ "gui.toolbar.manual_name": "Manuale d'uso",
  "gui.toolbar.new": "Nuova",
  "gui.toolbar.open": "Apri",
  "gui.toolbar.run_full": "▶ Run completo",

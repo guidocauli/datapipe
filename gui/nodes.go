@@ -257,9 +257,10 @@ func styledText(s string, size float32, col color.Color, st fyne.TextStyle) *can
 }
 
 func title(s string) fyne.CanvasObject {
-	return container.NewHBox(
-		styledText("⟿", 16, colAccent, fyne.TextStyle{Bold: true}),
-		styledText(s, 15, colText, fyne.TextStyle{Bold: true}))
+	logo := canvas.NewImageFromResource(appIconSmall)
+	logo.FillMode = canvas.ImageFillContain
+	logo.SetMinSize(fyne.NewSize(22, 22))
+	return container.NewHBox(container.NewCenter(logo), styledText(s, 15, colText, fyne.TextStyle{Bold: true}))
 }
 
 func sectionTitle(s string) fyne.CanvasObject {

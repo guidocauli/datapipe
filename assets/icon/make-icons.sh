@@ -18,6 +18,8 @@ imgs = [Image.open(f"png/datapipe-{s}.png").convert("RGBA") for s in sizes]
 imgs[-1].save("datapipe.ico", sizes=[(s, s) for s in sizes], append_images=imgs[:-1])
 Image.open("png/datapipe-1024.png").convert("RGBA").save("datapipe.icns")
 PY
-cp png/datapipe-256.png ../../gui/icon.png
+mkdir -p ../../gui/icons
+for s in 16 24 32 48 64 128 256; do cp "png/datapipe-$s.png" ../../gui/icons/; done
+cp datapipe.svg ../../gui/icons/
 cp png/datapipe-64.png ../../web/static/favicon.png
 echo "icone generate in $(pwd)"
