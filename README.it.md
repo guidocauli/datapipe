@@ -1,6 +1,6 @@
 # DataPipe
 
-**DataPipe 2026.12.3 — Guido Cauli <guido.cauli@gmail.com>**
+**DataPipe 2026.12.4 — Guido Cauli <guido.cauli@gmail.com>**
 
 *[Read in English](README.md)*
 
@@ -12,16 +12,16 @@ L'interfaccia è disponibile in **italiano** e in **inglese**, con un manuale d'
 
 | Sistema | File | Come |
 | --- | --- | --- |
-| Debian, Ubuntu | `datapipe_2026.12.3-1_amd64.deb` (o `arm64`) | `sudo apt install ./datapipe_2026.12.3-1_amd64.deb` |
-| RHEL, AlmaLinux, Fedora | `datapipe-2026.12.3-1.x86_64.rpm` (o `aarch64`) | `sudo dnf install ./datapipe-2026.12.3-1.x86_64.rpm` |
-| Arch Linux | `datapipe-2026.12.3-1-x86_64.pkg.tar.zst` (o `aarch64`) | `sudo pacman -U datapipe-2026.12.3-1-x86_64.pkg.tar.zst` |
+| Debian, Ubuntu | `datapipe_2026.12.4-1_amd64.deb` (o `arm64`) | `sudo apt install ./datapipe_2026.12.4-1_amd64.deb` |
+| RHEL, AlmaLinux, Fedora | `datapipe-2026.12.4-1.x86_64.rpm` (o `aarch64`) | `sudo dnf install ./datapipe-2026.12.4-1.x86_64.rpm` |
+| Arch Linux | `datapipe-2026.12.4-1-x86_64.pkg.tar.zst` (o `aarch64`) | `sudo pacman -U datapipe-2026.12.4-1-x86_64.pkg.tar.zst` |
 | Qualsiasi Linux | `datapipe-linux.tar.gz` | estrai e lancia `./install.sh` (per l'utente, in `~/.local`) o `sudo ./install.sh --system` (in `/usr/local`); `--uninstall` lo rimuove |
 | Windows | `datapipe-windows-setup.exe` | eseguilo; a scelta collegamento sul desktop, voce nel PATH e "Apri con" per i file `.yaml`; si disinstalla da Impostazioni → App |
 | macOS | `datapipe-macos.dmg` | aprilo e trascina DataPipe in Applicazioni; la prima volta clic destro → Apri (l'app non è notarizzata) |
 
 Ogni installer aggiunge DataPipe al menu delle applicazioni con la sua icona. Su Linux la voce `.desktop` registra anche i file `.pipe.yaml`, che si aprono in DataPipe con un doppio clic.
 
-Pacchetti portabili, da usare senza installare: `datapipe-linux.tar.gz`, `datapipe-windows.zip`, `datapipe-macos.zip` (CLI ed editor nel browser) e `datapipe-macos-app.zip` (l'app), con una cartella per architettura. `datapipe-2026.12.3-bin.tar.gz` contiene tutti i pacchetti, `datapipe-2026.12.3-src.tar.gz` i sorgenti.
+Pacchetti portabili, da usare senza installare: `datapipe-linux.tar.gz`, `datapipe-windows.zip`, `datapipe-macos.zip` (CLI ed editor nel browser) e `datapipe-macos-app.zip` (l'app), con una cartella per architettura. `datapipe-2026.12.4-bin.tar.gz` contiene tutti i pacchetti, `datapipe-2026.12.4-src.tar.gz` i sorgenti.
 
 ## Avvio
 
@@ -209,7 +209,7 @@ go test ./...
 Il workflow `release` (`.github/workflows/release.yml`) parte al push di un tag `v*`, anche quando la release si crea dal sito di GitHub. Controlla che il tag corrisponda alla versione in `main.go`, esegue i test e `build.sh` su Ubuntu, crea la release se manca (note da `.github/release-notes/<tag>.md`, altrimenti generate) e allega i pacchetti Linux e Windows, gli installer e l'archivio complessivo. Un secondo job compila l'app macOS e il `.dmg` su un runner Mac; con la variabile di repository `BUILD_MACOS=false` si salta. Da *Actions → release → Run workflow* si avvia a mano per un tag esistente, o senza tag per avere solo gli artifact.
 
 ```sh
-git tag v2026.12.3 && git push origin v2026.12.3
+git tag v2026.12.4 && git push origin v2026.12.4
 ```
 
 ## Limiti noti
