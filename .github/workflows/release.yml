@@ -108,8 +108,9 @@ jobs:
             # se il tag non esiste ancora nasce qui, sul commit compilato
             gh release create "$TAG" --target "$(git rev-parse HEAD)" --title "DataPipe $VERSION" "${how[@]}"
           fi
+          git archive --prefix="datapipe-$VERSION/" -o "dist/datapipe-$VERSION-src.tar.gz" HEAD
           cd dist
-          gh release upload "$TAG" --clobber \
+          gh release upload "$TAG" --clobber "datapipe-$VERSION-src.tar.gz" \
             datapipe-linux.tar.gz datapipe-windows.zip datapipe-windows-setup.exe datapipe-macos.zip \
             *.deb *.rpm *.pkg.tar.zst "datapipe-$VERSION-bin.tar.gz"
 

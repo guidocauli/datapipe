@@ -1,6 +1,6 @@
 ; DataPipe — Guido Cauli <guido.cauli@gmail.com>
 ; Installer per Windows (NSIS 3). Compilazione:
-;   makensis -DVERSION=2026.12.0 -DSRCDIR=<cartella con i file> -DOUTFILE=<setup.exe> datapipe.nsi
+;   makensis -DVERSION=2026.12.1 -DSRCDIR=<cartella con i file> -DOUTFILE=<setup.exe> datapipe.nsi
 ; SRCDIR contiene datapipe.exe, datapipe-gui.exe, datapipe.ico, README.md,
 ; README.it.md, MANUAL.md, MANUALE.md ed examples\.
 
