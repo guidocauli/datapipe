@@ -1,11 +1,11 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Modalità streaming: nel run completo una catena lineare di comandi locali
 // gira come una pipe di sistema, senza conservare i dati intermedi.
 package engine
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"context"
 	"errors"
@@ -201,7 +201,7 @@ func (r *Runner) execChain(ctx context.Context, chain []*Node, in *Packet, sampl
 	for i, n := range chain {
 		cp := &chainProc{n: n, stderr: &spoolWriter{max: 4 << 20}, cap: &headWriter{}}
 		procs[i] = cp
-		tmp, err := os.MkdirTemp("", "datapipe-"+n.ID+"-")
+		tmp, err := os.MkdirTemp("", "pipenode-"+n.ID+"-")
 		if err != nil {
 			startErr = err
 			break

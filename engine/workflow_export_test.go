@@ -1,6 +1,6 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 // Test degli export Nextflow e CWL: struttura sempre, esecuzione reale
-// con nextflow/cwltool solo se richiesta (DATAPIPE_TEST_NEXTFLOW, DATAPIPE_TEST_CWL).
+// con nextflow/cwltool solo se richiesta (PNS_TEST_NEXTFLOW, PNS_TEST_CWL).
 
 package engine
 
@@ -66,13 +66,13 @@ func TestExportNextflow(t *testing.T) {
 				t.Errorf("%s: il processo del nodo %s non esegue il suo passo", name, n.ID)
 			}
 		}
-		if os.Getenv("DATAPIPE_TEST_NEXTFLOW") == "" {
+		if os.Getenv("PNS_TEST_NEXTFLOW") == "" {
 			continue
 		}
 		if _, err := exec.LookPath("nextflow"); err != nil {
 			t.Skip("nextflow non disponibile")
 		}
-		withDataPipeBinary(t)
+		withPipeNodeBinary(t)
 		outs := run(t, p, Options{Mode: ModeFull, RunEffects: true})
 		out := t.TempDir()
 		if err := WriteSteps(files, out); err != nil {
@@ -83,7 +83,7 @@ func TestExportNextflow(t *testing.T) {
 		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s: nextflow: %v\n%s", name, err, b)
 		}
-		compareWork(t, name, p, outs, filepath.Join(out, "work-datapipe"))
+		compareWork(t, name, p, outs, filepath.Join(out, "work-pipenode"))
 	}
 }
 
@@ -102,18 +102,18 @@ func compareWork(t *testing.T, name string, p *Pipeline, outs map[string]*Outcom
 	}
 }
 
-// withDataPipeBinary compila datapipe e lo mette nel PATH: i passi dei nodi
+// withPipeNodeBinary compila pipenode e lo mette nel PATH: i passi dei nodi
 // "for each" e delle sotto-pipeline lo richiamano.
 var dpBin string
 
-func withDataPipeBinary(t *testing.T) {
+func withPipeNodeBinary(t *testing.T) {
 	t.Helper()
 	if dpBin == "" {
 		d, err := os.MkdirTemp("", "dpbin")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if b, err := exec.Command("go", "build", "-o", filepath.Join(d, "datapipe"), "..").CombinedOutput(); err != nil {
+		if b, err := exec.Command("go", "build", "-o", filepath.Join(d, "pipenode"), "..").CombinedOutput(); err != nil {
 			t.Fatalf("go build: %v\n%s", err, b)
 		}
 		dpBin = d
@@ -164,7 +164,7 @@ func TestExportCWL(t *testing.T) {
 		if err := yaml.Unmarshal([]byte(files["inputs.yml"]), &job); err != nil {
 			t.Errorf("%s: inputs.yml: %v", name, err)
 		}
-		if os.Getenv("DATAPIPE_TEST_CWL") == "" {
+		if os.Getenv("PNS_TEST_CWL") == "" {
 			continue
 		}
 		if _, err := exec.LookPath("cwltool"); err != nil {

@@ -1,6 +1,6 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Punti di estensione dell'ispettore e dell'anteprima (riempiti dai blocchi successivi).
 package gui
@@ -8,7 +8,7 @@ package gui
 import (
 	"fyne.io/fyne/v2"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 func (a *App) extraInspector(box *fyne.Container, n *engine.Node) { a.freezeButtons(box, n) }

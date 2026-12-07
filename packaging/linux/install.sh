@@ -1,7 +1,7 @@
 #!/bin/sh
-# DataPipe — Guido Cauli <guido.cauli@gmail.com>
+# PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 #
-# Installa DataPipe dal pacchetto Linux: programma, icone, voce nel menu
+# Installa PipeNode Studio dal pacchetto Linux: programma, icone, voce nel menu
 # delle applicazioni (.desktop) e tipo di file per i .pipe.yaml.
 #
 #   ./install.sh               per l'utente (~/.local), o per tutti se eseguito da root (/usr/local)
@@ -42,13 +42,14 @@ case "$(uname -m)" in
   *) echo "architettura non supportata: $(uname -m)" >&2; exit 1 ;;
 esac
 
-files="$bindir/datapipe
-$share/applications/it.guidocauli.datapipe.desktop
-$share/mime/packages/datapipe.xml
-$share/icons/hicolor/scalable/apps/datapipe.svg"
+files="$bindir/pipenode
+$bindir/pns
+$share/applications/it.guidocauli.pns.desktop
+$share/mime/packages/pipenode.xml
+$share/icons/hicolor/scalable/apps/pipenode.svg"
 for s in 16 24 32 48 64 128 256 512; do
   files="$files
-$share/icons/hicolor/${s}x${s}/apps/datapipe.png"
+$share/icons/hicolor/${s}x${s}/apps/pipenode.png"
 done
 
 refresh() {
@@ -60,30 +61,43 @@ refresh() {
 
 if [ "$uninstall" = 1 ]; then
   echo "$files" | while IFS= read -r f; do
-    [ -e "$f" ] && rm -f "$f" && echo "rimosso $f"
+    if [ -e "$f" ] || [ -L "$f" ]; then rm -f "$f" && echo "rimosso $f"; fi
   done
   refresh
-  echo "DataPipe disinstallato."
+  echo "PipeNode Studio disinstallato."
   exit 0
 fi
 
-src="$here/$arch/datapipe"
+src="$here/$arch/pipenode"
 [ -x "$src" ] || { echo "binario non trovato: $src" >&2; exit 1; }
 install -d "$bindir" "$share/applications" "$share/mime/packages" "$share/icons/hicolor/scalable/apps"
-install -m 755 "$src" "$bindir/datapipe"
+install -m 755 "$src" "$bindir/pipenode"
+ln -sf pipenode "$bindir/pns" # scorciatoia
+# installazione precedente con il nome DataPipe: si rimuove
+old="$bindir/datapipe
+$share/applications/it.guidocauli.datapipe.desktop
+$share/mime/packages/datapipe.xml
+$share/icons/hicolor/scalable/apps/datapipe.svg"
+for s in 16 24 32 48 64 128 256 512; do
+  old="$old
+$share/icons/hicolor/${s}x${s}/apps/datapipe.png"
+done
+echo "$old" | while IFS= read -r f; do
+  [ -e "$f" ] && rm -f "$f" && echo "rimosso $f (DataPipe, nome precedente)"
+done
 # Exec con il percorso completo: ~/.local/bin non sempre è nel PATH dell'ambiente grafico.
-sed "s#^Exec=datapipe#Exec=$bindir/datapipe#" "$here/share/applications/it.guidocauli.datapipe.desktop" > "$share/applications/it.guidocauli.datapipe.desktop"
-chmod 644 "$share/applications/it.guidocauli.datapipe.desktop"
-install -m 644 "$here/share/mime/packages/datapipe.xml" "$share/mime/packages/datapipe.xml"
-install -m 644 "$here/share/icons/hicolor/scalable/apps/datapipe.svg" "$share/icons/hicolor/scalable/apps/datapipe.svg"
+sed "s#^Exec=pipenode#Exec=$bindir/pipenode#" "$here/share/applications/it.guidocauli.pns.desktop" > "$share/applications/it.guidocauli.pns.desktop"
+chmod 644 "$share/applications/it.guidocauli.pns.desktop"
+install -m 644 "$here/share/mime/packages/pipenode.xml" "$share/mime/packages/pipenode.xml"
+install -m 644 "$here/share/icons/hicolor/scalable/apps/pipenode.svg" "$share/icons/hicolor/scalable/apps/pipenode.svg"
 for s in 16 24 32 48 64 128 256 512; do
   install -d "$share/icons/hicolor/${s}x${s}/apps"
-  install -m 644 "$here/share/icons/hicolor/${s}x${s}/apps/datapipe.png" "$share/icons/hicolor/${s}x${s}/apps/datapipe.png"
+  install -m 644 "$here/share/icons/hicolor/${s}x${s}/apps/pipenode.png" "$share/icons/hicolor/${s}x${s}/apps/pipenode.png"
 done
 refresh
 
-echo "DataPipe installato in $bindir/datapipe ($arch)."
-[ "$arch" = arm64 ] && echo "Nota: su arm64 DataPipe apre l'editor nel browser (la GUI nativa è solo amd64)."
+echo "PipeNode Studio installato in $bindir/pipenode ($arch)."
+[ "$arch" = arm64 ] && echo "Nota: su arm64 PipeNode Studio apre l'editor nel browser (la GUI nativa è solo amd64)."
 case ":$PATH:" in
   *":$bindir:"*) ;;
   *) echo "Per usarlo da terminale aggiungi $bindir al PATH." ;;

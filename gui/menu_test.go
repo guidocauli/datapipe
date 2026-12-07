@@ -14,8 +14,8 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/examples"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/examples"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 // Tutte le voci: etichetta su una riga e breve, icona, azione; nessun doppione.
@@ -153,7 +153,7 @@ func TestMenuTextAware(t *testing.T) {
 // Apri esempio: copia nella cartella dell'utente e apre la copia, fidata.
 func TestOpenExample(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DATAPIPE_EXAMPLES", dir)
+	t.Setenv("PNS_EXAMPLES", dir)
 	a, _ := loadExample(t, "accessi-falliti.pipe.yaml")
 	a.dirty = false
 	a.examplesDialog()
@@ -246,5 +246,25 @@ func TestFyneLang(t *testing.T) {
 	syncFyneLang()
 	if lang.L("Yes") != "Yes" || lang.L("Save") != "Save" {
 		t.Fatalf("inglese: %q", lang.L("Yes"))
+	}
+}
+
+// Le preferenze di DataPipe si copiano solo se PipeNode Studio non ne ha.
+func TestMigrateLegacyPrefs(t *testing.T) {
+	root := t.TempDir()
+	if migrateLegacyPrefs(root) {
+		t.Fatal("niente da copiare")
+	}
+	os.MkdirAll(filepath.Join(root, legacyAppID), 0o700)
+	os.WriteFile(filepath.Join(root, legacyAppID, "preferences.json"), []byte(`{"lingua":"en"}`), 0o600)
+	if !migrateLegacyPrefs(root) {
+		t.Fatal("preferenze non copiate")
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, appID, "preferences.json")); string(b) != `{"lingua":"en"}` {
+		t.Fatalf("copia: %s", b)
+	}
+	os.WriteFile(filepath.Join(root, appID, "preferences.json"), []byte(`{}`), 0o600)
+	if migrateLegacyPrefs(root) {
+		t.Fatal("preferenze nuove sovrascritte")
 	}
 }

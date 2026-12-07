@@ -1,10 +1,10 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Import di un one-liner di shell come catena di nodi.
 package engine
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"errors"
 	"fmt"

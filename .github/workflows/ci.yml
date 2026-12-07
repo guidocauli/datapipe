@@ -1,4 +1,4 @@
-# DataPipe — Guido Cauli
+# PipeNode Studio — Guido Cauli
 #
 # CI: a ogni push e pull request
 #   lint     gofmt, go vet per Linux, Windows e macOS, sintassi dell'editor web
@@ -54,7 +54,7 @@ jobs:
           pipx install cwltool >/dev/null
       - name: Motore (race detector)
         env:
-          DATAPIPE_TEST_CWL: "1"
+          PNS_TEST_CWL: "1"
         run: go test -race -count=1 ./engine/ ./i18n/ ./docs/... ./examples/
       - name: Interfaccia
         run: |
@@ -62,10 +62,10 @@ jobs:
           go test -count=1 ./gui/
       - name: Build
         run: |
-          go build -o /tmp/datapipe .
-          go build -tags nogui -o /tmp/datapipe-nogui .
-          /tmp/datapipe version
-          /tmp/datapipe check examples/en/failed-logins.pipe.yaml
+          go build -o /tmp/pipenode .
+          go build -tags nogui -o /tmp/pipenode-nogui .
+          /tmp/pipenode version
+          /tmp/pipenode check examples/en/failed-logins.pipe.yaml
 
   portable:
     strategy:
@@ -79,7 +79,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Build della CLI
-        run: go build -tags nogui -o datapipe-ci .
+        run: go build -tags nogui -o pipenode-ci .
       - name: Test indipendenti dalla shell
         # formato, parametri, versioni, moduli e confronto: niente programmi Unix
         run: |

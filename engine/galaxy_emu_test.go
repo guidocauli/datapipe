@@ -1,8 +1,8 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Emulatore locale dei workflow Galaxy: esegue i passi con gli stessi comandi
 // dei tool (bgruening/text_processing 9.11, param_value_from_file, pick_value)
-// e i wrapper generati, per confrontare il risultato con quello di DataPipe.
+// e i wrapper generati, per confrontare il risultato con quello di PipeNode Studio.
 package engine
 
 import (

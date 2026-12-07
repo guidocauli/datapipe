@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package engine
 
 import (
@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// expectedOutputs calcola con DataPipe gli output attesi del workflow.
+// expectedOutputs calcola con PipeNode Studio gli output attesi del workflow.
 func expectedOutputs(t *testing.T, p *Pipeline) map[string]string {
 	outs := run(t, p, Options{Mode: ModeFull})
 	from := map[string]string{}
@@ -60,7 +60,7 @@ func checkGalaxy(t *testing.T, p *Pipeline, opt GalaxyOptions, wantOK bool) *Gal
 	}
 	for k, w := range want {
 		if got[k] != w {
-			t.Errorf("%s: output %q\nGalaxy:   %q\nDataPipe: %q\n%s", p.Name, k, got[k], w, ex.Workflow)
+			t.Errorf("%s: output %q\nGalaxy:   %q\nPipeNode Studio: %q\n%s", p.Name, k, got[k], w, ex.Workflow)
 		}
 	}
 	return ex

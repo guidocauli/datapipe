@@ -1,11 +1,11 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Output congelati: un nodo congelato restituisce i dati salvati senza rieseguire.
 package engine
 
 import (
 	"errors"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"encoding/json"
 	"os"
@@ -24,7 +24,7 @@ type FrozenMeta struct {
 
 // FrozenPath è il file predefinito per i dati congelati di un nodo.
 func FrozenPath(nodeID string) string {
-	return filepath.Join(".datapipe", "frozen", nodeID+".out")
+	return filepath.Join(".pipenode", "frozen", nodeID+".out")
 }
 
 // Freeze salva le uscite di oc per il nodo n nella cartella della pipeline e lo

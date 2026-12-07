@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Ripresa dei run interrotti. Nel run completo il risultato di ogni nodo
 // riuscito si salva nel checkpoint della pipeline; se il run si ferma (errore,
@@ -29,7 +29,7 @@ type Checkpoint struct {
 }
 
 // CheckpointDir è la cartella del checkpoint di un file di pipeline, nella
-// cache utente (~/.cache/datapipe/checkpoints/<impronta del percorso>).
+// cache utente (~/.cache/pipenode/checkpoints/<impronta del percorso>).
 func CheckpointDir(pipelinePath string) (string, error) {
 	d, err := os.UserCacheDir()
 	if err != nil {
@@ -39,7 +39,7 @@ func CheckpointDir(pipelinePath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(d, "datapipe", "checkpoints", hashString(abs)[:24]), nil
+	return filepath.Join(AppDir(d), "checkpoints", hashString(abs)[:24]), nil
 }
 
 // OpenCheckpoint apre (o crea) il checkpoint di un file di pipeline.

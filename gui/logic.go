@@ -1,6 +1,6 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Ispettore delle porte logiche e delle sorgenti di input (file, testo,
 // comando, stream).
@@ -15,8 +15,8 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/engine"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/engine"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 func maxInt(a, b int) int {

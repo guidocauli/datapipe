@@ -2,7 +2,7 @@ package engine
 
 import (
 	"context"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 	"os"
 	"testing"
 )

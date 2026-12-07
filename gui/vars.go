@@ -1,12 +1,12 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Pannello variabili: valori, cursori, limiti.
 package gui
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"fmt"
 	"regexp"
@@ -20,7 +20,7 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 var varName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)

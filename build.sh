@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# DataPipe — Guido Cauli <guido.cauli@gmail.com>
+# PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 # Compila i binari e li impacchetta in dist/: un pacchetto per sistema
 # (.tar.gz per Linux, .zip per Windows e macOS), senza versione nel nome,
-# poi riuniti in datapipe-<versione>-bin.tar.gz.
+# poi riuniti in pipenode-<versione>-bin.tar.gz.
 #
 # GUI nativa (Fyne, richiede CGO):
 #   linux/amd64   zig cc con glibc 2.28 come obiettivo, se disponibile (zig nel PATH
@@ -16,9 +16,9 @@
 # Installer (facoltativi, creati se gli strumenti ci sono):
 #   Linux    install.sh nel pacchetto; .deb, .rpm e Arch con nfpm
 #            (go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest)
-#   Windows  datapipe-windows-setup.exe con NSIS (makensis); icona e versione
+#   Windows  pipenode-windows-setup.exe con NSIS (makensis); icona e versione
 #            dell'eseguibile con go-winres (go install github.com/tc-hib/go-winres@latest)
-#   macOS    DataPipe.app e .dmg dalla GitHub Action (packaging/macos/make-app.sh)
+#   macOS    PipeNode Studio.app e .dmg dalla GitHub Action (packaging/macos/make-app.sh)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -72,11 +72,11 @@ docs_to() { # cartella: licenza, README, manuali (Markdown e PDF) ed esempi
   cp LICENSE README.md README.it.md "$1/"
   cp docs/manual/en.md "$1/MANUAL.md"
   cp docs/manual/it.md "$1/MANUALE.md"
-  if [ -f "$PDFDIR/DataPipe-manual.pdf" ]; then
-    cp "$PDFDIR/DataPipe-manual.pdf" "$PDFDIR/DataPipe-manuale.pdf" "$1/"
+  if [ -f "$PDFDIR/PipeNodeStudio-manual.pdf" ]; then
+    cp "$PDFDIR/PipeNodeStudio-manual.pdf" "$PDFDIR/PipeNodeStudio-manuale.pdf" "$1/"
   fi
   cp -r examples "$1/"
-  rm -rf "$1"/examples/*/*/results "$1"/examples/*/*/.datapipe "$1"/examples/*/results "$1"/examples/*/.datapipe
+  rm -rf "$1"/examples/*/*/results "$1"/examples/*/*/.pipenode "$1"/examples/*/results "$1"/examples/*/.pipenode
   rm -f "$1"/examples/*.go "$1"/examples/generate.py
 }
 
@@ -99,27 +99,27 @@ fi
 # linuxshare DEST: menu (.desktop), tipo di file e icone per Linux.
 linuxshare() {
   local d=$1
-  install -Dm644 packaging/linux/it.guidocauli.datapipe.desktop "$d/applications/it.guidocauli.datapipe.desktop"
-  install -Dm644 packaging/linux/datapipe-mime.xml "$d/mime/packages/datapipe.xml"
-  install -Dm644 assets/icon/datapipe.svg "$d/icons/hicolor/scalable/apps/datapipe.svg"
+  install -Dm644 packaging/linux/it.guidocauli.pns.desktop "$d/applications/it.guidocauli.pns.desktop"
+  install -Dm644 packaging/linux/pipenode-mime.xml "$d/mime/packages/pipenode.xml"
+  install -Dm644 assets/icon/pipenode.svg "$d/icons/hicolor/scalable/apps/pipenode.svg"
   for s in 16 24 32 48 64 128 256 512; do
-    install -Dm644 "assets/icon/png/datapipe-$s.png" "$d/icons/hicolor/${s}x${s}/apps/datapipe.png"
+    install -Dm644 "assets/icon/png/pipenode-$s.png" "$d/icons/hicolor/${s}x${s}/apps/pipenode.png"
   done
 }
 
 # Linux: amd64 con GUI, arm64 senza GUI nativa; install.sh installa menu e icone.
-mkdir -p "$OUT/datapipe-linux/amd64" "$OUT/datapipe-linux/arm64"
-build linux amd64 1 "$OUT/datapipe-linux/amd64/datapipe"
-build linux arm64 0 "$OUT/datapipe-linux/arm64/datapipe"
-linuxshare "$OUT/datapipe-linux/share"
-install -m755 packaging/linux/install.sh "$OUT/datapipe-linux/install.sh"
+mkdir -p "$OUT/pipenode-linux/amd64" "$OUT/pipenode-linux/arm64"
+build linux amd64 1 "$OUT/pipenode-linux/amd64/pipenode"
+build linux arm64 0 "$OUT/pipenode-linux/arm64/pipenode"
+linuxshare "$OUT/pipenode-linux/share"
+install -m755 packaging/linux/install.sh "$OUT/pipenode-linux/install.sh"
 
 # Pacchetti .deb, .rpm e Arch (nfpm), se disponibile.
 NFPM=$(command -v nfpm || { [ -x "$HOME/go/bin/nfpm" ] && echo "$HOME/go/bin/nfpm"; } || true)
 if [ -n "$NFPM" ]; then
   for arch in amd64 arm64; do
     stage=$(mktemp -d)
-    cp "$OUT/datapipe-linux/$arch/datapipe" "$stage/datapipe"
+    cp "$OUT/pipenode-linux/$arch/pipenode" "$stage/pipenode"
     linuxshare "$stage/share"
     mkdir -p "$stage/doc"
     docs_to "$stage/doc"
@@ -131,44 +131,44 @@ if [ -n "$NFPM" ]; then
   done
   echo "pacchetti .deb, .rpm e Arch creati"
 fi
-pkg datapipe-linux
+pkg pipenode-linux
 
 # Windows: amd64 con GUI (console + finestra), arm64 senza GUI nativa.
-mkdir -p "$OUT/datapipe-windows/amd64" "$OUT/datapipe-windows/arm64"
+mkdir -p "$OUT/pipenode-windows/amd64" "$OUT/pipenode-windows/arm64"
 if command -v x86_64-w64-mingw32-gcc >/dev/null; then
-  build windows amd64 1 "$OUT/datapipe-windows/amd64/datapipe.exe"
-  build windows amd64 1 "$OUT/datapipe-windows/amd64/datapipe-gui.exe" "-H=windowsgui"
+  build windows amd64 1 "$OUT/pipenode-windows/amd64/pipenode.exe"
+  build windows amd64 1 "$OUT/pipenode-windows/amd64/pipenode-gui.exe" "-H=windowsgui"
 else
-  build windows amd64 0 "$OUT/datapipe-windows/amd64/datapipe.exe"
+  build windows amd64 0 "$OUT/pipenode-windows/amd64/pipenode.exe"
 fi
-build windows arm64 0 "$OUT/datapipe-windows/arm64/datapipe.exe"
-cp assets/icon/datapipe.ico "$OUT/datapipe-windows/"
+build windows arm64 0 "$OUT/pipenode-windows/arm64/pipenode.exe"
+cp assets/icon/pipenode.ico "$OUT/pipenode-windows/"
 
 # Installer Windows (NSIS), se disponibile e se c'è la GUI amd64.
-if command -v makensis >/dev/null && [ -f "$OUT/datapipe-windows/amd64/datapipe-gui.exe" ]; then
+if command -v makensis >/dev/null && [ -f "$OUT/pipenode-windows/amd64/pipenode-gui.exe" ]; then
   src=$(mktemp -d)
-  cp "$OUT/datapipe-windows/amd64/datapipe.exe" "$OUT/datapipe-windows/amd64/datapipe-gui.exe" assets/icon/datapipe.ico "$src/"
+  cp "$OUT/pipenode-windows/amd64/pipenode.exe" "$OUT/pipenode-windows/amd64/pipenode-gui.exe" assets/icon/pipenode.ico "$src/"
   docs_to "$src"
   pdf=""
-  [ -f "$src/DataPipe-manual.pdf" ] && pdf="-DHAVEPDF"
-  makensis -V2 $pdf -DVERSION="$VERSION" -DSRCDIR="$src" -DOUTFILE="$PWD/$OUT/datapipe-windows-setup.exe" packaging/windows/datapipe.nsi
+  [ -f "$src/PipeNodeStudio-manual.pdf" ] && pdf="-DHAVEPDF"
+  makensis -V2 $pdf -DVERSION="$VERSION" -DSRCDIR="$src" -DOUTFILE="$PWD/$OUT/pipenode-windows-setup.exe" packaging/windows/pipenode.nsi
   rm -rf "$src"
   echo "installer Windows creato"
 fi
-pkg datapipe-windows
+pkg pipenode-windows
 
 # macOS: GUI nativa solo compilando su un Mac.
-mkdir -p "$OUT/datapipe-macos/amd64" "$OUT/datapipe-macos/arm64"
+mkdir -p "$OUT/pipenode-macos/amd64" "$OUT/pipenode-macos/arm64"
 if [ "$(uname)" = Darwin ]; then
-  build darwin amd64 1 "$OUT/datapipe-macos/amd64/datapipe"
-  build darwin arm64 1 "$OUT/datapipe-macos/arm64/datapipe"
+  build darwin amd64 1 "$OUT/pipenode-macos/amd64/pipenode"
+  build darwin arm64 1 "$OUT/pipenode-macos/arm64/pipenode"
 else
-  build darwin amd64 0 "$OUT/datapipe-macos/amd64/datapipe"
-  build darwin arm64 0 "$OUT/datapipe-macos/arm64/datapipe"
+  build darwin amd64 0 "$OUT/pipenode-macos/amd64/pipenode"
+  build darwin arm64 0 "$OUT/pipenode-macos/arm64/pipenode"
 fi
-pkg datapipe-macos
+pkg pipenode-macos
 
-(cd "$OUT" && tar -czf "datapipe-$VERSION-bin.tar.gz" datapipe-linux.tar.gz datapipe-windows.zip datapipe-macos.zip \
-  $(ls datapipe-windows-setup.exe *.deb *.rpm *.pkg.tar.zst 2>/dev/null))
-echo "DataPipe $VERSION: pacchetti in $OUT/"
+(cd "$OUT" && tar -czf "pipenode-$VERSION-bin.tar.gz" pipenode-linux.tar.gz pipenode-windows.zip pipenode-macos.zip \
+  $(ls pipenode-windows-setup.exe *.deb *.rpm *.pkg.tar.zst 2>/dev/null))
+echo "PipeNode Studio $VERSION: pacchetti in $OUT/"
 ls -1 "$OUT"

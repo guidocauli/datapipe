@@ -1,6 +1,6 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli
+// PipeNode Studio — Guido Cauli
 package gui
 
 import (
@@ -13,7 +13,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 func TestGUIGalaxy(t *testing.T) {
@@ -40,7 +40,7 @@ func TestGUIGalaxy(t *testing.T) {
 	if err := engine.SaveGalaxyServers([]engine.GalaxyServer{{Name: "Test", URL: srv.URL}}); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("DATAPIPE_GALAXY_OFFLINE", "")
+	t.Setenv("PNS_GALAXY_OFFLINE", "")
 	changes := 0
 	g := a.newGalaxyPanel(func() { changes++ })
 	if len(g.server.Options) != 2 || g.url() != engine.DefaultGalaxyURL {

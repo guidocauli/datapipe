@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli
+// PipeNode Studio — Guido Cauli
 package engine
 
 import (
@@ -35,7 +35,7 @@ func TestNormalizeGalaxyURL(t *testing.T) {
 }
 
 func TestGalaxyServersConfig(t *testing.T) {
-	t.Setenv("DATAPIPE_GALAXY_SERVERS", filepath.Join(t.TempDir(), "s.json"))
+	t.Setenv("PNS_GALAXY_SERVERS", filepath.Join(t.TempDir(), "s.json"))
 	if l := GalaxyServers(); len(l) != 1 || l[0].URL != DefaultGalaxyURL {
 		t.Fatal(l)
 	}
@@ -82,7 +82,7 @@ func TestIndexGalaxyTools(t *testing.T) {
 func TestGalaxyServerAPI(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("DATAPIPE_GALAXY_KEY", "")
+	t.Setenv("PNS_GALAXY_KEY", "")
 	var posted map[string]any
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -174,7 +174,7 @@ func TestWriteGalaxy(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"REPORT.txt", "configuration_comparison.gxwf.yml", "data/sshd_config_a.txt", "data/sshd_config_b.txt",
-		"tools/datapipe_configuration_comparison_d.xml", "tools/datapipe_configuration_comparison_no.xml", "tools/datapipe_tool_conf.xml"}
+		"tools/pipenode_configuration_comparison_d.xml", "tools/pipenode_configuration_comparison_no.xml", "tools/pipenode_tool_conf.xml"}
 	if strings.Join(files, " ") != strings.Join(want, " ") {
 		t.Fatalf("%v", files)
 	}

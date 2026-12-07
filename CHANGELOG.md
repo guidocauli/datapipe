@@ -1,10 +1,14 @@
 # Changelog
 
-DataPipe — Guido Cauli <guido.cauli@gmail.com>
+PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 
-All notable changes to DataPipe are listed here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are `year.month.number`. The release notes of each version (in English and Italian) are in `.github/release-notes/`.
+All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5) are listed here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are `year.month.number`. The release notes of each version (in English and Italian) are in `.github/release-notes/`.
 
 ## [Unreleased]
+
+### Changed
+- **New name: PipeNode Studio** (previously DataPipe, a name already used by other software). The command is `pipenode` (with `pns` as a shortcut on Linux), the repository `guidocauli/pipenode-studio`, the site `guidocauli.github.io/pipenode-studio`, the application ID `it.guidocauli.pns`, the environment variables `PNS_*`, the file format key `pipenode:`, the folder next to the pipeline `.pipenode/`, the user examples folder `~/PipeNodeStudio/examples`.
+- **Compatibility with DataPipe**: `.pipe.yaml` files with `datapipe:` open as they are (and are saved with `pipenode:`); the `DATAPIPE_*` variables still apply when the `PNS_*` ones are not set, and node processes get both `PNS_CPUS` and `DATAPIPE_CPUS`; the run history in `.datapipe/runs`, the configuration and cache folders (modules, templates, Galaxy servers, conda environments, results), the secrets in the keyring and the interface preferences of DataPipe are used until the new ones exist. The Linux packages replace the `datapipe` package, the Windows installer removes DataPipe, `install.sh` removes the files of the previous name; the menu entry written by DataPipe for the user is removed.
 
 ## [2026.12.5] — 2026-12-07
 
@@ -83,9 +87,9 @@ First public release.
 - Export to bash, make, Snakemake, HTCondor DAGMan and Galaxy (usegalaxy.it or custom servers); scheduling with systemd or cron.
 - Installers for Linux (.deb, .rpm, Arch), Windows and macOS.
 
-[Unreleased]: https://github.com/guidocauli/datapipe/compare/v2026.12.5...HEAD
-[2026.12.5]: https://github.com/guidocauli/datapipe/compare/v2026.12.4...v2026.12.5
-[2026.12.4]: https://github.com/guidocauli/datapipe/releases/tag/v2026.12.4
-[2026.12.3]: https://github.com/guidocauli/datapipe/releases/tag/v2026.12.3
-[2026.12.2]: https://github.com/guidocauli/datapipe/releases/tag/v2026.12.2
-[2026.12.1]: https://github.com/guidocauli/datapipe/releases/tag/v2026.12.1
+[Unreleased]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.5...HEAD
+[2026.12.5]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.4...v2026.12.5
+[2026.12.4]: https://github.com/guidocauli/pipenode-studio/releases/tag/v2026.12.4
+[2026.12.3]: https://github.com/guidocauli/pipenode-studio/releases/tag/v2026.12.3
+[2026.12.2]: https://github.com/guidocauli/pipenode-studio/releases/tag/v2026.12.2
+[2026.12.1]: https://github.com/guidocauli/pipenode-studio/releases/tag/v2026.12.1

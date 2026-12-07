@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Programmi disponibili nel PATH, per l'autocompletamento.
 package engine

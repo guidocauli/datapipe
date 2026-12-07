@@ -1,5 +1,5 @@
-# DataPipe — esempio: confronto tra due configurazioni con diff, condizione e unione.
-datapipe: 1
+# PipeNode Studio — esempio: confronto tra due configurazioni con diff, condizione e unione.
+pipenode: 1
 name: Confronto configurazioni
 nodes:
   - id: a

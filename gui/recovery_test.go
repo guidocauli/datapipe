@@ -13,17 +13,17 @@ import (
 	"fyne.io/fyne/v2/widget"
 	"gopkg.in/yaml.v3"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 func TestGUIRecoveryList(t *testing.T) {
 	test.NewTempApp(t)
 	dir := t.TempDir()
 	disk := filepath.Join(dir, "disco.pipe.yaml")
-	os.WriteFile(disk, []byte("datapipe: 1\nname: su disco\nnodes: []\n"), 0o644)
+	os.WriteFile(disk, []byte("pipenode: 1\nname: su disco\nnodes: []\n"), 0o644)
 	os.MkdirAll(recoveryDir(), 0o700)
 	write := func(name, path string, saved time.Time, title string) {
-		os.WriteFile(filepath.Join(recoveryDir(), name+".pipe.yaml"), []byte("datapipe: 1\nname: "+title+"\nnodes: []\n"), 0o600)
+		os.WriteFile(filepath.Join(recoveryDir(), name+".pipe.yaml"), []byte("pipenode: 1\nname: "+title+"\nnodes: []\n"), 0o600)
 		m, _ := yaml.Marshal(recoveryMeta{Path: path, Dir: dir, Saved: saved})
 		os.WriteFile(filepath.Join(recoveryDir(), name+".meta"), m, 0o600)
 	}

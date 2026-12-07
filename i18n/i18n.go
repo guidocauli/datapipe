@@ -1,10 +1,10 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Traduzioni dell'interfaccia. I testi stanno in locales/<lingua>.json come
 // coppie chiave → testo; T restituisce il testo nella lingua attiva, con
 // l'inglese come riserva. Lingue: italiano (it) e inglese (en).
 //
-// La lingua si sceglie con DATAPIPE_LANG, poi con le variabili di locale
+// La lingua si sceglie con PNS_LANG, poi con le variabili di locale
 // (LC_ALL, LC_MESSAGES, LANG, LANGUAGE) o con le impostazioni del sistema
 // su Windows e macOS: italiano per un sistema italiano, inglese altrimenti.
 package i18n
@@ -68,7 +68,7 @@ func Normalize(s string) string {
 
 // Detect individua la lingua dall'ambiente e dal sistema.
 func Detect() string {
-	if l := Normalize(os.Getenv("DATAPIPE_LANG")); l != "" {
+	if l := Normalize(envLang()); l != "" {
 		return l
 	}
 	for _, v := range []string{"LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"} {
@@ -173,4 +173,13 @@ func Keys(lang string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// envLang è PNS_LANG o, per le configurazioni di DataPipe, DATAPIPE_LANG
+// (si legge prima che il programma copi le variabili del nome precedente).
+func envLang() string {
+	if v := os.Getenv("PNS_LANG"); v != "" {
+		return v
+	}
+	return os.Getenv("DATAPIPE_LANG")
 }

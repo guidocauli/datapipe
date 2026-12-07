@@ -1,7 +1,7 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
-// datapipe examples: elenco degli esempi incorporati, copia nella cartella
-// dell'utente (~/DataPipe/examples) e percorso locale di un esempio.
+// pipenode examples: elenco degli esempi incorporati, copia nella cartella
+// dell'utente (~/PipeNodeStudio/examples) e percorso locale di un esempio.
 
 package main
 
@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/guidocauli/datapipe/examples"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/examples"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 var exampleGroupKeys = map[string]string{

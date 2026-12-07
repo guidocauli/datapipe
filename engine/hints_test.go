@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 // Test dei messaggi d'errore guidati, su run veri.
 
 package engine

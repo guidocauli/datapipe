@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Messaggi d'errore guidati: dato un nodo fallito, il suo risultato e lo
 // stderr, Explain spiega la causa probabile in parole semplici e, quando
@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 // Correzioni applicabili da Explain.

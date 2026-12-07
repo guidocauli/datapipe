@@ -1,6 +1,6 @@
 //go:build !nogui && windows
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package gui
 
 import "golang.org/x/sys/windows"

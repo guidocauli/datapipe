@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package engine
 
 import (
@@ -222,10 +222,10 @@ func TestMailSMTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	msg := <-got
-	if subj := sum.Subject(); !strings.Contains(msg, "Subject: "+mimeWord(subj)) || subj != "DataPipe: Prova — 1 nodo con errori" {
+	if subj := sum.Subject(); !strings.Contains(msg, "Subject: "+mimeWord(subj)) || subj != "PipeNode Studio: Prova — 1 nodo con errori" {
 		t.Errorf("oggetto %q", subj)
 	}
-	for _, want := range []string{"ERRORE", "DataPipe t — Guido Cauli <guido.cauli@gmail.com>"} {
+	for _, want := range []string{"ERRORE", "PipeNode Studio t — Guido Cauli <guido.cauli@gmail.com>"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("manca %q in:\n%s", want, msg)
 		}
@@ -256,8 +256,8 @@ func TestWatcherAndSchedule(t *testing.T) {
 	if r := w.Poll(); len(r) != 0 {
 		t.Fatal("file segnalato due volte")
 	}
-	svc, tmr, cron, err := ScheduleUnits("/usr/bin/datapipe", "/srv/p 1.pipe.yaml", "Prova", "hourly", nil)
-	if err != nil || !strings.Contains(svc, `ExecStart=/usr/bin/datapipe run "/srv/p 1.pipe.yaml" -q`) || !strings.Contains(tmr, "OnCalendar=hourly") || !strings.HasPrefix(cron, "0 * * * *") {
+	svc, tmr, cron, err := ScheduleUnits("/usr/bin/pipenode", "/srv/p 1.pipe.yaml", "Prova", "hourly", nil)
+	if err != nil || !strings.Contains(svc, `ExecStart=/usr/bin/pipenode run "/srv/p 1.pipe.yaml" -q`) || !strings.Contains(tmr, "OnCalendar=hourly") || !strings.HasPrefix(cron, "0 * * * *") {
 		t.Fatalf("%v\n%s\n%s\n%s", err, svc, tmr, cron)
 	}
 }

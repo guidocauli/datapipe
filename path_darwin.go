@@ -1,6 +1,6 @@
 //go:build darwin
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package main
 
 import (

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DataPipe — Guido Cauli <guido.cauli@gmail.com>
+# PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 #
 # Genera gli esempi avanzati e bioinformatici, in italiano e in inglese, con
 # la stessa struttura (cambiano solo nomi e commenti), e i loro dati sintetici.
@@ -58,7 +58,7 @@ def add_titles(p):
 
 
 def node_rows(n):
-    """Numero di righe di porte di un nodo, come nel canvas di DataPipe."""
+    """Numero di righe di porte di un nodo, come nel canvas di PipeNode Studio."""
     t = n["type"]
     k = n.get("inputs", 1)
     ins = 0 if t == "input" else (k if t in ("merge", "logic", "command", "script") else 1)
@@ -100,7 +100,7 @@ def emit_pipeline(p, lang):
     for line in pick(p["comment"], lang).strip().split("\n"):
         out.append("# " + line if line else "#")
     # formato 2 se la pipeline usa campi del formato 2 (ambienti conda dei nodi)
-    out.append("datapipe: %d" % (2 if any(n.get("conda") for n in p["nodes"]) else 1))
+    out.append("pipenode: %d" % (2 if any(n.get("conda") for n in p["nodes"]) else 1))
     out.append("name: " + q(pick(p["name"], lang)))
     if p.get("vars"):
         out.append("vars:")
@@ -262,7 +262,7 @@ def gen_fastq(rng, seqs):
 
 
 def vcf_header(sample, seqs):
-    h = ["##fileformat=VCFv4.2", "##source=DataPipe synthetic data"]
+    h = ["##fileformat=VCFv4.2", "##source=PipeNode Studio synthetic data"]
     for n, s in seqs.items():
         h.append("##contig=<ID=%s,length=%d>" % (n, len(s)))
     h.append('##INFO=<ID=DP,Number=1,Type=Integer,Description="Total depth">')
@@ -375,7 +375,7 @@ def gen_proteomics(rng):
 
 
 PROTEIN_QUANT = r'''#!/usr/bin/env python3
-# DataPipe — Guido Cauli <guido.cauli@gmail.com>
+# PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 # Example: protein-level quantification from a PSM table (pandas).
 # Esempio: quantificazione a livello di proteina da una tabella di PSM (pandas).
 # Reads the PSM table on stdin, writes protein, intensity A and B, log2(B/A).
@@ -410,9 +410,9 @@ out.to_csv(sys.stdout, sep="\t")
 ADV = []
 
 ADV.append({"file": tr("traffico-web.pipe.yaml", "web-traffic.pipe.yaml"),
- "comment": tr("""DataPipe — esempio avanzato: rapporto sul traffico di un server web (log nginx).
+ "comment": tr("""PipeNode Studio — esempio avanzato: rapporto sul traffico di un server web (log nginx).
 Codici di stato, errori 5xx con soglia, IP per traffico e richieste per ora,
-riuniti in un unico rapporto. Il log contiene dati sintetici.""", """DataPipe — advanced example: traffic report of a web server (nginx log).
+riuniti in un unico rapporto. Il log contiene dati sintetici.""", """PipeNode Studio — advanced example: traffic report of a web server (nginx log).
 Status codes, 5xx errors with a threshold, IPs by traffic and requests per hour,
 joined into one report. The log contains synthetic data."""),
  "name": tr("Rapporto traffico web", "Web traffic report"),
@@ -455,9 +455,9 @@ for h in sorted(hours):
  "final": "report"})
 
 ADV.append({"file": tr("correlazione-sicurezza.pipe.yaml", "security-correlation.pipe.yaml"),
- "comment": tr("""DataPipe — esempio avanzato: correlazione tra gli accessi SSH falliti, la blocklist
+ "comment": tr("""PipeNode Studio — esempio avanzato: correlazione tra gli accessi SSH falliti, la blocklist
 del firewall e la allowlist con le porte logiche. Produce le regole nftables per gli
-IP da bloccare e un rapporto. I dati sono sintetici.""", """DataPipe — advanced example: correlation of failed SSH logins, the firewall blocklist
+IP da bloccare e un rapporto. I dati sono sintetici.""", """PipeNode Studio — advanced example: correlation of failed SSH logins, the firewall blocklist
 and the allowlist with logic gates. It produces the nftables rules for the IPs to
 block and a report. The data are synthetic."""),
  "name": tr("Correlazione di sicurezza", "Security correlation"),
@@ -493,9 +493,9 @@ for n in ADV[-1]["nodes"]:
         n["args"] = [tr("1i == " + _sec[n["id"]]["it"] + " ==", "1i == " + _sec[n["id"]]["en"] + " ==")]
 
 ADV.append({"file": tr("verifica-inventario.pipe.yaml", "inventory-check.pipe.yaml"),
- "comment": tr("""DataPipe — esempio avanzato: confronto tra l'inventario dei server e il sistema di
+ "comment": tr("""PipeNode Studio — esempio avanzato: confronto tra l'inventario dei server e il sistema di
 monitoraggio con le porte logiche (chiave: il nome host, senza distinguere le
-maiuscole e senza spazi). Il riepilogo JSON è prodotto da uno script Python.""", """DataPipe — advanced example: comparison between the server inventory and the
+maiuscole e senza spazi). Il riepilogo JSON è prodotto da uno script Python.""", """PipeNode Studio — advanced example: comparison between the server inventory and the
 monitoring system with logic gates (key: the host name, case-insensitive and trimmed).
 The JSON summary is produced by a Python script."""),
  "name": tr("Verifica dell'inventario", "Inventory check"),
@@ -533,8 +533,8 @@ print(json.dumps({
  "final": "summary"})
 
 ADV.append({"file": tr("spazio-dischi.pipe.yaml", "disk-usage.pipe.yaml"),
- "comment": tr("""DataPipe — esempio avanzato: input generato da un comando (df) e soglia regolabile.
-Il risultato dipende dalla macchina: il nodo di input è marcato non deterministico.""", """DataPipe — advanced example: input generated by a command (df) and an adjustable threshold.
+ "comment": tr("""PipeNode Studio — esempio avanzato: input generato da un comando (df) e soglia regolabile.
+Il risultato dipende dalla macchina: il nodo di input è marcato non deterministico.""", """PipeNode Studio — advanced example: input generated by a command (df) and an adjustable threshold.
 The result depends on the machine: the input node is marked nondeterministic."""),
  "name": tr("Spazio sui dischi", "Disk usage"),
  "vars": [{"name": "threshold", "value": 80, "min": 10, "max": 100, "step": 5}],
@@ -556,11 +556,11 @@ ENVF = "../environment.yml"  # ambiente conda dei nodi (lockfile accanto)
 BIO = []
 
 BIO.append({"file": tr("qc-fastq.pipe.yaml", "fastq-qc.pipe.yaml"),
- "comment": tr("""DataPipe — esempio bioinformatico: controllo di qualità di letture FASTQ con seqkit
-(ambiente conda dei nodi da environment.yml, creato da DataPipe e fissato dal lockfile). Filtra per lunghezza e
+ "comment": tr("""PipeNode Studio — esempio bioinformatico: controllo di qualità di letture FASTQ con seqkit
+(ambiente conda dei nodi da environment.yml, creato da PipeNode Studio e fissato dal lockfile). Filtra per lunghezza e
 qualità media, confronta le statistiche prima e dopo, verifica la quota di letture
-conservate e calcola la distribuzione del GC. Dati sintetici.""", """DataPipe — bioinformatics example: quality control of FASTQ reads with seqkit
-(conda environment of the nodes from environment.yml, created by DataPipe and pinned by the lockfile). Filters by length and
+conservate e calcola la distribuzione del GC. Dati sintetici.""", """PipeNode Studio — bioinformatics example: quality control of FASTQ reads with seqkit
+(conda environment of the nodes from environment.yml, created by PipeNode Studio and pinned by the lockfile). Filters by length and
 average quality, compares the statistics before and after, checks the share of reads
 kept and computes the GC distribution. Synthetic data."""),
  "name": tr("Controllo qualità FASTQ", "FASTQ quality control"),
@@ -619,10 +619,10 @@ for b in sorted(bins):
 
 QUERY = "%CHROM:%POS:%REF:%ALT\\t%QUAL\\t%INFO/DP\\n"
 BIO.append({"file": tr("confronto-varianti.pipe.yaml", "variant-comparison.pipe.yaml"),
- "comment": tr("""DataPipe — esempio bioinformatico: confronto delle varianti di due campioni (VCF) con
+ "comment": tr("""PipeNode Studio — esempio bioinformatico: confronto delle varianti di due campioni (VCF) con
 bcftools e le porte logiche (varianti comuni, esclusive di A e di B), annotazione con
 i geni del GFF3 (script Python con due ingressi) e statistiche bcftools di tutti i VCF
-della cartella con "Per ogni". Ambiente conda dei nodi: environment.yml. Dati sintetici.""", """DataPipe — bioinformatics example: comparison of the variants of two samples (VCF) with
+della cartella con "Per ogni". Ambiente conda dei nodi: environment.yml. Dati sintetici.""", """PipeNode Studio — bioinformatics example: comparison of the variants of two samples (VCF) with
 bcftools and logic gates (shared variants, private to A and to B), annotation with the
 genes of the GFF3 (Python script with two inputs) and bcftools statistics of all the
 VCF files of the folder with "For each". conda environment of the nodes: environment.yml. Synthetic data."""),
@@ -692,9 +692,9 @@ print("intergenic\\t%d" % intergenic)
  "final": "report"})
 
 BIO.append({"file": tr("gc-genoma.pipe.yaml", "genome-gc.pipe.yaml"),
- "comment": tr("""DataPipe — esempio bioinformatico: indice del genoma con samtools faidx (ingresso e
+ "comment": tr("""PipeNode Studio — esempio bioinformatico: indice del genoma con samtools faidx (ingresso e
 uscita su file), contenuto GC a finestre scorrevoli con seqkit e regioni anomale
-(|z| oltre la soglia) in formato BED. Ambiente conda dei nodi: environment.yml. Dati sintetici.""", """DataPipe — bioinformatics example: genome index with samtools faidx (input and output
+(|z| oltre la soglia) in formato BED. Ambiente conda dei nodi: environment.yml. Dati sintetici.""", """PipeNode Studio — bioinformatics example: genome index with samtools faidx (input and output
 as files), GC content in sliding windows with seqkit and anomalous regions (|z| above
 the threshold) in BED format. conda environment of the nodes: environment.yml. Synthetic data."""),
  "name": tr("GC del genoma", "Genome GC"),
@@ -735,11 +735,11 @@ for contig, start, end, gc in wins:
  "final": "report"})
 
 BIO.append({"file": tr("proteomica.pipe.yaml", "proteomics.pipe.yaml"),
- "comment": tr("""DataPipe — esempio di proteomica: filtro FDR di una tabella di PSM (escluse le decoy),
+ "comment": tr("""PipeNode Studio — esempio di proteomica: filtro FDR di una tabella di PSM (escluse le decoy),
 proteine identificate nei campioni A e B confrontate con le porte logiche,
 quantificazione con pandas nell'ambiente conda dei nodi (scripts/protein_quant.py) e
 copertura di sequenza dal FASTA delle proteine (digestione triptica in Python).
-Dati sintetici.""", """DataPipe — proteomics example: FDR filter of a PSM table (decoys excluded), proteins
+Dati sintetici.""", """PipeNode Studio — proteomics example: FDR filter of a PSM table (decoys excluded), proteins
 identified in samples A and B compared with logic gates, quantification with pandas
 in the nodes' conda environment (scripts/protein_quant.py) and sequence coverage from
 the protein FASTA (tryptic digestion in Python). Synthetic data."""),
@@ -809,13 +809,13 @@ for acc in sorted(peps):
  "titles": {"report.in1": tr("Proteine identificate", "Identified proteins"), "report.in2": tr("Proteine con variazione oltre 2x", "Proteins changing more than 2x"), "report.in3": tr("Copertura di sequenza", "Sequence coverage")},
  "final": "report"})
 
-ENV_YML = """# DataPipe — Guido Cauli <guido.cauli@gmail.com>
+ENV_YML = """# PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 # Environment for the bioinformatics examples / ambiente per gli esempi bioinformatici:
-# DataPipe creates it by itself for the nodes with "conda: ../environment.yml"
+# PipeNode Studio creates it by itself for the nodes with "conda: ../environment.yml"
 # and writes the lockfile environment.<platform>.lock next to it.
-# DataPipe lo crea da sé per i nodi con "conda: ../environment.yml".
+# PipeNode Studio lo crea da sé per i nodi con "conda: ../environment.yml".
 # By hand / a mano:  micromamba create -f environment.yml
-name: datapipe-bio
+name: pipenode-bio
 channels:
   - conda-forge
   - bioconda

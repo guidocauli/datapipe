@@ -1,10 +1,10 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Notifiche email a fine esecuzione (SMTP o sendmail locale).
 package engine
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"bytes"
 	"encoding/base64"
@@ -25,7 +25,7 @@ type MailConfig struct {
 	From     string
 	SMTP     string // host:porta; vuoto = sendmail locale
 	User     string
-	Password string // se vuoto: variabile DATAPIPE_SMTP_PASSWORD
+	Password string // se vuoto: variabile PNS_SMTP_PASSWORD
 	OnlyErr  bool
 	Version  string
 }
@@ -97,7 +97,7 @@ func (s RunSummary) Subject() string {
 			st = i18n.T("status.error")
 		}
 	}
-	return fmt.Sprintf("DataPipe: %s — %s", s.Pipeline, st)
+	return fmt.Sprintf("PipeNode Studio: %s — %s", s.Pipeline, st)
 }
 
 func (s RunSummary) Body(version string) string {
@@ -114,7 +114,7 @@ func (s RunSummary) Body(version string) string {
 	for _, l := range s.Lines {
 		b.WriteString(l + "\n")
 	}
-	fmt.Fprintf(&b, "\n-- \nDataPipe %s — Guido Cauli <guido.cauli@gmail.com>\n", version)
+	fmt.Fprintf(&b, "\n-- \nPipeNode Studio %s — Guido Cauli <guido.cauli@gmail.com>\n", version)
 	return b.String()
 }
 
@@ -130,13 +130,13 @@ func SendMail(cfg MailConfig, s RunSummary) error {
 	if from == "" {
 		u := os.Getenv("USER")
 		if u == "" {
-			u = "datapipe"
+			u = "pipenode"
 		}
 		h, _ := os.Hostname()
 		from = u + "@" + h
 	}
 	var msg bytes.Buffer
-	fmt.Fprintf(&msg, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\nX-Mailer: DataPipe %s\r\n\r\n",
+	fmt.Fprintf(&msg, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\nX-Mailer: PipeNode Studio %s\r\n\r\n",
 		from, strings.Join(cfg.To, ", "), mimeWord(s.Subject()), time.Now().Format(time.RFC1123Z), cfg.Version)
 	msg.WriteString(strings.ReplaceAll(s.Body(cfg.Version), "\n", "\r\n"))
 
@@ -167,7 +167,7 @@ func SendMail(cfg MailConfig, s RunSummary) error {
 	if cfg.User != "" {
 		pw := cfg.Password
 		if pw == "" {
-			pw = os.Getenv("DATAPIPE_SMTP_PASSWORD")
+			pw = os.Getenv("PNS_SMTP_PASSWORD")
 		}
 		if pw == "" {
 			pw, _ = LookupSecret("smtp")
@@ -214,9 +214,9 @@ func ScheduleUnits(exe, pipelinePath, name, every string, extraArgs []string) (s
 	for i, a := range args {
 		quoted[i] = systemdQuote(a)
 	}
-	service = fmt.Sprintf(`# DataPipe — Guido Cauli <guido.cauli@gmail.com>
+	service = fmt.Sprintf(`# PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 [Unit]
-Description=DataPipe: %s
+Description=PipeNode Studio: %s
 
 [Service]
 Type=oneshot

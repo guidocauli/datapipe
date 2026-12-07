@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DataPipe — Guido Cauli <guido.cauli@gmail.com>
+# PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 #
 # Costruisce il manuale PDF in italiano e in inglese da docs/manual/*.md con
 # pandoc e xelatex.
@@ -29,7 +29,7 @@ img="$root/docs/manual/img"
 
 if [ "$shots" = 1 ]; then
   mkdir -p "$img"
-  (cd "$root" && DATAPIPE_MANUAL_IMG="$img" go test ./gui -run TestManualScreenshots -count=1)
+  (cd "$root" && PNS_MANUAL_IMG="$img" go test ./gui -run TestManualScreenshots -count=1)
   # immagini più leggere: 256 colori bastano per le schermate
   if command -v pngquant >/dev/null; then
     pngquant --force --skip-if-larger --ext .png --quality 70-90 "$img"/*.png || true
@@ -49,11 +49,11 @@ trap 'rm -rf "$tmp"' EXIT
 
 for lang in it en; do
   if [ "$lang" = it ]; then
-    title="DataPipe"; subtitle="Manuale d'uso"; tagline="Editor grafico di pipeline a nodi con anteprima live"
-    vlabel="Versione"; name="DataPipe-manuale"; toc="Indice"
+    title="PipeNode Studio"; subtitle="Manuale d'uso"; tagline="Editor grafico di pipeline a nodi con anteprima live"
+    vlabel="Versione"; name="PipeNodeStudio-manuale"; toc="Indice"
   else
-    title="DataPipe"; subtitle="User manual"; tagline="Graphical editor of node pipelines with live preview"
-    vlabel="Version"; name="DataPipe-manual"; toc="Contents"
+    title="PipeNode Studio"; subtitle="User manual"; tagline="Graphical editor of node pipelines with live preview"
+    vlabel="Version"; name="PipeNodeStudio-manual"; toc="Contents"
   fi
   python3 "$here/prep.py" "$lang" "$img" > "$tmp/$lang.md"
   cat > "$tmp/vars-$lang.tex" <<EOF
@@ -62,7 +62,7 @@ for lang in it en; do
 \\newcommand{\\dptagline}{$tagline}
 \\newcommand{\\dpversion}{$version}
 \\newcommand{\\dpversionlabel}{$vlabel}
-\\newcommand{\\dpicon}{$root/gui/icons/datapipe-256.png}
+\\newcommand{\\dpicon}{$root/gui/icons/pipenode-256.png}
 EOF
   pandoc "$tmp/$lang.md" \
     --from markdown+pipe_tables+backtick_code_blocks+implicit_figures-tex_math_dollars \

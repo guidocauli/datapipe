@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Pool di CPU: ogni nodo prenota i core che usa; quando i core liberi non
 // bastano per tutti, passa prima chi sta sul percorso critico.

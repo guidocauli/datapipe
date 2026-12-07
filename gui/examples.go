@@ -1,9 +1,9 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Apri esempio…: gli esempi incorporati nel programma, divisi per gruppo,
-// si copiano nella cartella dell'utente (~/DataPipe/examples) e si aprono da
+// si copiano nella cartella dell'utente (~/PipeNodeStudio/examples) e si aprono da
 // lì, dove si eseguono e si salvano. I file già copiati non si sovrascrivono
 // (restano le modifiche), salvo con "Ripristina gli originali".
 package gui
@@ -18,9 +18,9 @@ import (
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/engine"
-	"github.com/guidocauli/datapipe/examples"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/engine"
+	"github.com/guidocauli/pipenode-studio/examples"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 var exampleGroupKeys = map[string]string{
@@ -146,7 +146,7 @@ func (a *App) examplesDialog() {
 	}
 }
 
-// openExample apre un esempio copiato: è un file di DataPipe, quindi
+// openExample apre un esempio copiato: è un file di PipeNode Studio, quindi
 // fidato, e l'anteprima parte subito.
 func (a *App) openExample(path string) {
 	p, err := engine.Load(path)

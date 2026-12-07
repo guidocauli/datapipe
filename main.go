@@ -1,12 +1,12 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Editor grafico di pipeline a nodi con anteprima live.
 package main
 
 import (
 	"errors"
-	"github.com/guidocauli/datapipe/docs"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/docs"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"context"
 	"flag"
@@ -19,12 +19,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 const version = "2026.12.5"
 
-const credits = "DataPipe " + version + " — Guido Cauli <guido.cauli@gmail.com>"
+const credits = "PipeNode Studio " + version + " — Guido Cauli <guido.cauli@gmail.com>"
 
 func usage() {
 	fmt.Fprintf(os.Stderr, i18n.T("cli.usage"), credits)
@@ -36,8 +36,9 @@ func (s *setFlags) String() string     { return strings.Join(*s, ",") }
 func (s *setFlags) Set(v string) error { *s = append(*s, v); return nil }
 
 func main() {
+	engine.LegacyEnv() // variabili DATAPIPE_* del nome precedente
 	fixPath()
-	engine.GalaxyUserAgent = "DataPipe/" + version
+	engine.GalaxyUserAgent = "PipeNodeStudio/" + version
 	var args []string
 	for _, a := range os.Args[1:] {
 		if !strings.HasPrefix(a, "-psn_") { // argomento aggiunto dal Finder sulle vecchie versioni di macOS
@@ -105,7 +106,7 @@ func main() {
 		code = 2
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "datapipe:", err)
+		fmt.Fprintln(os.Stderr, "pipenode:", err)
 		if code == 0 {
 			code = 1
 		}
@@ -436,7 +437,7 @@ func cmdCheck(args []string) (int, error) {
 	}
 	probs := engine.Check(p)
 	if r := engine.ParseSubRef(pos[0]); !r.Module {
-		// campi del file che DataPipe non conosce (errori di battitura, versioni più recenti)
+		// campi del file che PipeNode Studio non conosce (errori di battitura, versioni più recenti)
 		probs = append(engine.UnknownFieldsFile(r.Target), probs...)
 	}
 	if len(probs) == 0 {
@@ -679,13 +680,13 @@ func cmdWatch(args []string) error {
 		for _, f := range w.Poll() {
 			p, err := engine.Load(pos[0])
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "datapipe:", err)
+				fmt.Fprintln(os.Stderr, "pipenode:", err)
 				continue
 			}
 			if *inputNew {
 				order, err := p.Validate()
 				if err != nil {
-					fmt.Fprintln(os.Stderr, "datapipe:", err)
+					fmt.Fprintln(os.Stderr, "pipenode:", err)
 					continue
 				}
 				for _, n := range order {
@@ -736,7 +737,7 @@ func cmdSchedule(args []string) error {
 	exe, _ := os.Executable()
 	unit := *name
 	if unit == "" {
-		unit = "datapipe-" + strings.TrimSuffix(strings.TrimSuffix(filepath.Base(abs), ".yaml"), ".pipe")
+		unit = "pipenode-" + strings.TrimSuffix(strings.TrimSuffix(filepath.Base(abs), ".yaml"), ".pipe")
 	}
 	title := p.Name
 	if title == "" {
@@ -847,7 +848,7 @@ func cmdHistory(args []string) (int, error) {
 		if r == nil {
 			return 1, fmt.Errorf(i18n.T("cli.err.no_run"), *show)
 		}
-		fmt.Printf("Run %s · %s · %s@%s · %s · DataPipe %s\n", r.ID, r.Mode, r.User, r.Host, r.OS, r.DataPipe)
+		fmt.Printf("Run %s · %s · %s@%s · %s · PipeNode Studio %s\n", r.ID, r.Mode, r.User, r.Host, r.OS, r.PipeNode)
 		fmt.Printf(i18n.T("cli.history.header2"), r.Start.Format("2006-01-02 15:04:05"), r.End.Sub(r.Start).Round(time.Millisecond), r.FileSHA256[:16])
 		for k, v := range r.Vars {
 			fmt.Printf("  var %s = %s\n", k, v)
@@ -886,7 +887,7 @@ func cmdHistory(args []string) (int, error) {
 func diskBackedCache() (*engine.Cache, error) {
 	var dc *engine.DiskCache
 	if shared := engine.SharedCacheDir(); shared != "" {
-		// cache condivisa tra gli utenti (DATAPIPE_SHARED_CACHE)
+		// cache condivisa tra gli utenti (PNS_SHARED_CACHE)
 		var err error
 		if dc, err = engine.OpenSharedDiskCache(shared, 0, 0); err != nil {
 			return nil, err

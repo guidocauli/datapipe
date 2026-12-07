@@ -1,6 +1,6 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
-// "datapipe lock": fissa le versioni dell'ambiente di ogni nodo. Per gli
+// "pipenode lock": fissa le versioni dell'ambiente di ogni nodo. Per gli
 // ambienti conda rigenera il lockfile della piattaforma; per i container
 // sostituisce il tag dell'immagine con il suo digest (immagine:tag@sha256:…),
 // così il run usa sempre la stessa immagine anche se il tag viene spostato.
@@ -12,7 +12,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 // LockResult descrive cosa ha fissato LockPipeline.

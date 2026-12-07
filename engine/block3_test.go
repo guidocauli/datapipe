@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package engine
 
 import (
@@ -42,7 +42,7 @@ func TestFreeze(t *testing.T) {
 	if data(outs["up"], "out") != "ZZZ\n" {
 		t.Fatalf("scongelato: %q", data(outs["up"], "out"))
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".datapipe", "frozen", "slow.out")); err == nil {
+	if _, err := os.Stat(filepath.Join(dir, ".pipenode", "frozen", "slow.out")); err == nil {
 		t.Fatal("dati congelati non rimossi")
 	}
 }

@@ -1,6 +1,6 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Descrizioni, valori predefiniti e piccoli widget comuni.
 package gui
@@ -8,7 +8,7 @@ package gui
 import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"fmt"
 	"image/color"
@@ -21,7 +21,7 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/storage"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 type paletteType struct{ typ, name, desc, icon string }
@@ -278,7 +278,7 @@ func sectionTitle(s string) fyne.CanvasObject {
 }
 
 func credits(v string) fyne.CanvasObject {
-	l := widget.NewLabel("DataPipe " + v + " — Guido Cauli <guido.cauli@gmail.com>")
+	l := widget.NewLabel("PipeNode Studio " + v + " — Guido Cauli <guido.cauli@gmail.com>")
 	l.Wrapping = fyne.TextWrapWord
 	l.Importance = widget.LowImportance
 	l.SizeName = theme.SizeNameCaptionText

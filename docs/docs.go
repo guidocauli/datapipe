@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Manuale d'uso incorporato nel programma (Markdown, una versione per lingua).
 package docs
@@ -7,7 +7,7 @@ import (
 	"embed"
 	"strings"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 //go:embed manual/*.md

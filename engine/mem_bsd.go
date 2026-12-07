@@ -1,6 +1,6 @@
 //go:build !linux && !windows
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package engine
 
 import (
@@ -36,7 +36,7 @@ func groupRSS(pgid int) int64 {
 	return total
 }
 
-// selfRSS: il picco di DataPipe (approssima la memoria ereditata dal figlio).
+// selfRSS: il picco di PipeNode Studio (approssima la memoria ereditata dal figlio).
 func selfRSS() int64 {
 	var ru syscall.Rusage
 	if syscall.Getrusage(syscall.RUSAGE_SELF, &ru) != nil {

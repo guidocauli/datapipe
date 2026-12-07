@@ -1,11 +1,11 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
-// Modelli di nodo: predefiniti e dell'utente (~/.config/datapipe/templates).
+// Modelli di nodo: predefiniti e dell'utente (~/.config/pipenode/templates).
 package engine
 
 import (
 	"errors"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"os"
 	"path/filepath"
@@ -34,7 +34,7 @@ func cmdT(cat, name, desc, prog string, args []string, mod func(*Node)) Template
 
 func flags(f ...string) func(*Node) { return func(n *Node) { n.Flags = append(n.Flags, f...) } }
 
-// BuiltinTemplates elenca i modelli inclusi in DataPipe.
+// BuiltinTemplates elenca i modelli inclusi in PipeNode Studio.
 func BuiltinTemplates() []Template {
 	okOne := func(n *Node) { n.OkCodes = []int{0, 1} }
 	return []Template{
@@ -105,7 +105,7 @@ func TemplatesDir() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(d, "datapipe", "templates")
+	return filepath.Join(AppDir(d), "templates")
 }
 
 // LoadTemplates restituisce i modelli predefiniti seguiti da quelli dell'utente.

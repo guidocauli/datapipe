@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DataPipe — Guido Cauli <guido.cauli@gmail.com>
+# PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 #
 # Prepares a release: new version in main.go and in the READMEs, the
 # CHANGELOG "Unreleased" section closed with version and date, release notes
@@ -16,7 +16,7 @@ import os
 import re
 import sys
 
-REPO = "https://github.com/guidocauli/datapipe"
+REPO = "https://github.com/guidocauli/pipenode-studio"
 
 
 def die(msg):
@@ -108,7 +108,7 @@ def main():
         first = prev.splitlines()[0] if prev else ""
         out = ""
         if first.startswith("**"):
-            out += first.replace(old, new) + "\n\n"
+            out += first.replace(old, new).replace("DataPipe", "PipeNode Studio") + "\n\n"
         out += "### Changes / Novità\n\n" + re.sub(r"^#+ ", "#### ", body, flags=re.M) + "\n\n"
         out += "Full history: [CHANGELOG.md](%s/blob/v%s/CHANGELOG.md)\n\n" % (REPO, new)
         tpl = ".github/release-notes/_installers.md"

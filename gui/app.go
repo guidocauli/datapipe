@@ -1,13 +1,13 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Interfaccia grafica nativa (Fyne): finestra, stato, esecuzione live.
 package gui
 
 import (
 	ttwidget "github.com/dweymouth/fyne-tooltip/widget"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 	"sync"
 
 	"context"
@@ -28,7 +28,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 type selKind int
@@ -110,8 +110,9 @@ type App struct {
 
 // Run avvia l'interfaccia nativa; initial è un file .pipe.yaml opzionale.
 func Run(version, initial string) error {
-	setupDesktop() // Linux: voce del menu e icone, prima di aprire la finestra
-	a := newApp(app.NewWithID("it.guidocauli.datapipe"), version)
+	setupDesktop()                       // Linux: voce del menu e icone, prima di aprire la finestra
+	migrateLegacyPrefs(fyneConfigRoot()) // preferenze di DataPipe, il nome precedente
+	a := newApp(app.NewWithID(appID), version)
 	a.win.SetCloseIntercept(a.requestClose)
 	a.startAutosave()
 	a.startProgress()
@@ -127,9 +128,9 @@ func Run(version, initial string) error {
 		a.offerTutorial() // al primo avvio
 	}
 	// Su X11 la classe della finestra (WM_CLASS) è il titolo al momento della
-	// creazione: con "DataPipe" il menu delle applicazioni riconosce la finestra
+	// creazione: con "PipeNode Studio" il menu delle applicazioni riconosce la finestra
 	// (StartupWMClass nel file .desktop). Il titolo vero arriva subito dopo.
-	a.win.SetTitle("DataPipe")
+	a.win.SetTitle("PipeNode Studio")
 	go func() {
 		time.Sleep(300 * time.Millisecond)
 		fyne.Do(a.updateTitle)
@@ -149,7 +150,7 @@ func newApp(fa fyne.App, version string) *App {
 	syncFyneLang()         // Sì/No, Apri/Salva… di Fyne nella lingua dell'interfaccia
 	a.applyAccessibility() // dimensione e contrasto, prima di costruire l'interfaccia
 	a.openDiskCache()
-	a.win = a.app.NewWindow("DataPipe")
+	a.win = a.app.NewWindow("PipeNode Studio")
 	a.win.Resize(fyne.NewSize(1480, 900))
 	a.build()
 	a.load(newPipeline(a.cwd), "")
@@ -221,7 +222,7 @@ func (a *App) build() {
 	a.toolRight = container.NewHBox(a.errBtn, coreLbl)
 	toolbar := container.NewBorder(nil, nil,
 		container.NewHBox(
-			title("DataPipe"),
+			title("PipeNode Studio"),
 			iconButton(theme.DocumentCreateIcon(), "gui.toolbar.new", "gui.tip.new", a.newPipeline),
 			iconButton(theme.FolderOpenIcon(), "gui.toolbar.open", "gui.tip.open", a.openDialog),
 			iconButton(iconExamples, "gui.menu.open_example", "gui.tip.open_example", a.examplesDialog),
@@ -385,7 +386,7 @@ func (a *App) updateTitle() {
 	if a.dirty {
 		name = "● " + name
 	}
-	a.win.SetTitle(name + " — DataPipe")
+	a.win.SetTitle(name + " — PipeNode Studio")
 }
 
 func (a *App) setStatus(s string) { a.status.SetText(s) }
@@ -970,7 +971,7 @@ func slug(s string) string {
 func (a *App) check() {
 	probs := engine.Check(clone(a.p))
 	if a.path != "" {
-		// campi del file che DataPipe non conosce: si perdono al salvataggio
+		// campi del file che PipeNode Studio non conosce: si perdono al salvataggio
 		probs = append(engine.UnknownFieldsFile(a.path), probs...)
 	}
 	if len(probs) == 0 {

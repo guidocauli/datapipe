@@ -1,6 +1,6 @@
 //go:build !windows
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package engine
 
 import (
@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const memPipe = `datapipe: 1
+const memPipe = `pipenode: 1
 name: mem
 nodes:
   - id: in
@@ -68,7 +68,7 @@ func TestMemLimit(t *testing.T) {
 
 // Il profilo registra inizio, CPU e memoria dei nodi.
 func TestProfile(t *testing.T) {
-	p, err := Parse([]byte(`datapipe: 1
+	p, err := Parse([]byte(`pipenode: 1
 name: prof
 nodes:
   - {id: in, type: input, pos: [0, 0], source: text, text: "x\n"}

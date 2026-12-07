@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Confronto tra due versioni di una pipeline: nodi aggiunti, tolti e
 // modificati (campo per campo), archi, variabili, impostazioni e intestazione.
@@ -12,7 +12,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 // Tipi di cambiamento.

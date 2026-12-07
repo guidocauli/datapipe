@@ -1,7 +1,7 @@
-# DataPipe — esempio avanzato: rapporto sul traffico di un server web (log nginx).
+# PipeNode Studio — esempio avanzato: rapporto sul traffico di un server web (log nginx).
 # Codici di stato, errori 5xx con soglia, IP per traffico e richieste per ora,
 # riuniti in un unico rapporto. Il log contiene dati sintetici.
-datapipe: 1
+pipenode: 1
 name: "Rapporto traffico web"
 vars:
   - name: max_5xx

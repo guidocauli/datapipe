@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli
+// PipeNode Studio — Guido Cauli
 //
 // Server Galaxy: elenco dei server (usegalaxy.it e quelli personalizzati),
 // chiavi API nel portachiavi, tool installati (con cache) e invio dei workflow.
@@ -21,11 +21,11 @@ import (
 	"github.com/zalando/go-keyring"
 	"gopkg.in/yaml.v3"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
-// GalaxyUserAgent identifica DataPipe nelle richieste ai server.
-var GalaxyUserAgent = "DataPipe"
+// GalaxyUserAgent identifica PipeNode Studio nelle richieste ai server.
+var GalaxyUserAgent = "PipeNode Studio"
 
 // NormalizeGalaxyURL completa e controlla l'indirizzo di un server.
 func NormalizeGalaxyURL(s string) (string, error) {
@@ -60,14 +60,14 @@ type GalaxyServer struct {
 }
 
 func galaxyConfigPath() (string, error) {
-	if p := os.Getenv("DATAPIPE_GALAXY_SERVERS"); p != "" {
+	if p := os.Getenv("PNS_GALAXY_SERVERS"); p != "" {
 		return p, nil
 	}
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "datapipe", "galaxy-servers.json"), nil
+	return filepath.Join(AppDir(dir), "galaxy-servers.json"), nil
 }
 
 // GalaxyServers restituisce i server configurati; usegalaxy.it è sempre il primo.
@@ -134,12 +134,12 @@ func SaveGalaxyServers(list []GalaxyServer) error {
 
 func galaxyKeyName(u string) string { return "galaxy:" + galaxyHost(u) }
 
-// GalaxyKey restituisce la chiave API: DATAPIPE_GALAXY_KEY o il portachiavi.
+// GalaxyKey restituisce la chiave API: PNS_GALAXY_KEY o il portachiavi.
 func GalaxyKey(u string) string {
-	if v := os.Getenv("DATAPIPE_GALAXY_KEY"); v != "" {
+	if v := os.Getenv("PNS_GALAXY_KEY"); v != "" {
 		return v
 	}
-	v, err := keyring.Get(keyringService, galaxyKeyName(u))
+	v, err := keyringGet(galaxyKeyName(u))
 	if err != nil {
 		return ""
 	}
@@ -232,11 +232,11 @@ func galaxyCachePath(u string) string {
 		return ""
 	}
 	name := strings.NewReplacer("/", "_", ":", "_").Replace(galaxyHost(u))
-	return filepath.Join(dir, "datapipe", "galaxy", name+".json")
+	return filepath.Join(AppDir(dir), "galaxy", name+".json")
 }
 
-// GalaxyOffline dice se le richieste ai server sono disattivate (DATAPIPE_GALAXY_OFFLINE).
-func GalaxyOffline() bool { return os.Getenv("DATAPIPE_GALAXY_OFFLINE") != "" }
+// GalaxyOffline dice se le richieste ai server sono disattivate (PNS_GALAXY_OFFLINE).
+func GalaxyOffline() bool { return os.Getenv("PNS_GALAXY_OFFLINE") != "" }
 
 // GalaxyToolsTTL è la durata della cache dei tool di un server.
 const GalaxyToolsTTL = 24 * time.Hour

@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Pacchetti di dati tra i nodi: in memoria se piccoli, su disco se grandi.
 package engine
@@ -31,7 +31,7 @@ func SpoolDir() (string, error) {
 	if spoolDir != "" {
 		return spoolDir, nil
 	}
-	d, err := os.MkdirTemp("", "datapipe-spool-")
+	d, err := os.MkdirTemp("", "pipenode-spool-")
 	if err != nil {
 		return "", err
 	}

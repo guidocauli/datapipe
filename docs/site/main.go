@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Sito della documentazione: pagine HTML statiche generate dal manuale
 // (docs/manual/<lingua>.md, un capitolo per pagina) e dai README, con
@@ -27,10 +27,10 @@ import (
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/renderer/html"
 
-	"github.com/guidocauli/datapipe/docs"
+	"github.com/guidocauli/pipenode-studio/docs"
 )
 
-const repo = "https://github.com/guidocauli/datapipe"
+const repo = "https://github.com/guidocauli/pipenode-studio"
 
 type lang struct {
 	Code, Name, Readme, Manual, Contents, Search, Prev, Next, Home, Source, Download, Changelog, NoResults string
@@ -213,7 +213,7 @@ func build(outDir, rootDir, ver string) {
 			os.WriteFile(filepath.Join(*out, "img", e.Name()), b, 0o644)
 		}
 	}
-	if b, err := os.ReadFile(filepath.Join(*root, "assets", "icon", "datapipe.svg")); err == nil {
+	if b, err := os.ReadFile(filepath.Join(*root, "assets", "icon", "pipenode.svg")); err == nil {
 		os.WriteFile(filepath.Join(*out, "icon.svg"), b, 0o644)
 	}
 	os.WriteFile(filepath.Join(*out, "style.css"), []byte(css+lightboxCSS), 0o644)
@@ -257,7 +257,7 @@ func build(outDir, rootDir, ver string) {
 		base := page{L: L, Other: other, Chapters: chs, Version: *version}
 		// home: il README della lingua
 		home := base
-		home.Title, home.Root, home.Current = "DataPipe", "../", -1
+		home.Title, home.Root, home.Current = "PipeNode Studio", "../", -1
 		home.OtherURL = "../" + other.Code + "/index.html"
 		home.Body = homeHTML(L, chs, images[L.Code], string(readmeHTML(filepath.Join(*root, L.Readme))))
 		home.IsHome = true
@@ -304,10 +304,10 @@ func build(outDir, rootDir, ver string) {
 }
 
 const rootHTML = `<!doctype html>
-<html><head><meta charset="utf-8"><title>DataPipe</title>
+<html><head><meta charset="utf-8"><title>PipeNode Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>location.replace((navigator.language || "").toLowerCase().startsWith("it") ? "it/index.html" : "en/index.html")</script>
-</head><body><p><a href="en/index.html">DataPipe — English</a> · <a href="it/index.html">DataPipe — Italiano</a></p></body></html>
+</head><body><p><a href="en/index.html">PipeNode Studio — English</a> · <a href="it/index.html">PipeNode Studio — Italiano</a></p></body></html>
 `
 
 const pageTpl = `<!doctype html>
@@ -321,12 +321,12 @@ const pageTpl = `<!doctype html>
 </head>
 <body>
 <header>
-  <a class="brand" href="{{.Root}}{{.L.Code}}/index.html"><img src="{{.Root}}icon.svg" alt=""> DataPipe</a>
+  <a class="brand" href="{{.Root}}{{.L.Code}}/index.html"><img src="{{.Root}}icon.svg" alt=""> PipeNode Studio</a>
   <nav>
     <a href="{{.Root}}{{.L.Code}}/manual/index.html"{{if .IsManual}} class="on"{{end}}>{{.L.Manual}}</a>
-    <a href="https://github.com/guidocauli/datapipe/releases">{{.L.Download}}</a>
-    <a href="https://github.com/guidocauli/datapipe/blob/main/CHANGELOG.md">{{.L.Changelog}}</a>
-    <a href="https://github.com/guidocauli/datapipe">{{.L.Source}}</a>
+    <a href="https://github.com/guidocauli/pipenode-studio/releases">{{.L.Download}}</a>
+    <a href="https://github.com/guidocauli/pipenode-studio/blob/main/CHANGELOG.md">{{.L.Changelog}}</a>
+    <a href="https://github.com/guidocauli/pipenode-studio">{{.L.Source}}</a>
     <a class="lang" href="{{.OtherURL}}">{{.Other.Name}}</a>
   </nav>
 </header>
@@ -349,14 +349,14 @@ const pageTpl = `<!doctype html>
 </div>{{end}}
 </main>
 </div>
-<footer>DataPipe {{.Version}} — Guido Cauli &lt;guido.cauli@gmail.com&gt;</footer>
+<footer>PipeNode Studio {{.Version}} — Guido Cauli &lt;guido.cauli@gmail.com&gt;</footer>
 {{if .IsManual}}<script src="search-data.js"></script><script src="{{.Root}}search.js"></script>{{end}}
 <script src="{{.Root}}lightbox.js"></script>
 </body>
 </html>
 `
 
-const searchJS = `// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+const searchJS = `// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 // Ricerca nel manuale: tutte le parole cercate, nel titolo o nel testo.
 (function () {
   var q = document.getElementById('q'), res = document.getElementById('results');
@@ -393,7 +393,7 @@ const searchJS = `// DataPipe — Guido Cauli <guido.cauli@gmail.com>
 })();
 `
 
-const css = `/* DataPipe — Guido Cauli <guido.cauli@gmail.com> */
+const css = `/* PipeNode Studio — Guido Cauli <guido.cauli@gmail.com> */
 :root { --bg: #0e1014; --panel: #161a21; --panel2: #1c212a; --border: #2a313c; --text: #e6e9ef; --muted: #9aa4b2;
   --accent: #4fd1c5; --code: #11151b; --mono: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace; }
 @media (prefers-color-scheme: light) {

@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Cache dei risultati per nodo, con tetto in byte (si svuotano i meno recenti).
 package engine

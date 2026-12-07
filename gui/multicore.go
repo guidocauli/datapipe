@@ -1,12 +1,12 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Core multipli: opzioni di esecuzione, campi dell'ispettore, indicatore dei core.
 package gui
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 	"strings"
 
 	"fmt"
@@ -17,7 +17,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 // runOptions: con un limite di core nella pipeline si usa un pool dedicato,
@@ -134,6 +134,6 @@ func (a *App) clusterSetting(box *fyne.Container) {
 	})
 	args.SetPlaceHolder(ph)
 	box.Add(field(i18n.T("gui.cluster.args"), args, help))
-	box.Add(field(i18n.T("gui.cluster.dir"), entry(set.ClusterDir, "{dir}/.datapipe/cluster", true, func(s string) { set.ClusterDir = s; a.markDirty() }),
+	box.Add(field(i18n.T("gui.cluster.dir"), entry(set.ClusterDir, "{dir}/.pipenode/cluster", true, func(s string) { set.ClusterDir = s; a.markDirty() }),
 		i18n.T("gui.cluster.dir_help")))
 }

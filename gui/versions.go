@@ -1,6 +1,6 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Versioni: confronto visivo con un'altra versione della pipeline (file
 // salvato, revisione git, altro file) e storia git del file con commit.
@@ -16,8 +16,8 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/engine"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/engine"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 // showDiff mostra il confronto tra old (prima) e la pipeline attuale, con il

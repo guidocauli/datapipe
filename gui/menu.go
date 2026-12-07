@@ -1,6 +1,6 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Barra dei menu: tutte le funzioni del programma, raggruppate e con icone
 // e scorciatoie. Le voci si abilitano e disabilitano con lo stato (annulla,
@@ -20,12 +20,12 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 const (
-	siteURL   = "https://guidocauli.github.io/datapipe/"
-	sourceURL = "https://github.com/guidocauli/datapipe"
+	siteURL   = "https://guidocauli.github.io/pipenode-studio/"
+	sourceURL = "https://github.com/guidocauli/pipenode-studio"
 )
 
 // icone dei menu (Material Icons, Apache 2.0)
@@ -233,7 +233,7 @@ func (a *App) openURL(s string) {
 // aboutDialog: versione, autore, licenza e collegamenti.
 func (a *App) aboutDialog() {
 	logo := widget.NewIcon(AppIcon)
-	name := widget.NewLabelWithStyle("DataPipe "+a.Version, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	name := widget.NewLabelWithStyle("PipeNode Studio "+a.Version, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	text := widget.NewLabel(strings.Join([]string{
 		i18n.T("gui.about.tagline"),
 		"Guido Cauli <guido.cauli@gmail.com>",

@@ -1,10 +1,10 @@
-# DataPipe — Guido Cauli <guido.cauli@gmail.com>
+# PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 # Environment for the bioinformatics examples / ambiente per gli esempi bioinformatici:
-# DataPipe creates it by itself for the nodes with "conda: ../environment.yml"
+# PipeNode Studio creates it by itself for the nodes with "conda: ../environment.yml"
 # and writes the lockfile environment.<platform>.lock next to it.
-# DataPipe lo crea da sé per i nodi con "conda: ../environment.yml".
+# PipeNode Studio lo crea da sé per i nodi con "conda: ../environment.yml".
 # By hand / a mano:  micromamba create -f environment.yml
-name: datapipe-bio
+name: pipenode-bio
 channels:
   - conda-forge
   - bioconda

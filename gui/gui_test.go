@@ -1,6 +1,6 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package gui
 
 import (
@@ -18,7 +18,7 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 	"github.com/zalando/go-keyring"
 )
 
@@ -42,7 +42,7 @@ func waitRun(t *testing.T, a *App) {
 
 func snap(t *testing.T, a *App, name string) {
 	t.Helper()
-	dir := os.Getenv("DATAPIPE_SNAP")
+	dir := os.Getenv("PNS_SNAP")
 	if dir == "" {
 		return
 	}
@@ -260,7 +260,7 @@ func TestGUIBlock3(t *testing.T) {
 	if a.results["n4"].Out.Text != before || !strings.Contains(a.results["n3"].Message, "congelato") {
 		t.Fatalf("congelamento: %+v", a.results["n3"])
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".datapipe", "frozen", "n3.out")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, ".pipenode", "frozen", "n3.out")); err != nil {
 		t.Fatal(err)
 	}
 	snap(t, a, "gui-05-frozen.png")

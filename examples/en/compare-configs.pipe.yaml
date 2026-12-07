@@ -1,5 +1,5 @@
-# DataPipe — example: comparison of two configurations with diff, condition and merge.
-datapipe: 1
+# PipeNode Studio — example: comparison of two configurations with diff, condition and merge.
+pipenode: 1
 name: Configuration comparison
 nodes:
   - id: a

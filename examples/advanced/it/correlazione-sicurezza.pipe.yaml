@@ -1,7 +1,7 @@
-# DataPipe — esempio avanzato: correlazione tra gli accessi SSH falliti, la blocklist
+# PipeNode Studio — esempio avanzato: correlazione tra gli accessi SSH falliti, la blocklist
 # del firewall e la allowlist con le porte logiche. Produce le regole nftables per gli
 # IP da bloccare e un rapporto. I dati sono sintetici.
-datapipe: 1
+pipenode: 1
 name: "Correlazione di sicurezza"
 vars:
   - name: min_fail

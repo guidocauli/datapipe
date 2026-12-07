@@ -1,12 +1,12 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Esecuzione su cluster (Slurm o HTCondor). Nel run completo i nodi Comando,
-// Script e Per ogni diventano job del gestore di code: DataPipe scrive dati e
+// Script e Per ogni diventano job del gestore di code: PipeNode Studio scrive dati e
 // script nella cartella dei job (su un filesystem condiviso con i nodi di
 // calcolo), sottomette il job, ne segue lo stato (in coda, in esecuzione) e
 // alla fine legge output, errori e codice di uscita. I nodi leggeri (Input,
 // Condizione, Unione, Porta logica, Output) e quelli marcati "local" girano
-// sulla macchina di DataPipe; l'anteprima live gira sempre in locale.
+// sulla macchina di PipeNode Studio; l'anteprima live gira sempre in locale.
 package engine
 
 import (
@@ -23,7 +23,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 const (
@@ -39,7 +39,7 @@ var ClusterPoll = 3 * time.Second
 var ClusterResultGrace = 30 * time.Second
 
 func init() {
-	if d, err := time.ParseDuration(os.Getenv("DATAPIPE_CLUSTER_POLL")); err == nil && d > 0 {
+	if d, err := time.ParseDuration(os.Getenv("PNS_CLUSTER_POLL")); err == nil && d > 0 {
 		ClusterPoll = d
 	}
 }
@@ -79,7 +79,7 @@ func (r *Runner) clusterDir() string {
 		d = r.p.Settings.ClusterDir
 	}
 	if d == "" {
-		return filepath.Join(r.p.Dir, ".datapipe", "cluster")
+		return filepath.Join(StateDir(r.p.Dir), "cluster")
 	}
 	return r.resolvePath(r.subst(d, nil))
 }
@@ -94,7 +94,7 @@ func (r *Runner) nodeTemp(n *Node, suffix string) (string, error) {
 		}
 		return os.MkdirTemp(base, sanitize(n.ID)+suffix+"-")
 	}
-	return os.MkdirTemp("", "datapipe-"+n.ID+suffix+"-")
+	return os.MkdirTemp("", "pipenode-"+n.ID+suffix+"-")
 }
 
 // jobState è lo stato di un job letto dal gestore di code.
@@ -138,7 +138,7 @@ func (r *Runner) runJob(ctx context.Context, n *Node, argv []string, stdin *Pack
 	var sb strings.Builder
 	sb.WriteString("#!/bin/bash\n" + fmt.Sprintf(i18n.T("exp.generated"), "(job)"))
 	fmt.Fprintf(&sb, "cd %s || exit 97\n", shq(r.p.Dir))
-	fmt.Fprintf(&sb, "export DATAPIPE_CPUS=%d\n", maxInt(n.CPUs, 1))
+	fmt.Fprintf(&sb, "export PNS_CPUS=%d DATAPIPE_CPUS=%d\n", maxInt(n.CPUs, 1), maxInt(n.CPUs, 1))
 	for k, v := range n.Env {
 		fmt.Fprintf(&sb, "export %s=%s\n", k, shq(r.subst(v, nil)))
 	}

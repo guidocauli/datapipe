@@ -1,6 +1,6 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package gui
 
 import (
@@ -18,22 +18,22 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/engine"
-	"github.com/guidocauli/datapipe/examples"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/engine"
+	"github.com/guidocauli/pipenode-studio/examples"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 // TestManualScreenshots produce le immagini del manuale PDF, in italiano e in
-// inglese, nella cartella DATAPIPE_MANUAL_IMG (docs/pdf/build.sh). Senza la
+// inglese, nella cartella PNS_MANUAL_IMG (docs/pdf/build.sh). Senza la
 // variabile il test non fa niente.
 func TestManualScreenshots(t *testing.T) {
-	out := os.Getenv("DATAPIPE_MANUAL_IMG")
+	out := os.Getenv("PNS_MANUAL_IMG")
 	if out == "" {
-		t.Skip("DATAPIPE_MANUAL_IMG non impostata")
+		t.Skip("PNS_MANUAL_IMG non impostata")
 	}
 	defer i18n.SetLang(i18n.Italian)
-	t.Setenv("DATAPIPE_GALAXY_OFFLINE", "1")
-	t.Setenv("DATAPIPE_GALAXY_SERVERS", filepath.Join(t.TempDir(), "servers.json"))
+	t.Setenv("PNS_GALAXY_OFFLINE", "1")
+	t.Setenv("PNS_GALAXY_SERVERS", filepath.Join(t.TempDir(), "servers.json"))
 
 	// copia degli esempi (pipeline e dati)
 	root, bioRoot := t.TempDir(), t.TempDir()
@@ -125,7 +125,7 @@ func TestManualScreenshots(t *testing.T) {
 		shot("settings")
 
 		// Apri esempio…, con un esempio bioinformatico selezionato
-		t.Setenv("DATAPIPE_EXAMPLES", "/home/user/DataPipe/examples") // la finestra non scrive nulla
+		t.Setenv("PNS_EXAMPLES", "/home/user/PipeNodeStudio/examples") // la finestra non scrive nulla
 		a.examplesDialog()
 		snapSelectExample(t, a, examples.GroupBio, 1)
 		shot("examples")
@@ -235,7 +235,7 @@ func copyTreeGUI(t *testing.T, src, dst string) {
 		}
 		rel, _ := filepath.Rel(src, p)
 		if d.IsDir() {
-			if d.Name() == "results" || d.Name() == ".datapipe" {
+			if d.Name() == "results" || d.Name() == ".pipenode" {
 				return filepath.SkipDir
 			}
 			return os.MkdirAll(filepath.Join(dst, rel), 0o755)

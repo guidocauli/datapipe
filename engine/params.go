@@ -1,9 +1,9 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Parametri tipizzati: le variabili di una pipeline possono dichiarare un tipo
 // (int, float, bool, choice, file, dir), una descrizione e l'obbligatorietà.
 // Il valore si controlla quando lo cambia --set, il nodo Sotto-pipeline che la
-// usa (set_vars) o l'interfaccia, e "datapipe check" segnala i default non validi.
+// usa (set_vars) o l'interfaccia, e "pipenode check" segnala i default non validi.
 package engine
 
 import (
@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 // Tipi dei parametri.

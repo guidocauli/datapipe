@@ -1,13 +1,13 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Ispettore: configurazione del nodo selezionato o della pipeline.
 package gui
 
 import (
 	ttwidget "github.com/dweymouth/fyne-tooltip/widget"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"strconv"
 	"strings"
@@ -17,7 +17,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 func fieldLabel(s string) fyne.CanvasObject {

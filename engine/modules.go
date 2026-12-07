@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Moduli: pipeline versionate riusabili come sotto-pipeline.
 //
@@ -10,14 +10,14 @@
 //	pipeline: module:fastq-qc@~1.4            la versione più recente che soddisfa il vincolo
 //
 // La libreria è l'insieme delle cartelle (nell'ordine): "modules" accanto alla
-// pipeline, quelle di DATAPIPE_MODULES (separate come il PATH) e
-// ~/.config/datapipe/modules. In ogni cartella un modulo è
+// pipeline, quelle di PNS_MODULES (separate come il PATH) e
+// ~/.config/pipenode/modules. In ogni cartella un modulo è
 //
 //	<nome>/<versione>/module.pipe.yaml   versione pubblicata, con i suoi file
 //	<nome>/<versione>.pipe.yaml          versione pubblicata, file singolo
 //	<nome>.pipe.yaml                     versione indicata nel campo "version"
 //
-// "datapipe module publish" (o "Pubblica come modulo") scrive la prima forma
+// "pipenode module publish" (o "Pubblica come modulo") scrive la prima forma
 // copiando anche i file locali che la pipeline usa.
 package engine
 
@@ -32,7 +32,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 // ModulePrefix introduce un riferimento a un modulo della libreria.
@@ -255,7 +255,7 @@ func ParseSubRef(ref string) SubRef {
 func IsModuleRef(ref string) bool { return strings.HasPrefix(strings.TrimSpace(ref), ModulePrefix) }
 
 // ModuleDirs elenca le cartelle della libreria dei moduli, nell'ordine di
-// precedenza: "modules" accanto alla pipeline, DATAPIPE_MODULES, la cartella
+// precedenza: "modules" accanto alla pipeline, PNS_MODULES, la cartella
 // dell'utente.
 func ModuleDirs(pipelineDir string) []string {
 	var out []string
@@ -275,20 +275,20 @@ func ModuleDirs(pipelineDir string) []string {
 	if pipelineDir != "" {
 		add(filepath.Join(pipelineDir, "modules"))
 	}
-	for _, d := range filepath.SplitList(os.Getenv("DATAPIPE_MODULES")) {
+	for _, d := range filepath.SplitList(os.Getenv("PNS_MODULES")) {
 		add(d)
 	}
 	add(UserModulesDir())
 	return out
 }
 
-// UserModulesDir è la libreria personale (~/.config/datapipe/modules).
+// UserModulesDir è la libreria personale (~/.config/pipenode/modules).
 func UserModulesDir() string {
 	d, err := os.UserConfigDir()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(d, "datapipe", "modules")
+	return filepath.Join(AppDir(d), "modules")
 }
 
 // Module è una versione di un modulo della libreria.

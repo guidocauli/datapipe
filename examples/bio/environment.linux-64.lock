@@ -1,6 +1,6 @@
-# DataPipe lockfile — Guido Cauli <guido.cauli@gmail.com>
-# Exact packages of the environment for linux-64: DataPipe recreates the environment from here.
-# To update it: datapipe lock file.pipe.yaml
+# PipeNode Studio lockfile — Guido Cauli <guido.cauli@gmail.com>
+# Exact packages of the environment for linux-64: PipeNode Studio recreates the environment from here.
+# To update it: pipenode lock file.pipe.yaml
 # This file may be used to create an environment using:
 # $ conda create --name <env> --file <this file>
 # platform: linux-64

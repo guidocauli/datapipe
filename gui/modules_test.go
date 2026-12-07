@@ -13,10 +13,10 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
-const modMain = `datapipe: 1
+const modMain = `pipenode: 1
 name: Principale
 nodes:
   - id: in

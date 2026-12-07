@@ -1,10 +1,10 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package docs
 
 import (
 	"testing"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 // Le due lingue hanno gli stessi capitoli, nello stesso ordine.

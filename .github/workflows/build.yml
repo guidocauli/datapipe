@@ -1,9 +1,9 @@
-# DataPipe — Guido Cauli
+# PipeNode Studio — Guido Cauli
 #
 # Build: a ogni push su main che tocca il codice (e a mano) compila tutti i
 # pacchetti con release.yml, senza pubblicare nulla: si scaricano dagli
-# artifact della corsa (datapipe-linux-windows, datapipe-manual e, a mano con
-# la spunta "macos", datapipe-macos).
+# artifact della corsa (pipenode-linux-windows, pipenode-manual e, a mano con
+# la spunta "macos", pipenode-macos).
 name: build
 on:
   push:

@@ -1,10 +1,10 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Export della pipeline come script bash autonomo.
 package engine
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"encoding/base64"
 	"encoding/json"
@@ -50,7 +50,7 @@ func bashWord(s string, files map[string]string, tmp string) string {
 		case name == "tmp":
 			sb.WriteString(`"` + tmp + `"`)
 		case name == "cpus":
-			sb.WriteString(`"${DATAPIPE_CPUS:-1}"`)
+			sb.WriteString(`"${PNS_CPUS:-1}"`)
 		default:
 			if f, ok := files[name]; ok {
 				sb.WriteString(`"` + f + `"`)
@@ -100,7 +100,7 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 	w("%s", i18n.T("exp.regex_note"))
 	w("set -u\n")
 	w("T=$(mktemp -d) || exit 1\ntrap 'rm -rf \"$T\"' EXIT\n")
-	w("DIR=${DATAPIPE_DIR:-%s}\n", shq(p.Dir))
+	w("DIR=${PNS_DIR:-%s}\n", shq(p.Dir))
 	w("cd \"$DIR\" || exit 1\n\n")
 	if len(p.Vars) > 0 {
 		w("%s", i18n.T("exp.vars_header"))
@@ -174,7 +174,7 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 				if n.Source == SourceCommand || n.Source == SourceStream {
 					exportSource(w, n, indent, id, tmp, f)
 				} else if n.Source == "text" {
-					w("%scat > \"%s\" <<'DATAPIPE_EOF_%s'\n%s\nDATAPIPE_EOF_%s\n", indent, f, id, strings.TrimSuffix(n.Text, "\n"), id)
+					w("%scat > \"%s\" <<'PNS_EOF_%s'\n%s\nPNS_EOF_%s\n", indent, f, id, strings.TrimSuffix(n.Text, "\n"), id)
 					if !strings.HasSuffix(n.Text, "\n") {
 						w("%struncate -s -1 \"%s\" 2>/dev/null || true\n", indent, f)
 					}
@@ -189,7 +189,7 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 					w(i18n.T("exp.parallel_note"), indent)
 				}
 				w("%smkdir -p \"%s\"\n", indent, tmp)
-				w("%sexport DATAPIPE_CPUS=%d\n", indent, maxInt(n.CPUs, 1))
+				w("%sexport PNS_CPUS=%d DATAPIPE_CPUS=%d\n", indent, maxInt(n.CPUs, 1), maxInt(n.CPUs, 1))
 				argFiles := map[string]string{}
 				for port, f := range inFiles {
 					argFiles[port] = f
@@ -225,7 +225,7 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 				default:
 					if n.Type == TypeScript {
 						sp := tmp + "/script" + scriptExt[n.Lang]
-						w("%scat > \"%s\" <<'DATAPIPE_EOF_%s'\n%s\nDATAPIPE_EOF_%s\n", indent, sp, id, strings.TrimSuffix(n.Code, "\n"), id)
+						w("%scat > \"%s\" <<'PNS_EOF_%s'\n%s\nPNS_EOF_%s\n", indent, sp, id, strings.TrimSuffix(n.Code, "\n"), id)
 						interp := n.Interpreter
 						if interp == "" {
 							if c, ok := interpreters[n.Lang]; ok {
@@ -334,7 +334,7 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 				}
 				pf := tmp + ".awk"
 				w(i18n.T("exp.logic_note"), indent, LogicSummary(n))
-				w("%scat > \"%s\" <<'DATAPIPE_EOF_%s'\n%sDATAPIPE_EOF_%s\n", indent, pf, id, prog, id)
+				w("%scat > \"%s\" <<'PNS_EOF_%s'\n%sPNS_EOF_%s\n", indent, pf, id, prog, id)
 				var args []string
 				k := 0
 				for _, port := range n.InPorts() {
@@ -395,7 +395,7 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 				if n.OutputNode != "" {
 					result = " --result-node " + shq(n.OutputNode)
 				}
-				w("%sdatapipe run %s -q%s -i \"%s\"%s > \"%s\" 2> \"%s\" || { cat \"%s\" >&2; fail %s; }\n",
+				w("%spipenode run %s -q%s -i \"%s\"%s > \"%s\" 2> \"%s\" || { cat \"%s\" >&2; fail %s; }\n",
 					indent, bashWord(exportSubRef(n.Pipeline, p.Dir), nil, tmp), result, inFiles["in"], sets, outF, errF, errF, shq(n.ID))
 				w("%sRC_%s=0; %s=1; %s=1\n", indent, id, portVar(n.ID, "out"), portVar(n.ID, "err"))
 				files[n.ID+".out"] = outF
@@ -422,10 +422,10 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 				var argv []string
 				switch n.Body {
 				case "pipeline":
-					argv = []string{"datapipe", "run", bashWord(exportSubRef(n.Pipeline, p.Dir), nil, tmp), "-q", "-i", `"` + tmp + `/item"`}
+					argv = []string{"pipenode", "run", bashWord(exportSubRef(n.Pipeline, p.Dir), nil, tmp), "-q", "-i", `"` + tmp + `/item"`}
 				case "script":
 					sp := tmp + "/script" + scriptExt[n.Lang]
-					w("%scat > \"%s\" <<'DATAPIPE_EOF_%s'\n%s\nDATAPIPE_EOF_%s\n", indent, sp, id, strings.TrimSuffix(n.Code, "\n"), id)
+					w("%scat > \"%s\" <<'PNS_EOF_%s'\n%s\nPNS_EOF_%s\n", indent, sp, id, strings.TrimSuffix(n.Code, "\n"), id)
 					interp := n.Interpreter
 					if interp == "" {
 						if c, ok := interpreters[n.Lang]; ok {
@@ -490,7 +490,7 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 		w("\n")
 		blocks = append(blocks, nodeBlock{node: n, code: b.String()[blkStart:]})
 	}
-	// Senza nodi Output, come "datapipe run": l'output dei nodi finali va su stdout.
+	// Senza nodi Output, come "pipenode run": l'output dei nodi finali va su stdout.
 	hasOutput := false
 	used := map[string]bool{}
 	for _, n := range order {
@@ -642,9 +642,9 @@ func exportFrozen(w func(string, ...interface{}), p *Pipeline, n *Node, indent s
 	w("%sRC_%s=%d\n", indent, id, meta.Code)
 }
 
-// sshEnvWords restituisce env, DATAPIPE_CPUS e le variabili del nodo, per il lato remoto.
+// sshEnvWords restituisce env, PNS_CPUS e le variabili del nodo, per il lato remoto.
 func sshEnvWords(n *Node, files map[string]string, tmp string) []string {
-	words := []string{"env", fmt.Sprintf("DATAPIPE_CPUS=%d", maxInt(n.CPUs, 1))}
+	words := append([]string{"env"}, cpusEnv(maxInt(n.CPUs, 1))...)
 	keys := make([]string, 0, len(n.Env))
 	for k := range n.Env {
 		if envName.MatchString(k) {
@@ -704,7 +704,7 @@ func sshWords(w func(string, ...interface{}), n *Node, indent, id, tmp string) [
 func sshFilesExport(w func(string, ...interface{}), n *Node, indent, id, tmp string, inFiles map[string]string, outF, errF, fileOut string) {
 	dv := "D_" + id
 	x, back := tmp+"/x", tmp+"/r"
-	w("%s%s=/tmp/datapipe-$$-$RANDOM$RANDOM\n", indent, dv)
+	w("%s%s=/tmp/pipenode-$$-$RANDOM$RANDOM\n", indent, dv)
 	w("%srm -rf \"%s\" \"%s\"; mkdir -p \"%s\" \"%s\"\n", indent, x, back, x, back)
 	rdir := `$` + dv
 	files := map[string]string{"out": rdir + "/out"}
@@ -731,7 +731,7 @@ func sshFilesExport(w func(string, ...interface{}), n *Node, indent, id, tmp str
 	words = append(words, sshEnvWords(n, files, rdir)...)
 	if n.Type == TypeScript {
 		name := "script" + scriptExt[n.Lang]
-		w("%scat > \"%s/%s\" <<'DATAPIPE_EOF_%s'\n%s\nDATAPIPE_EOF_%s\n", indent, x, name, id, strings.TrimSuffix(n.Code, "\n"), id)
+		w("%scat > \"%s/%s\" <<'PNS_EOF_%s'\n%s\nPNS_EOF_%s\n", indent, x, name, id, strings.TrimSuffix(n.Code, "\n"), id)
 		words = append(words, shq(remoteInterpName(n)), `"`+rdir+"/"+name+`"`)
 	} else {
 		words = append(words, bashWord(n.Program, nil, rdir))
@@ -785,7 +785,7 @@ func containerWords(w func(string, ...interface{}), n *Node, indent, id, tmp str
 	argv = append(argv, bashWord(n.Container, nil, tmp))
 	if n.Type == TypeScript {
 		name := "script" + scriptExt[n.Lang]
-		w("%scat > \"%s/%s\" <<'DATAPIPE_EOF_%s'\n%s\nDATAPIPE_EOF_%s\n", indent, tmp, name, id, strings.TrimSuffix(n.Code, "\n"), id)
+		w("%scat > \"%s/%s\" <<'PNS_EOF_%s'\n%s\nPNS_EOF_%s\n", indent, tmp, name, id, strings.TrimSuffix(n.Code, "\n"), id)
 		interp, _ := remoteInterp(n)
 		argv = append(argv, shq(interp), "/pd/"+name)
 	} else {
@@ -848,8 +848,8 @@ func exportSource(w func(string, ...interface{}), n *Node, indent, id, tmp, f st
 }
 
 // condaBashFunc crea (alla prima esecuzione) e usa l'ambiente conda di un nodo,
-// con le stesse regole di DataPipe: lockfile della piattaforma se c'è, cartella
-// che dipende dal contenuto del file, quindi ambienti condivisi con DataPipe.
+// con le stesse regole di PipeNode Studio: lockfile della piattaforma se c'è, cartella
+// che dipende dal contenuto del file, quindi ambienti condivisi con PipeNode Studio.
 // exportSubRef: negli export un modulo o un file con vincolo di versione
 // diventa il percorso della versione scelta ora, così lo script resta lo stesso
 // anche se la libreria cambia.
@@ -866,23 +866,25 @@ func exportSubRef(ref, dir string) string {
 
 const condaBashFunc = `dp_env_run() { # ambiente conda del nodo: dp_env_run file.yml comando...
   local env=$1; shift
-  local mm=${DATAPIPE_CONDA:-$(command -v micromamba || command -v mamba || command -v conda)}
+  local mm=${PNS_CONDA:-$(command -v micromamba || command -v mamba || command -v conda)}
   [ -n "$mm" ] || { echo "micromamba, mamba o conda non trovato" >&2; return 127; }
   local plat; case "$(uname -s)-$(uname -m)" in
     Linux-x86_64) plat=linux-64;; Linux-aarch64|Linux-arm64) plat=linux-aarch64;;
     Darwin-arm64) plat=osx-arm64;; Darwin-x86_64) plat=osx-64;; *) plat=unknown;; esac
   local spec=$env lock="${env%.*}.$plat.lock"
   [ -f "$lock" ] && spec=$lock
-  local root=${DATAPIPE_CONDA_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/datapipe/conda}
+  local cache=${XDG_CACHE_HOME:-$HOME/.cache}/pipenode
+  [ -d "$cache" ] || [ ! -d "${XDG_CACHE_HOME:-$HOME/.cache}/datapipe" ] || cache=${XDG_CACHE_HOME:-$HOME/.cache}/datapipe
+  local root=${PNS_CONDA_DIR:-$cache/conda}
   local prefix=$root/$( (sha256sum "$spec" 2>/dev/null || shasum -a 256 "$spec") | cut -c1-16)
-  if [ ! -e "$prefix/.datapipe-ready" ]; then
+  if [ ! -e "$prefix/.pipenode-ready" ] && [ ! -e "$prefix/.datapipe-ready" ]; then
     mkdir -p "$root"
     case "$(basename "$mm")" in
       micromamba*) "$mm" create -y -q -p "$prefix" -f "$spec" >&2 ;;
       *) if [ "$spec" = "$lock" ]; then "$mm" create -y -q -p "$prefix" --file "$spec" >&2
          else "$mm" env create -q -p "$prefix" -f "$spec" >&2; fi ;;
     esac || return 1
-    echo "$spec" > "$prefix/.datapipe-ready"
+    echo "$spec" > "$prefix/.pipenode-ready"
   fi
   case "$(basename "$mm")" in
     micromamba*) "$mm" run -p "$prefix" "$@" ;;

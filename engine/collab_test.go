@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 // Test di parametri tipizzati, moduli versionati, confronto tra versioni e git.
 
 package engine
@@ -111,7 +111,7 @@ func TestTypedParams(t *testing.T) {
 	}
 }
 
-const modSrc = `datapipe: 1
+const modSrc = `pipenode: 1
 name: Maiuscole
 description: Righe con il pattern, in maiuscolo
 vars:
@@ -148,7 +148,7 @@ edges:
   - {from: up.out, to: tool.in}
 `
 
-const revSrc = `datapipe: 1
+const revSrc = `pipenode: 1
 name: rev
 nodes:
   - id: in
@@ -165,7 +165,7 @@ edges:
 func TestModulesPublishResolveRun(t *testing.T) {
 	base := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(base, "cfg"))
-	t.Setenv("DATAPIPE_MODULES", "")
+	t.Setenv("PNS_MODULES", "")
 	src := filepath.Join(base, "src")
 	os.MkdirAll(filepath.Join(src, "scripts"), 0o755)
 	os.MkdirAll(filepath.Join(src, "tools"), 0o755)
@@ -174,7 +174,7 @@ func TestModulesPublishResolveRun(t *testing.T) {
 	os.WriteFile(filepath.Join(src, "scripts", "up.sh"), []byte("tr a-z A-Z\n"), 0o755)
 	os.WriteFile(filepath.Join(src, "scripts", "rev.sh"), []byte("rev\n"), 0o755)
 	lib := filepath.Join(base, "lib")
-	t.Setenv("DATAPIPE_MODULES", lib)
+	t.Setenv("PNS_MODULES", lib)
 	dest, copied, err := PublishModule(filepath.Join(src, "m.pipe.yaml"), lib, "maiuscole", "1.0.0")
 	if err != nil {
 		t.Fatal(err)
@@ -260,7 +260,7 @@ func TestModulesPublishResolveRun(t *testing.T) {
 
 func TestSubFileVersionConstraint(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "s.pipe.yaml"), []byte("datapipe: 1\nname: s\nversion: 1.4.0\nnodes:\n  - id: in\n    type: input\n    source: text\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "s.pipe.yaml"), []byte("pipenode: 1\nname: s\nversion: 1.4.0\nnodes:\n  - id: in\n    type: input\n    source: text\n"), 0o644)
 	if _, err := ResolveSub("s.pipe.yaml@^1.2", dir); err != nil {
 		t.Error(err)
 	}
@@ -354,7 +354,7 @@ func TestPublishBundlesConda(t *testing.T) {
 	os.MkdirAll(filepath.Join(base, "proj", "it"), 0o755)
 	os.WriteFile(filepath.Join(base, "proj", "environment.yml"), []byte("dependencies: [seqkit]\n"), 0o644)
 	os.WriteFile(filepath.Join(base, "proj", "environment.linux-64.lock"), []byte("@EXPLICIT\n"), 0o644)
-	os.WriteFile(filepath.Join(base, "proj", "it", "q.pipe.yaml"), []byte(`datapipe: 1
+	os.WriteFile(filepath.Join(base, "proj", "it", "q.pipe.yaml"), []byte(`pipenode: 1
 name: q
 nodes:
   - id: in

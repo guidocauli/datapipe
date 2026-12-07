@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli
+// PipeNode Studio — Guido Cauli
 //
 // Provenance in formati standard, da un run dello storico:
 //   - RO-Crate 1.1 con i profili Workflow Run Crate e Process Run Crate
@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-const datapipeURL = "https://github.com/guidocauli/datapipe"
+const pipenodeURL = "https://github.com/guidocauli/pipenode-studio"
 
 type jsonld = map[string]interface{}
 
@@ -200,16 +200,16 @@ func CrateMetadata(rec *RunRecord) ([]byte, error) {
 	for _, s := range steps {
 		stepRefs = append(stepRefs, ref(s["@id"].(string)))
 	}
-	root := jsonld{"@id": "./", "@type": "Dataset", "name": "DataPipe run " + rec.ID + " · " + name,
-		"description":   fmt.Sprintf("Run of the DataPipe pipeline %q (%s mode) on %s", name, rec.Mode, rec.OS),
+	root := jsonld{"@id": "./", "@type": "Dataset", "name": "PipeNode Studio run " + rec.ID + " · " + name,
+		"description":   fmt.Sprintf("Run of the PipeNode Studio pipeline %q (%s mode) on %s", name, rec.Mode, rec.OS),
 		"datePublished": iso(rec.End),
 		"conformsTo": []jsonld{ref("https://w3id.org/ro/wfrun/process/0.5"), ref("https://w3id.org/ro/wfrun/workflow/0.5"),
 			ref("https://w3id.org/workflowhub/workflow-ro-crate/1.0")},
 		"mainEntity": ref("pipeline.pipe.yaml"), "hasPart": hasPart, "mentions": mentions}
 	wf := jsonld{"@id": "pipeline.pipe.yaml", "@type": []string{"File", "SoftwareSourceCode", "ComputationalWorkflow", "HowTo"},
-		"name": name, "programmingLanguage": ref("#datapipe"), "sha256": rec.FileSHA256, "step": stepRefs}
-	lang := jsonld{"@id": "#datapipe", "@type": "ComputerLanguage", "name": "DataPipe", "url": ref(datapipeURL),
-		"version": rec.DataPipe}
+		"name": name, "programmingLanguage": ref("#pipenode"), "sha256": rec.FileSHA256, "step": stepRefs}
+	lang := jsonld{"@id": "#pipenode", "@type": "ComputerLanguage", "name": "PipeNode Studio", "url": ref(pipenodeURL),
+		"version": rec.PipeNode}
 	user := jsonld{"@id": "#user", "@type": "Person", "name": rec.User}
 	profiles := []jsonld{
 		{"@id": "https://w3id.org/ro/wfrun/process/0.5", "@type": "CreativeWork", "name": "Process Run Crate", "version": "0.5"},
@@ -328,7 +328,7 @@ func ExportPROV(rec *RunRecord) ([]byte, error) {
 	k := 0
 	id := func(prefix string) string { k++; return fmt.Sprintf("_:%s%d", prefix, k) }
 
-	agent["dp:datapipe"] = jsonld{"prov:type": "prov:SoftwareAgent", "prov:label": "DataPipe", "dp:version": rec.DataPipe}
+	agent["dp:pipenode"] = jsonld{"prov:type": "prov:SoftwareAgent", "prov:label": "PipeNode Studio", "dp:version": rec.PipeNode}
 	agent["run:user"] = jsonld{"prov:type": "prov:Person", "prov:label": rec.User}
 	entity["run:pipeline"] = jsonld{"prov:type": "dp:Pipeline", "prov:label": rec.Pipeline, "dp:sha256": rec.FileSHA256}
 	act := jsonld{"prov:type": "dp:Run", "prov:label": "Run " + rec.ID, "prov:startTime": iso(rec.Start), "prov:endTime": iso(rec.End),
@@ -339,7 +339,7 @@ func ExportPROV(rec *RunRecord) ([]byte, error) {
 	activity[run] = act
 	used[id("u")] = jsonld{"prov:activity": run, "prov:entity": "run:pipeline"}
 	assoc[id("a")] = jsonld{"prov:activity": run, "prov:agent": "run:user", "prov:plan": "run:pipeline"}
-	assoc[id("a")] = jsonld{"prov:activity": run, "prov:agent": "dp:datapipe"}
+	assoc[id("a")] = jsonld{"prov:activity": run, "prov:agent": "dp:pipenode"}
 	nodes := map[string]NodeRecord{}
 	for _, n := range rec.Nodes {
 		nodes[n.ID] = n
@@ -397,7 +397,7 @@ func ExportPROV(rec *RunRecord) ([]byte, error) {
 		}
 	}
 	doc := jsonld{
-		"prefix": jsonld{"dp": datapipeURL + "#", "run": "urn:datapipe:run:" + rec.ID + ":"},
+		"prefix": jsonld{"dp": pipenodeURL + "#", "run": "urn:pipenode:run:" + rec.ID + ":"},
 		"entity": entity, "activity": activity, "agent": agent,
 		"used": used, "wasGeneratedBy": gen, "wasAssociatedWith": assoc, "wasInformedBy": informed,
 	}

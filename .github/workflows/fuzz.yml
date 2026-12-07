@@ -1,4 +1,4 @@
-# DataPipe — Guido Cauli
+# PipeNode Studio — Guido Cauli
 #
 # Fuzzing: ogni settimana (e a mano) ogni fuzzer gira per qualche minuto.
 # Un caso che fa fallire un fuzzer si scarica come artifact e va aggiunto a

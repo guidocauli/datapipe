@@ -1,6 +1,6 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli
+// PipeNode Studio — Guido Cauli
 //
 // Export verso Galaxy nella finestra di export: scelta del server
 // (usegalaxy.it o personalizzato), wrapper, salvataggio e invio del workflow.
@@ -20,8 +20,8 @@ import (
 	"fyne.io/fyne/v2/widget"
 	ttwidget "github.com/dweymouth/fyne-tooltip/widget"
 
-	"github.com/guidocauli/datapipe/engine"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/engine"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 const (

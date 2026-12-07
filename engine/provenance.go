@@ -1,11 +1,11 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Provenance e storico: ogni run completo lascia una traccia verificabile in
-// .datapipe/runs/<id>/ (pipeline, versioni dei programmi, hash, output).
+// .pipenode/runs/<id>/ (pipeline, versioni dei programmi, hash, output).
 package engine
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"context"
 	"crypto/rand"
@@ -72,7 +72,8 @@ type RunRecord struct {
 	Host       string            `json:"host"`
 	User       string            `json:"user"`
 	OS         string            `json:"os"`
-	DataPipe   string            `json:"datapipe"`
+	PipeNode   string            `json:"pipenode"`           // versione del programma
+	Legacy     string            `json:"datapipe,omitempty"` // versione, nei run registrati da DataPipe
 	Vars       map[string]string `json:"vars,omitempty"`
 	OK         bool              `json:"ok"`
 	Error      string            `json:"error,omitempty"`
@@ -119,7 +120,7 @@ func Record(p *Pipeline, path, mode, version string, start time.Time, outs map[s
 		return nil, err
 	}
 	rec := &RunRecord{ID: newRunID(start), Pipeline: p.Name, File: path, Mode: mode, Start: start, End: time.Now(),
-		OS: runtime.GOOS + "/" + runtime.GOARCH, DataPipe: version, Vars: map[string]string{}, OK: runErr == nil}
+		OS: runtime.GOOS + "/" + runtime.GOARCH, PipeNode: version, Vars: map[string]string{}, OK: runErr == nil}
 	if runErr != nil {
 		rec.Error = runErr.Error()
 	}
@@ -140,7 +141,7 @@ func Record(p *Pipeline, path, mode, version string, start time.Time, outs map[s
 	}
 	sum := sha256.Sum256(yamlBytes)
 	rec.FileSHA256 = hex.EncodeToString(sum[:])
-	dir := filepath.Join(p.Dir, ".datapipe", "runs", rec.ID)
+	dir := filepath.Join(StateDir(p.Dir), "runs", rec.ID)
 	rec.Dir = dir
 	if err := os.MkdirAll(filepath.Join(dir, "outputs"), 0o755); err != nil {
 		return nil, err
@@ -301,22 +302,25 @@ func summaryLine(n *Node) string {
 
 // ListRuns elenca le esecuzioni registrate, dalla più recente.
 func ListRuns(pipelineDir string) ([]*RunRecord, error) {
-	base := filepath.Join(pipelineDir, ".datapipe", "runs")
-	entries, err := os.ReadDir(base)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
-		return nil, err
-	}
+	// la cartella attuale e quella di DataPipe, se ci sono entrambe
 	var out []*RunRecord
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
+	for _, sd := range stateDirs(pipelineDir) {
+		base := filepath.Join(sd, "runs")
+		entries, err := os.ReadDir(base)
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return nil, err
 		}
-		r, err := LoadRun(filepath.Join(base, e.Name()))
-		if err == nil {
-			out = append(out, r)
+		for _, e := range entries {
+			if !e.IsDir() {
+				continue
+			}
+			r, err := LoadRun(filepath.Join(base, e.Name()))
+			if err == nil {
+				out = append(out, r)
+			}
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Start.After(out[j].Start) })
@@ -331,6 +335,9 @@ func LoadRun(dir string) (*RunRecord, error) {
 	var r RunRecord
 	if err := json.Unmarshal(b, &r); err != nil {
 		return nil, err
+	}
+	if r.PipeNode == "" {
+		r.PipeNode, r.Legacy = r.Legacy, ""
 	}
 	r.Dir = dir
 	return &r, nil

@@ -1,10 +1,10 @@
-# DataPipe user manual
+# PipeNode Studio user manual
 
 ## Introduction
 
-DataPipe builds **pipelines**: chains of programs that pass text or files to each other, drawn as nodes connected by edges. Each node is a program installed on your system (grep, sed, awk, jq, python, Rscript, samtools…), an inline script, or a construct: condition, merge, "for each" loop, sub-pipeline.
+PipeNode Studio builds **pipelines**: chains of programs that pass text or files to each other, drawn as nodes connected by edges. Each node is a program installed on your system (grep, sed, awk, jq, python, Rscript, samtools…), an inline script, or a construct: condition, merge, "for each" loop, sub-pipeline.
 
-While you edit, DataPipe runs the pipeline on a **sample** of the input and shows the output of every node. When the result is right, a **full run** processes the whole input and writes the files.
+While you edit, PipeNode Studio runs the pipeline on a **sample** of the input and shows the output of every node. When the result is right, a **full run** processes the whole input and writes the files.
 
 A pipeline is saved as a readable `.pipe.yaml` file, which can be versioned with git, run from the command line, scheduled, or exported as a bash script or as steps for make, Snakemake and HTCondor DAGMan.
 
@@ -22,14 +22,18 @@ The pipeline is an acyclic graph: nodes run in dependency order, independent one
 
 ## Installation
 
-- **Debian and Ubuntu**: `sudo apt install ./datapipe_<version>_amd64.deb`.
-- **RHEL, AlmaLinux, Fedora**: `sudo dnf install ./datapipe-<version>.x86_64.rpm`.
-- **Arch Linux**: `sudo pacman -U datapipe-<version>-x86_64.pkg.tar.zst`.
-- **Other Linux distributions**: unpack `datapipe-linux.tar.gz` and run `./install.sh` (for your user) or `sudo ./install.sh --system` (for everybody). `./install.sh --uninstall` removes it.
-- **Windows**: run `datapipe-windows-setup.exe`. You can choose a desktop shortcut, the PATH entry for the command line and "Open with" for `.yaml` files. DataPipe is uninstalled from Settings → Apps.
-- **macOS**: open `datapipe-macos.dmg` and drag DataPipe to Applications. The first time, right click → Open, because the app is not notarised.
+- **Debian and Ubuntu**: `sudo apt install ./pipenode_<version>_amd64.deb`.
+- **RHEL, AlmaLinux, Fedora**: `sudo dnf install ./pipenode-<version>.x86_64.rpm`.
+- **Arch Linux**: `sudo pacman -U pipenode-<version>-x86_64.pkg.tar.zst`.
+- **Other Linux distributions**: unpack `pipenode-linux.tar.gz` and run `./install.sh` (for your user) or `sudo ./install.sh --system` (for everybody). `./install.sh --uninstall` removes it.
+- **Windows**: run `pipenode-windows-setup.exe`. You can choose a desktop shortcut, the PATH entry for the command line and "Open with" for `.yaml` files. PipeNode Studio is uninstalled from Settings → Apps.
+- **macOS**: run `pipenode-macos.pkg`, which installs the app in Applications and examples and manuals in `Library/PipeNodeStudio`, or open `pipenode-macos.dmg` and drag PipeNode Studio to Applications. The first time, right click → Open, because the app is not notarised.
 
-After installing, DataPipe is in the applications menu, with its icon. On Linux the binary of the portable package, started without installing it, also registers the menu entry and the icon for the user on first start (in `~/.local/share`); the entry follows the program if it is moved and gives way to the package's one if the package is installed. `DATAPIPE_NO_DESKTOP_ENTRY=1` turns this off. On Linux, `.pipe.yaml` files open in DataPipe with a double click. The programs used by the nodes (grep, python…) are those installed on the system: DataPipe does not include them.
+From the terminal the command is `pipenode`; on Linux there is also the `pns` shortcut.
+
+Up to version 2026.12.5 the program was called **DataPipe**. The new packages replace the old one, and everything DataPipe wrote still applies: files with `datapipe:` (they become `pipenode:` when saved again), the history in `.datapipe/runs`, the `DATAPIPE_*` variables, modules, templates, conda environments, secrets in the keyring and the interface settings.
+
+After installing, PipeNode Studio is in the applications menu, with its icon. On Linux the binary of the portable package, started without installing it, also registers the menu entry and the icon for the user on first start (in `~/.local/share`); the entry follows the program if it is moved and gives way to the package's one if the package is installed. `PNS_NO_DESKTOP_ENTRY=1` turns this off. On Linux, `.pipe.yaml` files open in PipeNode Studio with a double click. The programs used by the nodes (grep, python…) are those installed on the system: PipeNode Studio does not include them.
 
 ### System libraries on Linux
 
@@ -41,13 +45,13 @@ The `.deb`, `.rpm` and Arch packages install their dependencies by themselves. T
 
 Optional: `bubblewrap` (preview sandbox), `podman` or `docker` (container nodes), `openssh` (remote nodes), a Secret Service provider such as gnome-keyring or KeePassXC (secret variables), `gawk` (logic gates in the bash export). The command line alone (`run`, `check`, `export`…) needs no graphics libraries.
 
-Building DataPipe from source needs Go, gcc and the development libraries listed in the Linux notes of the README.
+Building PipeNode Studio from source needs Go, gcc and the development libraries listed in the Linux notes of the README.
 
 ## First steps
 
-The quickest way to learn is the **interactive tutorial**: DataPipe offers it on the first start, and it opens later from the manual (**Interactive tutorial** button), with Shift+F1 or, in the browser editor, with the mortarboard button. In a new pipeline it guides you to build, try, run and save a small pipeline; each step completes by itself when you do what it asks, and the area of the interface to use has an amber frame.
+The quickest way to learn is the **interactive tutorial**: PipeNode Studio offers it on the first start, and it opens later from the manual (**Interactive tutorial** button), with Shift+F1 or, in the browser editor, with the mortarboard button. In a new pipeline it guides you to build, try, run and save a small pipeline; each step completes by itself when you do what it asks, and the area of the interface to use has an amber frame.
 
-1. Open an example: **File → Open example…** (Ctrl+Shift+E) and choose *Failed login attempts*. DataPipe copies it to your examples folder (`~/DataPipe/examples`) and opens it from there, already authorized: you can run it, change it and save it.
+1. Open an example: **File → Open example…** (Ctrl+Shift+E) and choose *Failed login attempts*. PipeNode Studio copies it to your examples folder (`~/PipeNodeStudio/examples`) and opens it from there, already authorized: you can run it, change it and save it.
 2. A pipeline opened with **File → Open…** instead first shows the programs that it launches and asks whether to trust it: **Authorise and run** runs it.
 3. Click a node: the **Preview** at the bottom shows its output, the **inspector** on the right its settings.
 4. Change something, for example the `threshold` variable on the left: the previews update by themselves (the **Live** box in the toolbar must be checked).
@@ -58,7 +62,7 @@ To build a new pipeline: **New**, then add nodes from the **Nodes** palette on t
 
 A quick way to start: **Import** turns a shell command with pipes, such as `cat auth.log | grep -i failed | sort | uniq -c`, into a chain of nodes.
 
-Unsaved changes are copied automatically every 20 seconds (every 5 seconds in the browser editor, in the browser's storage). If DataPipe closes without saving, because of a crash or a shutdown, at the next start the **Recovery** window lists the pipelines to reopen, with the date of the copy; **Recover and compare** reopens one and compares it with the file on disk, useful if the file was changed afterwards. A recovered pipeline must be authorised again before running it.
+Unsaved changes are copied automatically every 20 seconds (every 5 seconds in the browser editor, in the browser's storage). If PipeNode Studio closes without saving, because of a crash or a shutdown, at the next start the **Recovery** window lists the pipelines to reopen, with the date of the copy; **Recover and compare** reopens one and compares it with the file on disk, useful if the file was changed afterwards. A recovered pipeline must be authorised again before running it.
 
 ## The window
 
@@ -69,7 +73,7 @@ Unsaved changes are copied automatically every 20 seconds (every 5 seconds in th
   - **Pipeline**: Add node (submenu with all the types), Add variable, Check, Go to error, Pipeline settings.
   - **Run**: Live preview, Full run (Ctrl+R), Resume run, Stop (Ctrl+.), Run profile…, Run history…, Schedule….
   - **Versions**: Compare versions…, Git history…, Publish as module…, Galaxy servers….
-  - **Help**: User manual (F1), Tutorial (Shift+F1), Examples…, Website, Source code, About DataPipe.
+  - **Help**: User manual (F1), Tutorial (Shift+F1), Examples…, Website, Source code, About PipeNode Studio.
 
   Items that cannot be used at the moment (Undo without changes, Copy without selected nodes, Stop without a running run) are disabled.
 - **Toolbar**: icons for New, Open, Save, Save as, undo/redo, **Live**, **Full run** (▶), **Stop**, Import, Check, Export, Schedule, History and this manual (?). Hover over an icon to see the name of the command and what it does.
@@ -145,7 +149,7 @@ Placeholders can be used in arguments, paths and environment variables:
 
 **Variables** are created with **+** in the left panel. A numeric variable can have minimum, maximum and step: it then shows a slider, and moving it updates the previews. **Sweep…** runs the pipeline for several values of the variable (for example `5, 10, 20` or `1:50:5`) and shows the results side by side.
 
-With **⚙** a variable becomes a **typed parameter**: type (*string*, *integer*, *number*, *boolean*, *choice*, *file*, *folder*), allowed choices, description and requirement. The panel shows the matching control (a checkbox for booleans, a list for choices) and flags an invalid value at once; `--set`, Sub-pipeline nodes and the full run reject values of the wrong type, and `datapipe check` also reports files and folders that do not exist.
+With **⚙** a variable becomes a **typed parameter**: type (*string*, *integer*, *number*, *boolean*, *choice*, *file*, *folder*), allowed choices, description and requirement. The panel shows the matching control (a checkbox for booleans, a list for choices) and flags an invalid value at once; `--set`, Sub-pipeline nodes and the full run reject values of the wrong type, and `pipenode check` also reports files and folders that do not exist.
 
 ## Live preview and full run
 
@@ -158,9 +162,9 @@ The **live preview** runs every time you change something, if **Live** is checke
 
 The **full run** (▶ Full run, Ctrl+R) processes the whole input, runs the nodes with side effects and writes the Output files. **Stop** (Ctrl+.) interrupts it. If a node fails, **Go to error** selects it.
 
-When a node fails, the preview explains the **probable cause** in a box above the output and, when there is one, offers the **fix** with a button: for example grep exiting with 1 because it finds no lines (accept code 1), a timeout or memory limit that is too low, a script with Windows line endings. It also recognises missing programs, Python modules and R packages, files that do not exist, permissions, awk syntax errors, invalid JSON for jq, SSH problems, container images and conda environments. The same explanations appear in the browser editor and, preceded by →, in the output of `datapipe run`.
+When a node fails, the preview explains the **probable cause** in a box above the output and, when there is one, offers the **fix** with a button: for example grep exiting with 1 because it finds no lines (accept code 1), a timeout or memory limit that is too low, a script with Windows line endings. It also recognises missing programs, Python modules and R packages, files that do not exist, permissions, awk syntax errors, invalid JSON for jq, SSH problems, container images and conda environments. The same explanations appear in the browser editor and, preceded by →, in the output of `pipenode run`.
 
-**Run up to here**, in the inspector of every node except Output, makes a full run of that node and of the nodes it depends on only: the rest of the pipeline does not run and keeps the results it had. It is not recorded in the history. From the command line: `datapipe run file.pipe.yaml --until id`, which writes the data of the node to stdout.
+**Run up to here**, in the inspector of every node except Output, makes a full run of that node and of the nodes it depends on only: the rest of the pipeline does not run and keeps the results it had. It is not recorded in the history. From the command line: `pipenode run file.pipe.yaml --until id`, which writes the data of the node to stdout.
 
 **Node status** is shown in the header of each node: *ok*, *error*, *skipped* (its branch is not active), *blocked* (a node upstream failed), *waiting* (side effects, only in the full run), *cache*, *partial*, *frozen*.
 
@@ -219,9 +223,9 @@ A **Sub-pipeline** node runs another `.pipe.yaml` file or a module of the librar
 
 ## Multiple cores
 
-DataPipe runs independent nodes at the same time and assigns the cores of the machine:
+PipeNode Studio runs independent nodes at the same time and assigns the cores of the machine:
 
-- **Program cores**: how many cores a program uses on its own (`sort --parallel`, `samtools -@`). The scheduler reserves them, and the value is available as `{cpus}` and in the `DATAPIPE_CPUS` variable.
+- **Program cores**: how many cores a program uses on its own (`sort --parallel`, `samtools -@`). The scheduler reserves them, and the value is available as `{cpus}` and in the `PNS_CPUS` variable.
 - **Split the input**: a line-by-line filter (grep, sed, awk, `jq -c`) can split its input at line boundaries and run the parts in parallel; the results are joined in order. Inputs under 256 KB are not split.
 - **Recombination**: for nodes that need the full input, a command recombines the parts: `sort -m {parts}` for `sort`, `awk '{s+=$1} END {print s}'` for `wc -l`.
 - **Maximum cores** (pipeline settings) limits the cores used by the pipeline; from the command line `--jobs N`.
@@ -232,25 +236,25 @@ When cores are short, the node with the most work downstream starts first.
 
 ### Resuming an interrupted run
 
-In the full run the result of every successful node is saved in a *checkpoint* (in the user cache, `~/.cache/datapipe/checkpoints`). If the run stops because of an error, a cancellation or a machine turned off, **Resume run** (next to **Run**, visible only when there is something to resume) starts again from where it stopped: the nodes already completed are not run again, not even those with side effects.
+In the full run the result of every successful node is saved in a *checkpoint* (in the user cache, `~/.cache/pipenode/checkpoints`). If the run stops because of an error, a cancellation or a machine turned off, **Resume run** (next to **Run**, visible only when there is something to resume) starts again from where it stopped: the nodes already completed are not run again, not even those with side effects.
 
 A node is resumed only if configuration, variables used and upstream nodes are the same and if all the upstream nodes have been resumed too; for file Inputs and for the files named in the arguments the size and date count. Resumed command or stream Inputs are not read again: the data captured then are used. So it is enough to fix the node that failed (or the data) and resume: only what depends on the change runs again. When a full run ends without errors the checkpoint is deleted.
 
 - Resuming works for pipelines saved to a file; nodes with secret variables are not saved to disk and run again.
 - In the pipeline settings, **Save results for resuming** turns the checkpoint off (`no_checkpoint: true`): useful when the outputs are huge and disk space matters.
-- From the command line: `datapipe run file --resume`; `datapipe checkpoint file` shows what is saved, `--clear` deletes it.
+- From the command line: `pipenode run file --resume`; `pipenode checkpoint file` shows what is saved, `--clear` deletes it.
 
 ### Run profile
 
 **Profile** (toolbar) shows the last run as a Gantt chart: for every node start and duration, CPU time, peak memory (RSS) and granted cores. At the top there are the total duration, the overall CPU and the average busy cores: a value close to 1 on a machine with many cores means that the pipeline is mostly sequential. Light bars are nodes taken from the cache or resumed. A click on the name selects the node.
 
-- The profile is also recorded in the history: **Profile** in the history window, `datapipe history file --show id`.
-- `datapipe run file --profile` prints the table with a text timeline.
+- The profile is also recorded in the history: **Profile** in the history window, `pipenode history file --show id`.
+- `pipenode run file --profile` prints the table with a text timeline.
 - CPU and memory are those of the processes started by the node (summed for CPU, the maximum for memory); for remote or container nodes they refer to the local client. On Linux the memory is read during the full run; on macOS and Windows it is the one reported by the system at the end of the process.
 
 ### Memory limit
 
-**Memory limit (MB)**, in Command, Script and For each nodes, stops the node with the error *memory limit exceeded* when its processes (with their children) go beyond the threshold, before they slow down or freeze the machine. On Linux and macOS DataPipe checks the memory of the node's process group; on Windows the limit is the one of the job object (allocations beyond the threshold fail).
+**Memory limit (MB)**, in Command, Script and For each nodes, stops the node with the error *memory limit exceeded* when its processes (with their children) go beyond the threshold, before they slow down or freeze the machine. On Linux and macOS PipeNode Studio checks the memory of the node's process group; on Windows the limit is the one of the job object (allocations beyond the threshold fail).
 
 The limit is also passed to the exports: `resources: mem_mb` in Snakemake and `request_memory` in HTCondor DAGMan, together with the program cores (`threads`, `request_cpus`).
 
@@ -267,47 +271,47 @@ The result of a remote node depends on the state of the host: consider the *Nond
 
 ### Slurm and HTCondor
 
-In the pipeline settings, **Queue manager** chooses Slurm or HTCondor. In the full run the Command, Script and For each nodes become jobs of the manager; Input, Condition, Merge, Logic gate and Output run on the DataPipe machine, like the whole live preview. Every item of a *For each* and every part of a split input is a job of its own, so the work spreads over the compute nodes.
+In the pipeline settings, **Queue manager** chooses Slurm or HTCondor. In the full run the Command, Script and For each nodes become jobs of the manager; Input, Condition, Merge, Logic gate and Output run on the PipeNode Studio machine, like the whole live preview. Every item of a *For each* and every part of a split input is a job of its own, so the work spreads over the compute nodes.
 
-For every job DataPipe writes input data and script in the **job folder** (default `{dir}/.datapipe/cluster`), submits it (`sbatch` or `condor_submit`), follows its state and at the end reads output, errors and exit code; the job folder is deleted. On the canvas the node shows **queued** while the job waits and *running* while it runs; the preview shows the job number (*slurm 4242*). Cancelling the run cancels the jobs (`scancel`, `condor_rm`).
+For every job PipeNode Studio writes input data and script in the **job folder** (default `{dir}/.pipenode/cluster`), submits it (`sbatch` or `condor_submit`), follows its state and at the end reads output, errors and exit code; the job folder is deleted. On the canvas the node shows **queued** while the job waits and *running* while it runs; the preview shows the job number (*slurm 4242*). Cancelling the run cancels the jobs (`scancel`, `condor_rm`).
 
 - The node's **Program cores** and **Memory limit** become `--cpus-per-task` and `--mem` (Slurm) or `request_cpus` and `request_memory` (HTCondor); the node timeout becomes `--time`.
 - **Manager options**: one per line, `sbatch` options (`--partition=short`, `--account=project`, `--qos=…`) or lines added to the HTCondor submit file (`requirements = …`, `+AccountingGroup = "group"`).
 - **Never on the cluster** (in the node) keeps a node on this machine: light programs, licences or resources available only here.
-- From the command line `datapipe run file --cluster slurm|htcondor|none` changes the manager for that run.
+- From the command line `pipenode run file --cluster slurm|htcondor|none` changes the manager for that run.
 
-Requirements: the manager's commands on the DataPipe machine (`sbatch`, `squeue`, `scancel`, and `sacct` for the profile; or `condor_submit`, `condor_q`, `condor_rm`, `condor_history`), the pipeline folder and the job folder on a filesystem visible from the compute nodes, and the same programs and interpreters at the same paths (or a shared conda environment, see *Bioinformatics*). `datapipe check` checks commands and folder. The run profile reports CPU and memory of the jobs when the manager records them (`sacct`, `condor_history`).
+Requirements: the manager's commands on the PipeNode Studio machine (`sbatch`, `squeue`, `scancel`, and `sacct` for the profile; or `condor_submit`, `condor_q`, `condor_rm`, `condor_history`), the pipeline folder and the job folder on a filesystem visible from the compute nodes, and the same programs and interpreters at the same paths (or a shared conda environment, see *Bioinformatics*). `pipenode check` checks commands and folder. The run profile reports CPU and memory of the jobs when the manager records them (`sacct`, `condor_history`).
 
 If a job ends without an exit code (killed for time or memory, broken node) the node fails with the final state of the job; a job held by HTCondor stops the node with the reason. With resuming (*Long runs*) a run continues without submitting the successful jobs again.
 
 ### Shared cache
 
-The on-disk results cache is personal (`~/.cache/datapipe`). In a group working on the same data a **shared cache** can be used: a folder on a common filesystem, given in **Shared cache** (pipeline settings) or with the `DATAPIPE_SHARED_CACHE` variable. Entries are written with group permissions (folders 2775, files 664), so a result computed by one user is valid for the others too: same node, same input data and same program (path, size and date of the executable).
+The on-disk results cache is personal (`~/.cache/pipenode`). In a group working on the same data a **shared cache** can be used: a folder on a common filesystem, given in **Shared cache** (pipeline settings) or with the `PNS_SHARED_CACHE` variable. Entries are written with group permissions (folders 2775, files 664), so a result computed by one user is valid for the others too: same node, same input data and same program (path, size and date of the executable).
 
 ```bash
-sudo mkdir /shared/datapipe-cache
-sudo chgrp bioinfo /shared/datapipe-cache
-sudo chmod 2775 /shared/datapipe-cache
+sudo mkdir /shared/pipenode-cache
+sudo chgrp bioinfo /shared/pipenode-cache
+sudo chmod 2775 /shared/pipenode-cache
 ```
 
 The shared cache has a 20 GB cap and a 30-day lifetime. Whoever can write to the folder can also alter the results of the others: share it only between trusted users, like any common working folder.
 
 ## Reproducibility: environments, versions and provenance
 
-A pipeline is reproducible when whoever runs it again, elsewhere and months later, uses the same programs in the same versions and can show where the results come from. DataPipe does this with three tools: a conda environment per node with its lockfile, container images pinned by digest, and the export of a run as RO-Crate or W3C PROV.
+A pipeline is reproducible when whoever runs it again, elsewhere and months later, uses the same programs in the same versions and can show where the results come from. PipeNode Studio does this with three tools: a conda environment per node with its lockfile, container images pinned by digest, and the export of a run as RO-Crate or W3C PROV.
 
 ### Conda environment per node
 
 In Command, Script and For each nodes, **Conda environment (.yml)** names an `environment.yml` file (path relative to the pipeline folder). The node runs in an environment created from that file: program and interpreter are looked up inside it, so `seqkit`, `samtools` or a `python` with pandas need not be installed on the system.
 
-- DataPipe creates the environment on the first run with **micromamba**, **mamba** or **conda**, in this order; `DATAPIPE_CONDA` chooses the executable. On the canvas the node shows the progress of the creation, which can take a few minutes.
-- Environments live in `~/.cache/datapipe/conda` (`DATAPIPE_CONDA_DIR` for another folder) and are shared between the pipelines that use the same file: different nodes with the same `.yml` use a single environment.
+- PipeNode Studio creates the environment on the first run with **micromamba**, **mamba** or **conda**, in this order; `PNS_CONDA` chooses the executable. On the canvas the node shows the progress of the creation, which can take a few minutes.
+- Environments live in `~/.cache/pipenode/conda` (`PNS_CONDA_DIR` for another folder) and are shared between the pipelines that use the same file: different nodes with the same `.yml` use a single environment.
 - A node with a conda environment cannot also run on an SSH host or in a container: in those cases the environment must be prepared on the host or in the image.
-- `datapipe check` reports a missing `.yml` file or the absence of micromamba, mamba and conda.
+- `pipenode check` reports a missing `.yml` file or the absence of micromamba, mamba and conda.
 
 ### Lockfile
 
-On the first creation DataPipe writes the platform **lockfile** next to the `.yml` file, for example `environment.linux-64.lock` (or `osx-arm64`, `linux-aarch64`…): the explicit list of packages with version, build and MD5 hash. From then on the environment is always recreated from the lockfile, on every machine of the same platform, with the same exact versions, even when the channels publish new versions. Keep the lockfile under version control together with the pipeline.
+On the first creation PipeNode Studio writes the platform **lockfile** next to the `.yml` file, for example `environment.linux-64.lock` (or `osx-arm64`, `linux-aarch64`…): the explicit list of packages with version, build and MD5 hash. From then on the environment is always recreated from the lockfile, on every machine of the same platform, with the same exact versions, even when the channels publish new versions. Keep the lockfile under version control together with the pipeline.
 
 The node field shows whether the lockfile exists; **Update lockfile** recreates the environment from the `.yml` (the latest compatible versions) and rewrites the lockfile. Changing the environment or the lockfile invalidates the cache and the resume of the nodes that use it.
 
@@ -316,7 +320,7 @@ The node field shows whether the lockfile exists; **Update lockfile** recreates 
 **Pin versions** (pipeline settings, *Reproducibility* section) or, from the command line,
 
 ```
-datapipe lock analysis.pipe.yaml
+pipenode lock analysis.pipe.yaml
 ```
 
 regenerates the lockfiles of all the conda environments of the pipeline and pins the container images to their digest: `quay.io/biocontainers/samtools:1.21--h50ea8bc_0` becomes `quay.io/biocontainers/samtools:1.21--h50ea8bc_0@sha256:…`, so a tag moved in the registry does not change the image used. For a single node there is **Pin image** next to the image field. The digest is read with `podman` or `docker`, which pull the image if it is missing.
@@ -326,9 +330,9 @@ regenerates the lockfiles of all the conda environments of the pipeline and pins
 From **History**, for the selected run:
 
 - **RO-Crate** exports the run as a *Workflow Run Crate* (RO-Crate 1.1, Process/Workflow Run Crate 0.5 profiles): a zip with the pipeline, the saved outputs and `ro-crate-metadata.json` in JSON-LD, with one action per node (command, program and version, start and end, inputs and outputs with SHA-256 hash). It is the format accepted by WorkflowHub and readable by Zenodo and by the `ro-crate-py` tools.
-- **PROV** exports the same provenance as **W3C PROV-JSON**: activities (the nodes), entities (the data with their hash), agents (user and DataPipe) and the *used*, *wasGeneratedBy*, *wasAssociatedWith* relations.
+- **PROV** exports the same provenance as **W3C PROV-JSON**: activities (the nodes), entities (the data with their hash), agents (user and PipeNode Studio) and the *used*, *wasGeneratedBy*, *wasAssociatedWith* relations.
 
-From the command line: `datapipe history file --crate id [-o run.zip]` (with `-o folder/` it writes the folder instead of the zip) and `datapipe history file --prov id [-o prov.json]`.
+From the command line: `pipenode history file --crate id [-o run.zip]` (with `-o folder/` it writes the folder instead of the zip) and `pipenode history file --prov id [-o prov.json]`.
 
 ## Modules, versions and collaboration
 
@@ -345,10 +349,10 @@ In the pipeline inspector, section **Module and versions**, you set the **versio
 **Publish as module** copies the saved pipeline into the library as a new version: `<library>/<name>/<version>/module.pipe.yaml`, together with the local files it uses (conda environments with their lockfiles, input files, scripts referenced as `{dir}/…`, sub-pipelines). A published version is never modified again: a fix is a new version, so whoever uses 1.2.0 always gets the same result. From the command line:
 
 ```
-datapipe module publish qc.pipe.yaml                  # next version (patch) or the pipeline's own
-datapipe module publish qc.pipe.yaml --bump minor --lib /shared/datapipe-modules
-datapipe module list
-datapipe module show qc@^1
+pipenode module publish qc.pipe.yaml                  # next version (patch) or the pipeline's own
+pipenode module publish qc.pipe.yaml --bump minor --lib /shared/pipenode-modules
+pipenode module list
+pipenode module show qc@^1
 ```
 
 ### The library
@@ -356,8 +360,8 @@ datapipe module show qc@^1
 The library is the set of these folders, in this order:
 
 1. `modules/` next to the pipeline (project modules, in its repository);
-2. the folders of `DATAPIPE_MODULES`, separated as in the PATH (a group library on a shared filesystem);
-3. the personal library, `~/.config/datapipe/modules`.
+2. the folders of `PNS_MODULES`, separated as in the PATH (a group library on a shared filesystem);
+3. the personal library, `~/.config/pipenode/modules`.
 
 A folder can also hold a hand-written `<name>.pipe.yaml` file with the `version` field. Modules appear in the **Templates** panel, in the *Modules* category: a click adds a Sub-pipeline node with the latest version.
 
@@ -374,7 +378,7 @@ In the **Pipeline** field of the Sub-pipeline node (or of the body of a *For eac
 | `module:qc@>=1.2, <2` | a range |
 | `analysis/qc.pipe.yaml@^1` | a file, which must have a compatible version |
 
-Pre-releases (`2.0.0-rc1`) are used only if the constraint names them. **Modules…** picks module, version and constraint from a list with description and parameters; below the field the version actually used is shown. Changing the version of a module invalidates the cache and the resume of the nodes using it. In exports (bash, make, Snakemake, DAGMan, Nextflow, CWL, Galaxy) the module becomes the file of the version chosen at export time. `datapipe run module:qc@^1 -i data.fastq` also runs a module directly.
+Pre-releases (`2.0.0-rc1`) are used only if the constraint names them. **Modules…** picks module, version and constraint from a list with description and parameters; below the field the version actually used is shown. Changing the version of a module invalidates the cache and the resume of the nodes using it. In exports (bash, make, Snakemake, DAGMan, Nextflow, CWL, Galaxy) the module becomes the file of the version chosen at export time. `pipenode run module:qc@^1 -i data.fastq` also runs a module directly.
 
 ### Comparing versions
 
@@ -383,21 +387,21 @@ Pre-releases (`2.0.0-rc1`) are used only if the constraint names them. **Modules
 From the command line:
 
 ```
-datapipe diff old.pipe.yaml new.pipe.yaml
-datapipe diff analysis.pipe.yaml                 # against the last commit
-datapipe diff analysis.pipe.yaml --rev v1.0      # against a tag or a commit
+pipenode diff old.pipe.yaml new.pipe.yaml
+pipenode diff analysis.pipe.yaml                 # against the last commit
+pipenode diff analysis.pipe.yaml --rev v1.0      # against a tag or a commit
 ```
 
-`datapipe diff` exits with 1 if there are differences. To see the node-level comparison in `git diff` and `git log -p` too:
+`pipenode diff` exits with 1 if there are differences. To see the node-level comparison in `git diff` and `git log -p` too:
 
 ```
-echo '*.pipe.yaml diff=datapipe' >> .gitattributes
-git config diff.datapipe.command 'datapipe diff'
+echo '*.pipe.yaml diff=pipenode' >> .gitattributes
+git config diff.pipenode.command 'pipenode diff'
 ```
 
 ### Git
 
-**Git history** (section *Module and versions*) lists the commits that touched the file, with branch and status. For a commit: **Compare with the editor** and **Restore in the editor**, which opens that version without saving it (save it to restore it; it must be authorised again before running). **Commit** saves the pipeline and records it with the given message, together with the `.yml` files of the nodes' conda environments and their lockfiles. From the command line: `datapipe git log file` and `datapipe git commit file -m "message"`. The system `git` command is required; the repository is created and connected to its remote with git.
+**Git history** (section *Module and versions*) lists the commits that touched the file, with branch and status. For a commit: **Compare with the editor** and **Restore in the editor**, which opens that version without saving it (save it to restore it; it must be authorised again before running). **Commit** saves the pipeline and records it with the given message, together with the `.yml` files of the nodes' conda environments and their lockfiles. From the command line: `pipenode git log file` and `pipenode git commit file -m "message"`. The system `git` command is required; the repository is created and connected to its remote with git.
 
 ## Cache and frozen outputs
 
@@ -407,14 +411,14 @@ Results are kept in memory during the session. Results of local nodes that take 
 
 ### Freeze output
 
-For a slow or remote node, **Freeze output** saves its current output in `.datapipe/frozen/`: the nodes downstream work on that data and the node is no longer run, until **Unfreeze**. It is not available for a node whose output was not kept (streaming run).
+For a slow or remote node, **Freeze output** saves its current output in `.pipenode/frozen/`: the nodes downstream work on that data and the node is no longer run, until **Unfreeze**. It is not available for a node whose output was not kept (streaming run).
 
 ## Export and scheduling
 
 **Export** produces:
 
 - **Bash script**: a standalone script equivalent to the full run;
-- **Makefile**, **Snakemake**, **HTCondor DAGMan** or **Nextflow**: a folder with one script per node in `steps/` and the orchestration file. Conditions and merges work through state files in the work folder (`work/`, for Nextflow `work-datapipe/`). DAGMan requires a shared filesystem. Nextflow (DSL2) has one process per node, `main.nf` and a `nextflow.config` with the `standard`, `slurm` and `htcondor` profiles (`nextflow run main.nf -profile slurm`); the cores and memory of the nodes become the `cpus` and `memory` of the processes;
+- **Makefile**, **Snakemake**, **HTCondor DAGMan** or **Nextflow**: a folder with one script per node in `steps/` and the orchestration file. Conditions and merges work through state files in the work folder (`work/`, for Nextflow `work-pipenode/`). DAGMan requires a shared filesystem. Nextflow (DSL2) has one process per node, `main.nf` and a `nextflow.config` with the `standard`, `slurm` and `htcondor` profiles (`nextflow run main.nf -profile slurm`); the cores and memory of the nodes become the `cpus` and `memory` of the processes;
 - **CWL v1.2**: `workflow.cwl` (one `CommandLineTool` per node, in *packed* form), `inputs.yml` with files and variables, and `README.txt` with notes on the nodes translated approximately. It runs with `cwltool workflow.cwl inputs.yml` or with Toil, Arvados and the other CWL engines. Conditions become steps with `when`, For each nodes a `scatter`, sub-pipelines a nested workflow; the node's conda environment becomes a `SoftwareRequirement` (`cwltool --beta-conda-dependencies`), the container a `DockerRequirement`, cores and memory a `ResourceRequirement`;
 - **Galaxy workflow**: see *Export to Galaxy*.
 
@@ -424,11 +428,11 @@ Secret variables are not written to the exported files: the script asks for them
 
 ## Export to Galaxy
 
-**Export → Galaxy workflow (gxformat2)** translates the pipeline into a [Galaxy](https://galaxyproject.org) workflow that uses the tools installed on the server. The default server is **usegalaxy.it**; **Servers…** adds custom servers (your institute's Galaxy, a local instance) and stores the API key of each one in the system keyring. DataPipe reads the list of tools installed on the chosen server (kept in cache for one day; **Reload tools** reads it again) and uses only tools that are present.
+**Export → Galaxy workflow (gxformat2)** translates the pipeline into a [Galaxy](https://galaxyproject.org) workflow that uses the tools installed on the server. The default server is **usegalaxy.it**; **Servers…** adds custom servers (your institute's Galaxy, a local instance) and stores the API key of each one in the system keyring. PipeNode Studio reads the list of tools installed on the chosen server (kept in cache for one day; **Reload tools** reads it again) and uses only tools that are present.
 
 How the nodes are translated:
 
-| DataPipe | Galaxy |
+| PipeNode Studio | Galaxy |
 |---|---|
 | Input | workflow input (dataset); pasted text is saved in `data/` to be uploaded |
 | Command, Script | `grep`, `sed`, `awk`, `head`, `tail`, `tac` become the *Text processing* tools; `sort`, `uniq`, `wc`, `cut`, `tr` become `awk` programs; one-line bash scripts with pipes become a chain of steps |
@@ -440,22 +444,22 @@ How the nodes are translated:
 
 Variables get their current values; **secret variables are never written** into a workflow. SSH and container nodes, `{dir}` and `{tmp}`, the `.err` port and nested conditions cannot be exported. The report lists, node by node, the translation and any approximation (for example `sort` emulated with `gawk` in the C locale).
 
-**Wrappers** (custom servers): a node without an equivalent tool becomes a Galaxy tool written for it (`tools/datapipe_….xml`, with the script and the accepted exit codes), plus `tools/datapipe_tool_conf.xml` to add to `tool_config_file` in `galaxy.yml`. On a server you administer this makes every pipeline exportable, including conditions on the exit code. On public servers such as usegalaxy.it you cannot install tools: leave the option off.
+**Wrappers** (custom servers): a node without an equivalent tool becomes a Galaxy tool written for it (`tools/pipenode_….xml`, with the script and the accepted exit codes), plus `tools/pipenode_tool_conf.xml` to add to `tool_config_file` in `galaxy.yml`. On a server you administer this makes every pipeline exportable, including conditions on the exit code. On public servers such as usegalaxy.it you cannot install tools: leave the option off.
 
 **Save…** writes a folder with the workflow (`.gxwf.yml`), the data to upload, the wrappers and `REPORT.txt`. The workflow can be imported from *Workflows → Import* in Galaxy. **Send to Galaxy** imports it directly into your account through the API: the key is in *User → Preferences → Manage API Key*.
 
 From the command line:
 
 ```
-datapipe export file.pipe.yaml --format galaxy [--galaxy-url URL] [--wrappers] [--offline] [--push] [-o folder]
-datapipe galaxy servers | add URL [name] | remove URL | key URL | tools URL
+pipenode export file.pipe.yaml --format galaxy [--galaxy-url URL] [--wrappers] [--offline] [--push] [-o folder]
+pipenode galaxy servers | add URL [name] | remove URL | key URL | tools URL
 ```
 
-`--offline` uses the list of usegalaxy.it tools without contacting the server; the API key can also be given in `DATAPIPE_GALAXY_KEY`.
+`--offline` uses the list of usegalaxy.it tools without contacting the server; the API key can also be given in `PNS_GALAXY_KEY`.
 
 ## History and provenance
 
-Every full run is recorded in `.datapipe/runs/<id>/`: the pipeline used, host, user, variables (secret ones masked) and, for each node, status, duration, command, program version, SHA-256 hash and output (up to 16 MB).
+Every full run is recorded in `.pipenode/runs/<id>/`: the pipeline used, host, user, variables (secret ones masked) and, for each node, status, duration, command, program version, SHA-256 hash and output (up to 16 MB).
 
 **History** lists the runs. For each run you can see the saved outputs, **Verify** the hashes, **Compare** an output with the current preview, **Restore** the pipeline of that run, see the **Profile** with times and resources of the nodes, and export the run as **RO-Crate** or **PROV** (see *Reproducibility*). Recording can be turned off in the pipeline settings.
 
@@ -463,11 +467,11 @@ Every full run is recorded in `.datapipe/runs/<id>/`: the pipeline used, host, u
 
 ### Trusting a pipeline
 
-A pipeline is executable code. When you open a file, DataPipe lists the programs it launches and runs nothing until you authorise it.
+A pipeline is executable code. When you open a file, PipeNode Studio lists the programs it launches and runs nothing until you authorise it.
 
 ### Secret variables
 
-Check **secret** on a variable: its value is saved in the system keyring (Secret Service on Linux, Keychain on macOS, Credential Manager on Windows), never in the `.pipe.yaml` file, and is masked in previews and history. It can also be given as `DATAPIPE_SECRET_<NAME>`.
+Check **secret** on a variable: its value is saved in the system keyring (Secret Service on Linux, Keychain on macOS, Credential Manager on Windows), never in the `.pipe.yaml` file, and is masked in previews and history. It can also be given as `PNS_SECRET_<NAME>`.
 
 ### Sandbox
 
@@ -475,31 +479,31 @@ On Linux with bubblewrap installed, the **Sandbox** setting runs the preview com
 
 ## Browser editor
 
-`datapipe serve file.pipe.yaml` opens the editor in the browser, listening only on 127.0.0.1 with a random token. It can be used on a remote server through an SSH tunnel (`ssh -L 8080:127.0.0.1:8080 server`, then `datapipe serve --port 8080` on the server). The browser editor covers editing, live preview, full run, check, bash export and Galaxy export; history, sweep, scheduling and cache settings are in the native interface and on the command line.
+`pipenode serve file.pipe.yaml` opens the editor in the browser, listening only on 127.0.0.1 with a random token. It can be used on a remote server through an SSH tunnel (`ssh -L 8080:127.0.0.1:8080 server`, then `pipenode serve --port 8080` on the server). The browser editor covers editing, live preview, full run, check, bash export and Galaxy export; history, sweep, scheduling and cache settings are in the native interface and on the command line.
 
 ## Command line
 
 ```
-datapipe run      file.pipe.yaml [-i input] [--set var=value]... [--sample] [--stream] [--jobs N] [--cache] [--until id]
+pipenode run      file.pipe.yaml [-i input] [--set var=value]... [--sample] [--stream] [--jobs N] [--cache] [--until id]
                   [--resume] [--no-checkpoint] [--profile] [--cluster slurm|htcondor|none] [-q]
-datapipe check    file.pipe.yaml
-datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|nextflow|cwl|galaxy] [-o destination]
-datapipe galaxy   servers | add URL [name] | remove URL | key URL | tools URL
-datapipe import   'cmd | cmd ...' [-o new.pipe.yaml]
-datapipe sweep    file.pipe.yaml --var name --values 5,10,20|min:max:step [--node id] [--full]
-datapipe watch    file.pipe.yaml --dir folder [--pattern '*.log'] [--interval 10s] [--input-new]
-datapipe schedule file.pipe.yaml --every hourly|daily|weekly|OnCalendar [--install]
-datapipe history  file.pipe.yaml [--show id] [--verify id] [--crate id [-o run.zip]] [--prov id [-o prov.json]]
-datapipe cache    [--clear] [--prune]
-datapipe checkpoint file.pipe.yaml [--clear]
-datapipe lock     file.pipe.yaml
-datapipe diff     a.pipe.yaml b.pipe.yaml | file.pipe.yaml [--rev revision] [--moved]
-datapipe module   list | show name[@constraint] | publish file.pipe.yaml [--name n] [--version v | --bump patch|minor|major] [--lib folder]
-datapipe git      log file.pipe.yaml [-n N] | commit file.pipe.yaml -m message
-datapipe manual
+pipenode check    file.pipe.yaml
+pipenode export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|nextflow|cwl|galaxy] [-o destination]
+pipenode galaxy   servers | add URL [name] | remove URL | key URL | tools URL
+pipenode import   'cmd | cmd ...' [-o new.pipe.yaml]
+pipenode sweep    file.pipe.yaml --var name --values 5,10,20|min:max:step [--node id] [--full]
+pipenode watch    file.pipe.yaml --dir folder [--pattern '*.log'] [--interval 10s] [--input-new]
+pipenode schedule file.pipe.yaml --every hourly|daily|weekly|OnCalendar [--install]
+pipenode history  file.pipe.yaml [--show id] [--verify id] [--crate id [-o run.zip]] [--prov id [-o prov.json]]
+pipenode cache    [--clear] [--prune]
+pipenode checkpoint file.pipe.yaml [--clear]
+pipenode lock     file.pipe.yaml
+pipenode diff     a.pipe.yaml b.pipe.yaml | file.pipe.yaml [--rev revision] [--moved]
+pipenode module   list | show name[@constraint] | publish file.pipe.yaml [--name n] [--version v | --bump patch|minor|major] [--lib folder]
+pipenode git      log file.pipe.yaml [-n N] | commit file.pipe.yaml -m message
+pipenode manual
 ```
 
-`run` returns a non-zero exit code if a node fails. Notifications: `--mail-to a@b,c@d`, `--mail-on error`, `--smtp host:port --smtp-user user` (password in `DATAPIPE_SMTP_PASSWORD`).
+`run` returns a non-zero exit code if a node fails. Notifications: `--mail-to a@b,c@d`, `--mail-on error`, `--smtp host:port --smtp-user user` (password in `PNS_SMTP_PASSWORD`).
 
 The main commands, one by one:
 
@@ -518,13 +522,13 @@ Runs the pipeline without an interface and writes to stdout the data of the fina
 - `--profile`: at the end prints the run profile (times, CPU, memory, cores and timeline).
 
 ```
-datapipe run examples/en/failed-logins.pipe.yaml --set threshold=5
-datapipe run analysis.pipe.yaml -i new-data.csv --jobs 8 -q > result.txt
+pipenode run examples/en/failed-logins.pipe.yaml --set threshold=5
+pipenode run analysis.pipe.yaml -i new-data.csv --jobs 8 -q > result.txt
 ```
 
 ### check
 
-Checks, without running anything, that programs, interpreters, input files and folders exist, and reports validation problems (unconnected ports, cycles, missing fields), parameters with an invalid value and the fields of the file DataPipe does not know. If it finds problems it exits with a nonzero code.
+Checks, without running anything, that programs, interpreters, input files and folders exist, and reports validation problems (unconnected ports, cycles, missing fields), parameters with an invalid value and the fields of the file PipeNode Studio does not know. If it finds problems it exits with a nonzero code.
 
 ### export
 
@@ -532,7 +536,7 @@ Generates a bash script (`--format bash`, the default), a folder of steps for ma
 
 ### import
 
-Turns a shell command with pipes into a pipeline: `datapipe import 'zcat access.log.gz | grep -v bot | awk "{print \$1}" | sort | uniq -c' -o ips.pipe.yaml`.
+Turns a shell command with pipes into a pipeline: `pipenode import 'zcat access.log.gz | grep -v bot | awk "{print \$1}" | sort | uniq -c' -o ips.pipe.yaml`.
 
 ### sweep
 
@@ -552,12 +556,12 @@ Runs the pipeline for several values of a variable and shows the outputs of a no
 
 ## The .pipe.yaml file format
 
-A pipeline is a YAML file. DataPipe reads it and writes it back keeping the order of the fields; empty fields and fields with the default value are omitted.
+A pipeline is a YAML file. PipeNode Studio reads it and writes it back keeping the order of the fields; empty fields and fields with the default value are omitted.
 
 ### Structure
 
 ```
-datapipe: 1              # format version
+pipenode: 1              # format version
 name: "Report"           # name shown in the window
 version: 1.2.0           # optional: version of the pipeline as a module
 description: "…"         # optional: what it is for
@@ -587,9 +591,9 @@ edges:
 
 ### Format versions
 
-`datapipe:` is the format version. DataPipe saves every file with the lowest version that describes its content: a pipeline that does not use the features of format 2 (typed parameters, modules and versions, conda environments, memory limit, cluster) stays at format 1 and also opens with DataPipe 2026.12.4 and earlier; one that uses them declares format 2, and an older version refuses it with a message instead of ignoring those fields. Files of an earlier format are upgraded automatically when opened.
+`pipenode:` is the format version. PipeNode Studio saves every file with the lowest version that describes its content: a pipeline that does not use the features of format 2 (typed parameters, modules and versions, conda environments, memory limit, cluster) stays at format 1 and also opens with PipeNode Studio 2026.12.4 and earlier; one that uses them declares format 2, and an older version refuses it with a message instead of ignoring those fields. Files of an earlier format are upgraded automatically when opened.
 
-`datapipe check` (and **Check** in the interface) reports the fields DataPipe does not know, with their line number: usually typos (`condaa`, `tipe`), which would otherwise be ignored and lost at the first save.
+`pipenode check` (and **Check** in the interface) reports the fields PipeNode Studio does not know, with their line number: usually typos (`condaa`, `tipe`), which would otherwise be ignored and lost at the first save.
 
 ### Settings
 
@@ -672,16 +676,16 @@ A node with `input: none` receives no data on stdin, but it can still have input
 
 The examples are built into the program and installed with every package, in two versions with the same structure: `it` (names and texts in Italian) and `en` (in English). The results are the same in both languages.
 
-**File → Open example…** (also in the browser editor) shows them grouped as *Basic*, *Advanced* and *Bioinformatics*, with a description of each. When opened, the examples are copied, with their data and scripts, to the user's `~/DataPipe/examples` folder (or the one set by `DATAPIPE_EXAMPLES`), and the pipeline opens from there: it runs, changes and saves without touching the installed files. Files already copied are not overwritten, so your changes stay; **Restore the original files** brings them back to the program's version.
+**File → Open example…** (also in the browser editor) shows them grouped as *Basic*, *Advanced* and *Bioinformatics*, with a description of each. When opened, the examples are copied, with their data and scripts, to the user's `~/PipeNodeStudio/examples` folder (or the one set by `PNS_EXAMPLES`), and the pipeline opens from there: it runs, changes and saves without touching the installed files. Files already copied are not overwritten, so your changes stay; **Restore the original files** brings them back to the program's version.
 
 | System | Installed examples |
 | --- | --- |
-| Linux (.deb, .rpm, Arch) | `/usr/share/doc/datapipe/examples` |
-| Windows | `C:\Program Files\DataPipe\examples`, with the *DataPipe examples* shortcut in the Start menu |
-| macOS | `/Library/DataPipe/examples` (or `~/Library/DataPipe/examples` when installed only for the user) and inside the app; in the `.dmg`, the `Examples` folder |
+| Linux (.deb, .rpm, Arch) | `/usr/share/doc/pipenode/examples` |
+| Windows | `C:\Program Files\PipeNodeStudio\examples`, with the *PipeNode Studio examples* shortcut in the Start menu |
+| macOS | `/Library/PipeNodeStudio/examples` (or `~/Library/PipeNodeStudio/examples` when installed only for the user) and inside the app; in the `.dmg`, the `Examples` folder |
 | portable packages | the `examples` folder beside the program |
 
-From the command line: `datapipe examples` lists them, `datapipe examples install [--force]` copies them all to `~/DataPipe/examples`, `datapipe examples path NAME` copies them and prints the path of one, for example `datapipe gui $(datapipe examples path failed-logins)`.
+From the command line: `pipenode examples` lists them, `pipenode examples install [--force]` copies them all to `~/PipeNodeStudio/examples`, `pipenode examples path NAME` copies them and prints the path of one, for example `pipenode gui $(pipenode examples path failed-logins)`.
 
 ### Basic examples
 
@@ -719,29 +723,29 @@ If there are IPs to block, an `awk` node writes the `nft` rules to `results/ban-
 
 ### Running the examples
 
-From the interface: **File → Open example…**. From the command line, in the examples folder (`cd ~/DataPipe/examples` after `datapipe examples install`):
+From the interface: **File → Open example…**. From the command line, in the examples folder (`cd ~/PipeNodeStudio/examples` after `pipenode examples install`):
 
 ```
-datapipe run advanced/en/web-traffic.pipe.yaml --set max_5xx=100
-datapipe run advanced/en/security-correlation.pipe.yaml --until toban
-datapipe export advanced/en/inventory-check.pipe.yaml -o inventory.sh
+pipenode run advanced/en/web-traffic.pipe.yaml --set max_5xx=100
+pipenode run advanced/en/security-correlation.pipe.yaml --until toban
+pipenode export advanced/en/inventory-check.pipe.yaml -o inventory.sh
 ```
 
 `examples/generate.py` regenerates the pipelines in both languages and the synthetic data (always the same: the generator is deterministic).
 
 ## Bioinformatics with micromamba and bioconda
 
-DataPipe contains no bioinformatics tools: it uses the installed ones. The most practical way to get them, in the right versions and without administrator rights, is a **conda** environment with the **conda-forge** and **bioconda** channels, managed with **micromamba** (a single, very fast executable). The examples in `examples/bio` use it through the **Conda environment** field of the nodes (chapter *Reproducibility*).
+PipeNode Studio contains no bioinformatics tools: it uses the installed ones. The most practical way to get them, in the right versions and without administrator rights, is a **conda** environment with the **conda-forge** and **bioconda** channels, managed with **micromamba** (a single, very fast executable). The examples in `examples/bio` use it through the **Conda environment** field of the nodes (chapter *Reproducibility*).
 
 ### Preparing the environment
 
 1. Install micromamba (Linux and macOS): `"${SHELL}" <(curl -L micro.mamba.pm/install.sh)`. On Arch it is also in the AUR (`micromamba-bin`); on Windows there is the PowerShell installer described in the mamba documentation. mamba or conda work too.
-2. Nothing else is needed: on the first run DataPipe creates the environment of the examples by itself from `examples/bio/environment.yml`, with python 3.12, pandas, numpy, seqkit, samtools and bcftools. The lockfile `environment.linux-64.lock` is included, so on Linux x86-64 the environment has exactly the versions the examples were tested with.
+2. Nothing else is needed: on the first run PipeNode Studio creates the environment of the examples by itself from `examples/bio/environment.yml`, with python 3.12, pandas, numpy, seqkit, samtools and bcftools. The lockfile `environment.linux-64.lock` is included, so on Linux x86-64 the environment has exactly the versions the examples were tested with.
 
 The environment file:
 
 ```
-name: datapipe-bio
+name: pipenode-bio
 channels:
   - conda-forge
   - bioconda
@@ -756,7 +760,7 @@ dependencies:
 
 ### Using an environment from a node
 
-There is no need to activate the environment before starting DataPipe. Every node that uses a tool of the environment has program `seqkit`, `samtools`, `bcftools` or `python` and **Conda environment** `../environment.yml`. To try other versions of the tools, write a second `.yml` file and change the node field; **Update lockfile** brings the environment to the latest versions.
+There is no need to activate the environment before starting PipeNode Studio. Every node that uses a tool of the environment has program `seqkit`, `samtools`, `bcftools` or `python` and **Conda environment** `../environment.yml`. To try other versions of the tools, write a second `.yml` file and change the node field; **Update lockfile** brings the environment to the latest versions.
 
 Equivalent alternatives: a node with program `micromamba` and arguments `run -n environment tool…` for an environment created by hand, or the direct path of the executable in the environment. To isolate a tool completely there is the **container** execution, for example with a BioContainers image (`quay.io/biocontainers/samtools:<version>`), to be pinned by digest.
 
@@ -811,9 +815,9 @@ The report (`results/fastq-qc-report.txt`) joins the verdict, the statistics and
 ### Going further
 
 - **Real data**: replace the files in `data/` or use `-i` for the first Input; for compressed FASTQ files a `seqkit` node reads the `.gz` files directly.
-- **Clusters**: with **Queue manager** (chapter *Cluster execution*) the nodes become Slurm or HTCondor jobs without leaving DataPipe. The environment is created on the DataPipe machine and the jobs use it from the same path: point `DATAPIPE_CONDA_DIR` to a folder on the shared filesystem. Alternatively, the **Snakemake**, **HTCondor DAGMan**, **Nextflow** or **CWL** export produces one step per node that creates the environment from the lockfile where it runs.
+- **Clusters**: with **Queue manager** (chapter *Cluster execution*) the nodes become Slurm or HTCondor jobs without leaving PipeNode Studio. The environment is created on the PipeNode Studio machine and the jobs use it from the same path: point `PNS_CONDA_DIR` to a folder on the shared filesystem. Alternatively, the **Snakemake**, **HTCondor DAGMan**, **Nextflow** or **CWL** export produces one step per node that creates the environment from the lockfile where it runs.
 - **Galaxy**: on usegalaxy.it it is better to use the server's own seqkit, samtools and bcftools tools directly; on a server you administer the nodes become wrapper tools.
-- **Reproducibility**: lockfile under version control, `datapipe lock` when updating the tools, and the RO-Crate export of the run to attach to a publication or deposit on WorkflowHub or Zenodo.
+- **Reproducibility**: lockfile under version control, `pipenode lock` when updating the tools, and the RO-Crate export of the run to attach to a publication or deposit on WorkflowHub or Zenodo.
 
 ## Keyboard shortcuts
 
@@ -845,7 +849,7 @@ On macOS use Cmd instead of Ctrl.
 
 ## Language
 
-The interface follows the language of the system: Italian on an Italian system, English otherwise. To choose it: pipeline settings → **Language** (applied at the next start), or the variable `DATAPIPE_LANG=it` or `DATAPIPE_LANG=en`. The browser editor follows the language of the browser.
+The interface follows the language of the system: Italian on an Italian system, English otherwise. To choose it: pipeline settings → **Language** (applied at the next start), or the variable `PNS_LANG=it` or `PNS_LANG=en`. The browser editor follows the language of the browser.
 
 ## Troubleshooting
 

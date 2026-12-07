@@ -1,8 +1,8 @@
-# DataPipe — proteomics example: FDR filter of a PSM table (decoys excluded), proteins
+# PipeNode Studio — proteomics example: FDR filter of a PSM table (decoys excluded), proteins
 # identified in samples A and B compared with logic gates, quantification with pandas
 # in the nodes' conda environment (scripts/protein_quant.py) and sequence coverage from
 # the protein FASTA (tryptic digestion in Python). Synthetic data.
-datapipe: 2
+pipenode: 2
 name: "Proteomics: identification and quantification"
 vars:
   - name: fdr

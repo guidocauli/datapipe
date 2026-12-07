@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Comandi per riuso e collaborazione: diff, module, git.
 package main
@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/guidocauli/datapipe/engine"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/engine"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 // cmdDiff confronta due pipeline: due file, oppure un file con una sua
@@ -221,8 +221,8 @@ func formatParam(v engine.Var) string {
 
 // cmdGit: storia git di un file di pipeline e commit.
 //
-//	datapipe git log file.pipe.yaml [-n 20]
-//	datapipe git commit file.pipe.yaml -m "messaggio"
+//	pipenode git log file.pipe.yaml [-n 20]
+//	pipenode git commit file.pipe.yaml -m "messaggio"
 func cmdGit(args []string) (int, error) {
 	if len(args) == 0 {
 		usage()

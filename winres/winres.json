@@ -8,7 +8,7 @@
     "#1": {
       "0409": {
         "identity": {},
-        "description": "DataPipe",
+        "description": "PipeNode Studio",
         "minimum-os": "win7",
         "execution-level": "as invoker",
         "ui-access": false,
@@ -36,11 +36,11 @@
         "info": {
           "0409": {
             "CompanyName": "Guido Cauli <guido.cauli@gmail.com>",
-            "FileDescription": "DataPipe — graphical editor of node pipelines",
+            "FileDescription": "PipeNode Studio — graphical editor of node pipelines",
             "FileVersion": "2026.12.4",
             "LegalCopyright": "Guido Cauli <guido.cauli@gmail.com>",
-            "OriginalFilename": "datapipe.exe",
-            "ProductName": "DataPipe",
+            "OriginalFilename": "pipenode.exe",
+            "ProductName": "PipeNode Studio",
             "ProductVersion": "2026.12.4"
           }
         }

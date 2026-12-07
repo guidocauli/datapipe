@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli
+// PipeNode Studio — Guido Cauli
 //
 // Editor web: export verso Galaxy (anteprima, archivio zip, invio al server).
 package main
@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/guidocauli/datapipe/engine"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/engine"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 type galaxyReq struct {

@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Parallelismo sui dati: l'input di un filtro riga per riga viene diviso in parti
 // (ai confini di riga), le parti girano su core diversi e i risultati vengono
@@ -7,7 +7,7 @@ package engine
 
 import (
 	"errors"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"bytes"
 	"context"

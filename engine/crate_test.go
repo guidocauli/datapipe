@@ -1,6 +1,6 @@
 //go:build !windows
 
-// DataPipe — Guido Cauli
+// PipeNode Studio — Guido Cauli
 package engine
 
 import (
@@ -19,7 +19,7 @@ func recordedRun(t *testing.T) *RunRecord {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "data.txt"), []byte("b\na\nb\n"), 0o644)
 	path := filepath.Join(dir, "p.pipe.yaml")
-	os.WriteFile(path, []byte(`datapipe: 1
+	os.WriteFile(path, []byte(`pipenode: 1
 name: crate test
 vars:
   - {name: n, value: "2"}

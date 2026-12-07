@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Lightbox del sito: un clic su una schermata (figure > a) la mostra
 // ingrandita sopra la pagina, con didascalia; si chiude con ×, Esc o un clic
@@ -7,7 +7,7 @@
 
 package main
 
-const lightboxJS = `// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+const lightboxJS = `// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 // Lightbox delle schermate.
 (function () {
   var it = (document.documentElement.lang || '').indexOf('it') === 0;

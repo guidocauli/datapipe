@@ -1,10 +1,10 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Esecuzione della pipeline: ordine topologico, parallelismo, cache, processi.
 package engine
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"bufio"
 	"bytes"
@@ -701,7 +701,7 @@ func (r *Runner) exec(ctx context.Context, n *Node, ins []inPkt, active []inPkt,
 		if pk != nil && pk.File != "" && sameFile(pk.File, path) {
 			return fail(i18n.T("eng.err.out_is_input"))
 		}
-		tmp := path + ".datapipe-tmp"
+		tmp := path + ".pipenode-tmp"
 		if err := pk.WriteFile(tmp); err != nil {
 			return fail(err.Error())
 		}
@@ -910,7 +910,7 @@ func (r *Runner) runProcMax(ctx context.Context, n *Node, argv []string, stdin *
 	}
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = r.p.Dir
-	cmd.Env = append(os.Environ(), "DATAPIPE_CPUS="+strconv.Itoa(maxInt(n.CPUs, 1)))
+	cmd.Env = append(os.Environ(), cpusEnv(maxInt(n.CPUs, 1))...)
 	for k, v := range n.Env {
 		cmd.Env = append(cmd.Env, k+"="+r.subst(v, nil))
 	}

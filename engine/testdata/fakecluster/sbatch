@@ -1,5 +1,5 @@
 #!/bin/bash
-# DataPipe — finto sbatch per i test: esegue il job in background.
+# PipeNode Studio — finto sbatch per i test: esegue il job in background.
 d=${FAKE_CLUSTER:?}
 mkdir -p "$d"
 # numero del job sotto lock: i nodi si sottomettono in parallelo

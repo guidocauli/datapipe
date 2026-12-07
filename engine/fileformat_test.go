@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 // Test delle versioni del formato, delle migrazioni e dei campi sconosciuti.
 
 package engine
@@ -17,7 +17,7 @@ import (
 func TestFormatVersionOnSave(t *testing.T) {
 	p := &Pipeline{Name: "x", Nodes: []*Node{textIn("a", "1")}}
 	b, _ := p.Marshal()
-	if !strings.HasPrefix(string(b), "datapipe: 1\n") {
+	if !strings.HasPrefix(string(b), "pipenode: 1\n") {
 		t.Fatalf("una pipeline semplice resta al formato 1:\n%s", b)
 	}
 	for name, mod := range map[string]func(*Pipeline){
@@ -31,7 +31,7 @@ func TestFormatVersionOnSave(t *testing.T) {
 		q := clonePipeline(p)
 		mod(q)
 		b, _ := q.Marshal()
-		if !strings.HasPrefix(string(b), "datapipe: 2\n") {
+		if !strings.HasPrefix(string(b), "pipenode: 2\n") {
 			t.Errorf("%s: formato 2 atteso:\n%s", name, b)
 		}
 		// e si rilegge
@@ -48,11 +48,11 @@ func clonePipeline(p *Pipeline) *Pipeline {
 }
 
 func TestFormatTooNewAndMigrations(t *testing.T) {
-	_, err := Parse([]byte("datapipe: 9\nname: x\nnodes: []\n"))
+	_, err := Parse([]byte("pipenode: 9\nname: x\nnodes: []\n"))
 	if err == nil || !strings.Contains(err.Error(), "9") {
 		t.Fatalf("versione troppo nuova: %v", err)
 	}
-	if _, err := Parse([]byte("datapipe: abc\n")); err == nil {
+	if _, err := Parse([]byte("pipenode: abc\n")); err == nil {
 		t.Error("versione non numerica accettata")
 	}
 	if p, err := Parse([]byte("name: senza versione\nnodes: []\n")); err != nil || p.Name != "senza versione" {
@@ -77,22 +77,22 @@ func TestFormatTooNewAndMigrations(t *testing.T) {
 		}},
 		{from: 2, run: func(*yaml.Node) error { order = append(order, 2); return nil }},
 	}
-	p, err := Parse([]byte("datapipe: 1\ntitolo: vecchio\nnodes: []\n"))
+	p, err := Parse([]byte("pipenode: 1\ntitolo: vecchio\nnodes: []\n"))
 	if err != nil || p.Name != "vecchio" || len(order) != 2 || order[0] != 1 || order[1] != 2 {
 		t.Fatalf("migrazioni: %v %v %v", p, err, order)
 	}
 	order = nil
-	if _, err := Parse([]byte("datapipe: 2\nnodes: []\n")); err != nil || len(order) != 1 || order[0] != 2 {
+	if _, err := Parse([]byte("pipenode: 2\nnodes: []\n")); err != nil || len(order) != 1 || order[0] != 2 {
 		t.Fatalf("dalla 2: %v %v", err, order)
 	}
 	migrations = []migration{{from: 1, run: func(*yaml.Node) error { return errors.New("rotta") }}}
-	if _, err := Parse([]byte("datapipe: 1\nnodes: []\n")); err == nil || !strings.Contains(err.Error(), "rotta") {
+	if _, err := Parse([]byte("pipenode: 1\nnodes: []\n")); err == nil || !strings.Contains(err.Error(), "rotta") {
 		t.Errorf("errore di migrazione: %v", err)
 	}
 }
 
 func TestUnknownFields(t *testing.T) {
-	src := `datapipe: 2
+	src := `pipenode: 2
 name: x
 nmae: typo
 settings: {sample_lines: 5, sampel_kb: 3}
@@ -152,7 +152,7 @@ func TestExamplesFormat(t *testing.T) {
 			continue
 		}
 		// su Windows git può riportare i file con \r\n
-		if want := fmt.Sprintf("datapipe: %d\n", RequiredFormat(p)); !strings.Contains(strings.ReplaceAll(string(b), "\r\n", "\n"), want) {
+		if want := fmt.Sprintf("pipenode: %d\n", RequiredFormat(p)); !strings.Contains(strings.ReplaceAll(string(b), "\r\n", "\n"), want) {
 			t.Errorf("%s: atteso %q", f, strings.TrimSpace(want))
 		}
 	}

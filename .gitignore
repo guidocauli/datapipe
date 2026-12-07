@@ -1,11 +1,11 @@
 dist/
 bin/
 *.test
-/datapipe
-/datapipe.exe
+/pipenode
+/pipenode.exe
 examples/**/results/
-examples/**/.datapipe/
+examples/**/.pipenode/
 _site/
 
 # stato locale dei run (storico, checkpoint): mai nel repository
-.datapipe/
+.pipenode/

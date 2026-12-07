@@ -1,12 +1,12 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Ambienti conda per nodo. Un nodo con "conda: envs/allineamento.yml" gira in un
 // ambiente creato da quel file (micromamba, mamba o conda), in una cartella
-// propria della cache utente. Alla prima creazione DataPipe scrive accanto al
+// propria della cache utente. Alla prima creazione PipeNode Studio scrive accanto al
 // file il lockfile della piattaforma (envs/allineamento.linux-64.lock, elenco
 // esplicito dei pacchetti con hash): da lì in poi l'ambiente si ricrea sempre
 // dal lockfile, con le stesse versioni esatte, su ogni macchina della stessa
-// piattaforma. "datapipe lock" rigenera i lockfile dai file .yml.
+// piattaforma. "pipenode lock" rigenera i lockfile dai file .yml.
 package engine
 
 import (
@@ -23,12 +23,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
-// CondaFrontend trova micromamba, mamba o conda (DATAPIPE_CONDA per sceglierlo).
+// CondaFrontend trova micromamba, mamba o conda (PNS_CONDA per sceglierlo).
 func CondaFrontend() (string, error) {
-	if c := os.Getenv("DATAPIPE_CONDA"); c != "" {
+	if c := os.Getenv("PNS_CONDA"); c != "" {
 		return exec.LookPath(c)
 	}
 	for _, c := range []string{"micromamba", "mamba", "conda"} {
@@ -67,16 +67,16 @@ func CondaLockPath(envFile string) string {
 	return base + "." + CondaPlatform() + ".lock"
 }
 
-// CondaDir è la cartella degli ambienti (DATAPIPE_CONDA_DIR o la cache utente).
+// CondaDir è la cartella degli ambienti (PNS_CONDA_DIR o la cache utente).
 func CondaDir() (string, error) {
-	if d := os.Getenv("DATAPIPE_CONDA_DIR"); d != "" {
+	if d := os.Getenv("PNS_CONDA_DIR"); d != "" {
 		return d, nil
 	}
 	d, err := os.UserCacheDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(d, "datapipe", "conda"), nil
+	return filepath.Join(AppDir(d), "conda"), nil
 }
 
 // condaSpec è il file da cui si crea l'ambiente: il lockfile se c'è.
@@ -120,7 +120,12 @@ type condaJob struct {
 	err  error
 }
 
-const condaReady = ".datapipe-ready"
+const condaReady = ".pipenode-ready"
+
+// condaIsReady dice se l'ambiente è completo (anche se creato da DataPipe).
+func condaIsReady(prefix string) bool {
+	return fileExists(filepath.Join(prefix, condaReady)) || fileExists(filepath.Join(prefix, ".datapipe-ready"))
+}
 
 // EnsureCondaEnv crea (se manca) l'ambiente di un file .yml e ne restituisce
 // la cartella. La creazione continua anche se ctx viene annullato: chi chiama
@@ -134,7 +139,7 @@ func EnsureCondaEnv(ctx context.Context, envFile string, progress func(string)) 
 	if err != nil {
 		return "", err
 	}
-	if fileExists(filepath.Join(prefix, condaReady)) {
+	if condaIsReady(prefix) {
 		return prefix, nil
 	}
 	condaMu.Lock()
@@ -176,7 +181,7 @@ func createCondaEnv(envFile, spec, prefix string, locked bool) error {
 		if err := os.Mkdir(lockDir, 0o755); err == nil {
 			break
 		}
-		if fileExists(filepath.Join(prefix, condaReady)) {
+		if condaIsReady(prefix) {
 			return nil
 		}
 		if st, err := os.Stat(lockDir); err == nil && time.Since(st.ModTime()) > 2*time.Hour {
@@ -186,7 +191,7 @@ func createCondaEnv(envFile, spec, prefix string, locked bool) error {
 		time.Sleep(2 * time.Second)
 	}
 	defer os.RemoveAll(lockDir)
-	if fileExists(filepath.Join(prefix, condaReady)) {
+	if condaIsReady(prefix) {
 		return nil
 	}
 	os.RemoveAll(prefix) // ambiente a metà di un tentativo precedente
@@ -260,7 +265,7 @@ func LockCondaEnv(ctx context.Context, envFile string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !fileExists(filepath.Join(prefix, condaReady)) {
+	if !condaIsReady(prefix) {
 		if err := createCondaEnv(envFile, envFile, prefix, false); err != nil {
 			return "", err
 		}

@@ -1,13 +1,13 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Blocco 4: esecuzione via SSH o in container, export a passi, pianificazione.
 package gui
 
 import (
 	"fmt"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"os"
 	"path/filepath"
@@ -21,7 +21,7 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 func execOf(n *engine.Node) string {
@@ -155,7 +155,7 @@ func (a *App) scheduleDialog() {
 	out.TextStyle = fyne.TextStyle{Monospace: true}
 	out.Wrapping = fyne.TextWrapOff
 	var svc, tmr string
-	unit := "datapipe-" + strings.TrimSuffix(strings.TrimSuffix(filepath.Base(a.path), ".yaml"), ".pipe")
+	unit := "pipenode-" + strings.TrimSuffix(strings.TrimSuffix(filepath.Base(a.path), ".yaml"), ".pipe")
 	gen := func() {
 		every := map[string]string{i18n.T("gui.schedule.hourly"): "hourly", i18n.T("gui.schedule.daily"): "daily", i18n.T("gui.schedule.weekly"): "weekly"}[freq.Selected]
 		if freq.Selected == "espressione OnCalendar" {

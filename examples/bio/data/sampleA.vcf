@@ -1,5 +1,5 @@
 ##fileformat=VCFv4.2
-##source=DataPipe synthetic data
+##source=PipeNode Studio synthetic data
 ##contig=<ID=chr1,length=12000>
 ##contig=<ID=chr2,length=8000>
 ##contig=<ID=plasmid1,length=3000>

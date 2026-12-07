@@ -1,6 +1,6 @@
-# Contributing to DataPipe
+# Contributing to PipeNode Studio
 
-DataPipe — Guido Cauli <guido.cauli@gmail.com>
+PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 
 Thanks for your interest. Bug reports, examples and pull requests are welcome; this page explains how the project is organised and what a change needs before it can be merged.
 
@@ -8,9 +8,9 @@ Thanks for your interest. Bug reports, examples and pull requests are welcome; t
 
 Open an issue with:
 
-- the DataPipe version (`datapipe version`) and the operating system;
+- the PipeNode Studio version (`pipenode version`) and the operating system;
 - the smallest `.pipe.yaml` that shows the problem (remove secrets and private data), and the input if it matters;
-- what you expected and what happened: the output of `datapipe run file.pipe.yaml` or of `datapipe check file.pipe.yaml`, or a screenshot of the interface.
+- what you expected and what happened: the output of `pipenode run file.pipe.yaml` or of `pipenode check file.pipe.yaml`, or a screenshot of the interface.
 
 ## Development setup
 
@@ -23,9 +23,9 @@ Go 1.26 or later. The native interface uses Fyne and needs CGO and the graphics 
 Without those libraries you can still work on everything else with the `nogui` build tag (CLI and browser editor):
 
 ```sh
-go build -o datapipe .                 # native interface (CGO)
-go build -tags nogui -o datapipe .     # CLI and browser editor, no CGO
-./datapipe serve examples/en/failed-logins.pipe.yaml
+go build -o pipenode .                 # native interface (CGO)
+go build -tags nogui -o pipenode .     # CLI and browser editor, no CGO
+./pipenode serve examples/en/failed-logins.pipe.yaml
 ```
 
 ## Repository layout
@@ -47,17 +47,17 @@ go build -tags nogui -o datapipe .     # CLI and browser editor, no CGO
 go test ./engine/ ./i18n/ ./docs/           # engine, translations, manual
 go test -race ./engine/                     # what CI runs
 go test ./gui/                              # interface, with Fyne's test driver (no display needed)
-DATAPIPE_SNAP=/tmp/shots go test ./gui/     # also writes screenshots of the tested states
+PNS_SNAP=/tmp/shots go test ./gui/     # also writes screenshots of the tested states
 ```
 
 Some tests run only when the tools are available or explicitly requested:
 
 | Variable | Effect |
 | --- | --- |
-| `DATAPIPE_TEST_CWL=1` | runs the CWL exports of the examples with `cwltool` and compares the results |
-| `DATAPIPE_TEST_NEXTFLOW=1` | the same with `nextflow` |
-| `DATAPIPE_TEST_CONDA=1` | creates a real conda environment (slow) |
-| `DATAPIPE_SKIP_BIO=1` | skips the bioinformatics examples even when micromamba, mamba or conda are installed |
+| `PNS_TEST_CWL=1` | runs the CWL exports of the examples with `cwltool` and compares the results |
+| `PNS_TEST_NEXTFLOW=1` | the same with `nextflow` |
+| `PNS_TEST_CONDA=1` | creates a real conda environment (slow) |
+| `PNS_SKIP_BIO=1` | skips the bioinformatics examples even when micromamba, mamba or conda are installed |
 
 Slurm and HTCondor are tested with fake schedulers in `engine/testdata/fakecluster`.
 
@@ -77,7 +77,7 @@ A failing input is written to `engine/testdata/fuzz/<Fuzzer>/`: fix the bug and 
 
 - **Formatting**: `gofmt`; CI rejects unformatted files and runs `go vet` for Linux, Windows and macOS (`GOOS=windows go vet -tags nogui ./engine/ ./i18n/ ./docs/ .`).
 - **Comments** in the code are in Italian, like the existing ones; identifiers in English.
-- **Header**: every source file starts with `// DataPipe — Guido Cauli <guido.cauli@gmail.com>` (or the equivalent comment syntax).
+- **Header**: every source file starts with `// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>` (or the equivalent comment syntax).
 - **Texts**: never hard-code a user-visible string. Add the key to both `i18n/locales/it.json` and `en.json` (keys sorted, one-space indentation, as written by `json.dump(..., indent=1, sort_keys=True, ensure_ascii=False)`); `go test ./i18n/` checks that the two files have the same keys and placeholders. Interface texts use technical terms (*Default*, *checkpoint*, *lockfile*), not colloquial ones.
 - **Manual**: a new feature gets its paragraph in both `docs/manual/it.md` and `docs/manual/en.md`, which must keep the same chapters; `go test ./docs/` checks them.
 - **File format**: new fields are optional and get a zero value that keeps the old behaviour. A field that changes the meaning of a pipeline needs a new format version: raise `FormatVersion`, teach `RequiredFormat` when the new version is needed and, if the structure changes, add a migration in `engine/fileformat.go`. Update the format table in the manual.
@@ -96,4 +96,4 @@ Releases are made by the maintainer with the *prepare-release* workflow (Actions
 
 ## License
 
-DataPipe is distributed under the **GNU Affero General Public License v3.0 or later** (`AGPL-3.0-or-later`, see `LICENSE`). By submitting a contribution you agree that it is distributed under the same license.
+PipeNode Studio is distributed under the **GNU Affero General Public License v3.0 or later** (`AGPL-3.0-or-later`, see `LICENSE`). By submitting a contribution you agree that it is distributed under the same license.

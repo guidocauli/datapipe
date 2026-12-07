@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Sorgenti di un nodo Input generate al momento: l'output di un comando con
 // le sue opzioni, oppure uno stream (device a caratteri come una porta seriale
@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 // Motivi di fine lettura.
@@ -130,7 +130,7 @@ func (r *Runner) execInputCommand(ctx context.Context, n *Node) *Outcome {
 	if n.Program == "" {
 		return fail(i18n.T("eng.input.no_program"))
 	}
-	tmp, err := os.MkdirTemp("", "datapipe-"+n.ID+"-")
+	tmp, err := os.MkdirTemp("", "pipenode-"+n.ID+"-")
 	if err != nil {
 		return fail(err.Error())
 	}
@@ -169,7 +169,7 @@ func (r *Runner) execInputCommand(ctx context.Context, n *Node) *Outcome {
 	}
 	cmd := exec.CommandContext(cctx, argv[0], argv[1:]...)
 	cmd.Dir = r.p.Dir
-	cmd.Env = append(os.Environ(), "DATAPIPE_CPUS="+strconv.Itoa(maxInt(n.CPUs, 1)))
+	cmd.Env = append(os.Environ(), cpusEnv(maxInt(n.CPUs, 1))...)
 	for k, v := range n.Env {
 		cmd.Env = append(cmd.Env, k+"="+r.subst(v, nil))
 	}

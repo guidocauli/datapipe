@@ -1,11 +1,11 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Sweep di parametri: la pipeline gira con più valori di una variabile.
 package engine
 
 import (
 	"errors"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"context"
 	"fmt"

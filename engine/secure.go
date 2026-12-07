@@ -1,10 +1,10 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Variabili segrete (portachiavi di sistema) e sandbox dell'anteprima (bubblewrap).
 package engine
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"errors"
 	"fmt"
@@ -16,16 +16,27 @@ import (
 	"github.com/zalando/go-keyring"
 )
 
-const keyringService = "datapipe"
+const keyringService = "pipenode"
 
-func secretEnv(name string) string { return "DATAPIPE_SECRET_" + strings.ToUpper(name) }
+// keyringGet legge dal portachiavi; se manca, prova la voce di DataPipe.
+func keyringGet(name string) (string, error) {
+	v, err := keyring.Get(keyringService, name)
+	if err != nil {
+		if old, err2 := keyring.Get(legacyName, name); err2 == nil {
+			return old, nil
+		}
+	}
+	return v, err
+}
+
+func secretEnv(name string) string { return "PNS_SECRET_" + strings.ToUpper(name) }
 
 // LookupSecret legge un segreto dall'ambiente o dal portachiavi di sistema.
 func LookupSecret(name string) (string, error) {
 	if v, ok := os.LookupEnv(secretEnv(name)); ok {
 		return v, nil
 	}
-	v, err := keyring.Get(keyringService, name)
+	v, err := keyringGet(name)
 	if err != nil {
 		return "", fmt.Errorf(i18n.T("eng.secret.not_set"), name, secretEnv(name))
 	}

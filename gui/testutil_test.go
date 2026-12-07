@@ -3,7 +3,7 @@
 package gui
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,7 +11,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/driver/desktop"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 type desktopMouse = desktop.MouseEvent
@@ -23,16 +23,16 @@ func newMouse(p fyne.Position) *desktop.MouseEvent {
 // I test usano una cache su disco temporanea, non quella dell'utente.
 func TestMain(m *testing.M) {
 	i18n.SetLang(i18n.Italian) // i test confrontano i messaggi in italiano
-	dir, _ := os.MkdirTemp("", "datapipe-guitest-")
+	dir, _ := os.MkdirTemp("", "pipenode-guitest-")
 	os.Setenv("XDG_CACHE_HOME", dir)
 	// Configurazione e libreria dei moduli temporanee, con un modulo di prova.
 	os.Setenv("XDG_CONFIG_HOME", dir+"/config")
-	os.Setenv("DATAPIPE_MODULES", dir+"/modules")
+	os.Setenv("PNS_MODULES", dir+"/modules")
 	seedModules(dir)
 	// Galaxy: nessuna richiesta di rete, elenco dei server temporaneo.
-	os.Setenv("DATAPIPE_GALAXY_OFFLINE", "1")
-	os.Setenv("DATAPIPE_GALAXY_SERVERS", dir+"/galaxy-servers.json")
-	os.Setenv("DATAPIPE_EXAMPLES", dir+"/examples")
+	os.Setenv("PNS_GALAXY_OFFLINE", "1")
+	os.Setenv("PNS_GALAXY_SERVERS", dir+"/galaxy-servers.json")
+	os.Setenv("PNS_EXAMPLES", dir+"/examples")
 	// I lavori in background che aggiornano l'interfaccia girano in modo sincrono:
 	// il driver di test esegue fyne.Do sul goroutine chiamante.
 	syncUI = true
@@ -44,7 +44,7 @@ func TestMain(m *testing.M) {
 
 // testModule è una pipeline con parametri tipizzati, pubblicata in due
 // versioni nella libreria dei moduli dei test.
-const testModule = `datapipe: 1
+const testModule = `pipenode: 1
 name: grep + head
 description: grep {var:pattern} | head -n {var:n}
 vars:

@@ -1,7 +1,7 @@
-# DataPipe — advanced example: traffic report of a web server (nginx log).
+# PipeNode Studio — advanced example: traffic report of a web server (nginx log).
 # Status codes, 5xx errors with a threshold, IPs by traffic and requests per hour,
 # joined into one report. The log contains synthetic data.
-datapipe: 1
+pipenode: 1
 name: "Web traffic report"
 vars:
   - name: max_5xx

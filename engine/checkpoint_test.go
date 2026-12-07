@@ -1,6 +1,6 @@
 //go:build !windows
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package engine
 
 import (
@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-const ckptPipe = `datapipe: 1
+const ckptPipe = `pipenode: 1
 name: ckpt
 vars:
   - name: fail
@@ -185,7 +185,7 @@ func TestCheckpointArgFilesAndPrune(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "data.txt"), []byte("a\n"), 0o644)
 	os.WriteFile(filepath.Join(dir, "words.txt"), []byte("a\n"), 0o644)
-	p, err := Parse([]byte(`datapipe: 1
+	p, err := Parse([]byte(`pipenode: 1
 name: argfiles
 nodes:
   - {id: in, type: input, pos: [0, 0], path: data.txt}

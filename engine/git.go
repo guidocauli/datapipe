@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Git: storia di un file di pipeline, una sua versione passata, stato e commit.
 // Usa il comando git di sistema.
@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 // GitCommit è un commit che ha toccato il file.

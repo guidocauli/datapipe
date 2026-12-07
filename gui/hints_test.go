@@ -11,14 +11,14 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 func TestGUIHints(t *testing.T) {
 	test.NewTempApp(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "h.pipe.yaml")
-	os.WriteFile(path, []byte("datapipe: 1\nname: h\nnodes:\n  - {id: in, type: input, source: text, text: \"alfa\\n\", pos: [0, 0]}\n  - {id: g, type: command, program: grep, args: [zeta], pos: [300, 0]}\nedges:\n  - [in.out, g.in]\n"), 0o644)
+	os.WriteFile(path, []byte("pipenode: 1\nname: h\nnodes:\n  - {id: in, type: input, source: text, text: \"alfa\\n\", pos: [0, 0]}\n  - {id: g, type: command, program: grep, args: [zeta], pos: [300, 0]}\nedges:\n  - [in.out, g.in]\n"), 0o644)
 	a := newApp(fyne.CurrentApp(), "test")
 	t.Cleanup(a.shutdown)
 	a.win.Resize(fyne.NewSize(1480, 900))

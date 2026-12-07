@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package engine
 
 import (
@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 	"github.com/zalando/go-keyring"
 )
 
@@ -17,7 +17,7 @@ func TestSecrets(t *testing.T) {
 	keyring.MockInit()
 	p := &Pipeline{Dir: t.TempDir(), Vars: []Var{{Name: "token", Secret: true}},
 		Nodes: []*Node{cmd("e", "echo", "chiave={var:token}")}}
-	if _, err := Run(nil2(), p, Options{}, nil); err == nil || !strings.Contains(err.Error(), "DATAPIPE_SECRET_TOKEN") {
+	if _, err := Run(nil2(), p, Options{}, nil); err == nil || !strings.Contains(err.Error(), "PNS_SECRET_TOKEN") {
 		t.Fatalf("segreto mancante non segnalato: %v", err)
 	}
 	if err := SetSecret("token", "s3greto-123"); err != nil {
@@ -30,7 +30,7 @@ func TestSecrets(t *testing.T) {
 	if strings.Contains(outs["e"].Result.Out.Text, "s3greto") {
 		t.Fatalf("segreto visibile nell'anteprima: %q", outs["e"].Result.Out.Text)
 	}
-	t.Setenv("DATAPIPE_SECRET_TOKEN", "da-env")
+	t.Setenv("PNS_SECRET_TOKEN", "da-env")
 	outs = run(t, p, Options{})
 	if data(outs["e"], "out") != "chiave=da-env\n" {
 		t.Fatal("l'ambiente non ha la precedenza")

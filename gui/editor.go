@@ -1,13 +1,13 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Editor: selezione multipla, copia e incolla, annulla/ripeti, salvataggio
 // automatico con recupero, Stop e avanzamento dei run.
 package gui
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"crypto/sha256"
 	"encoding/hex"
@@ -27,7 +27,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 	"gopkg.in/yaml.v3"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 // ------------------------------------------------------------------ selezione multipla
@@ -187,7 +187,7 @@ func (a *App) align(ids []string, row bool) {
 
 // ------------------------------------------------------------------ appunti
 
-const clipHeader = "# datapipe-nodi\n"
+const clipHeader = "# pipenode-nodi\n"
 
 // fragment estrae i nodi indicati e gli archi tra di loro.
 func (a *App) fragment(ids []string) *engine.Pipeline {
@@ -413,7 +413,7 @@ func recoveryDir() string {
 	if err != nil {
 		d = os.TempDir()
 	}
-	return filepath.Join(d, "datapipe", "recovery")
+	return filepath.Join(engine.AppDir(d), "recovery")
 }
 
 // recoveryBase identifica il file di recupero della pipeline aperta.
@@ -469,7 +469,7 @@ type recoverable struct {
 }
 
 // recoverables elenca le copie di recupero, dalla più recente, escluse
-// quelle di un'altra istanza di DataPipe ancora aperta.
+// quelle di un'altra istanza di PipeNode Studio ancora aperta.
 func recoverables() []recoverable {
 	files, _ := filepath.Glob(filepath.Join(recoveryDir(), "*.pipe.yaml"))
 	var out []recoverable

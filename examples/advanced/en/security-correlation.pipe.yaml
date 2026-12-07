@@ -1,7 +1,7 @@
-# DataPipe — advanced example: correlation of failed SSH logins, the firewall blocklist
+# PipeNode Studio — advanced example: correlation of failed SSH logins, the firewall blocklist
 # and the allowlist with logic gates. It produces the nftables rules for the IPs to
 # block and a report. The data are synthetic.
-datapipe: 1
+pipenode: 1
 name: "Security correlation"
 vars:
   - name: min_fail

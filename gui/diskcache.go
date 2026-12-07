@@ -1,12 +1,12 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Cache persistente: apertura all'avvio, stato e svuotamento dall'inspector.
 package gui
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"fmt"
 	"os"
@@ -16,7 +16,7 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 const (
@@ -24,7 +24,7 @@ const (
 	prefSharedCache = "cacheCondivisa" // cartella della cache condivisa ("" = personale)
 )
 
-// sharedCacheDir: DATAPIPE_SHARED_CACHE o la cartella scelta nelle impostazioni.
+// sharedCacheDir: PNS_SHARED_CACHE o la cartella scelta nelle impostazioni.
 func (a *App) sharedCacheDir() string {
 	if d := engine.SharedCacheDir(); d != "" {
 		return d
@@ -33,9 +33,9 @@ func (a *App) sharedCacheDir() string {
 }
 
 // openDiskCache collega la cache su disco, salvo che l'utente l'abbia spenta
-// o che DATAPIPE_NO_DISK_CACHE sia impostata.
+// o che PNS_NO_DISK_CACHE sia impostata.
 func (a *App) openDiskCache() {
-	if os.Getenv("DATAPIPE_NO_DISK_CACHE") != "" || !a.app.Preferences().BoolWithFallback(prefDiskCache, true) {
+	if os.Getenv("PNS_NO_DISK_CACHE") != "" || !a.app.Preferences().BoolWithFallback(prefDiskCache, true) {
 		a.cache.SetDisk(nil)
 		return
 	}
@@ -61,7 +61,7 @@ func (a *App) cacheSetting(box *fyne.Container) {
 	box.Add(fieldLabel(i18n.T("gui.cache.section")))
 	on := tipCheck(i18n.T("gui.cache.persist"), i18n.T("gui.cache.help"), nil)
 	on.SetChecked(a.cache.Disk() != nil)
-	if os.Getenv("DATAPIPE_NO_DISK_CACHE") != "" {
+	if os.Getenv("PNS_NO_DISK_CACHE") != "" {
 		on.Disable()
 	}
 	info := widget.NewLabel("…")

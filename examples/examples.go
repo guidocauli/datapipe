@@ -1,9 +1,9 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Package examples incorpora gli esempi nel programma, così "Apri esempio…"
-// (GUI, editor web) e "datapipe examples" funzionano su ogni piattaforma
+// (GUI, editor web) e "pipenode examples" funzionano su ogni piattaforma
 // anche senza i file installati: gli esempi si copiano nella cartella
-// dell'utente (~/DataPipe/examples), dove si eseguono e si salvano.
+// dell'utente (~/PipeNodeStudio/examples), dove si eseguono e si salvano.
 package examples
 
 import (
@@ -130,7 +130,7 @@ func header(p string) (title, desc string) {
 		}
 	}
 	desc = strings.Join(lines, " ")
-	if i := strings.Index(desc, "—"); i >= 0 && strings.HasPrefix(desc, "DataPipe") {
+	if i := strings.Index(desc, "—"); i >= 0 && strings.HasPrefix(desc, "PipeNode Studio") {
 		desc = strings.TrimSpace(desc[i+len("—"):])
 	}
 	if desc != "" {
@@ -139,23 +139,23 @@ func header(p string) (title, desc string) {
 	return title, desc
 }
 
-// UserDir è la cartella degli esempi dell'utente: DATAPIPE_EXAMPLES, se
-// impostata, altrimenti ~/DataPipe/examples.
+// UserDir è la cartella degli esempi dell'utente: PNS_EXAMPLES, se
+// impostata, altrimenti ~/PipeNodeStudio/examples.
 func UserDir() (string, error) {
-	if d := os.Getenv("DATAPIPE_EXAMPLES"); d != "" {
+	if d := os.Getenv("PNS_EXAMPLES"); d != "" {
 		return d, nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, "DataPipe", "examples"), nil
+	return filepath.Join(home, "PipeNodeStudio", "examples"), nil
 }
 
 // skip esclude i risultati e lo stato locale dei run (se presenti nel sorgente).
 func skip(p string) bool {
 	for _, part := range strings.Split(p, "/") {
-		if part == "results" || part == ".datapipe" {
+		if part == "results" || part == ".pipenode" || part == ".datapipe" {
 			return true
 		}
 	}

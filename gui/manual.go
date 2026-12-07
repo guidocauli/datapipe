@@ -1,6 +1,6 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Finestra del manuale d'uso: capitoli a sinistra, testo a destra, ricerca.
 package gui
@@ -12,8 +12,8 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/docs"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/docs"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 func (a *App) showManual() {
@@ -23,7 +23,7 @@ func (a *App) showManual() {
 		return
 	}
 	title, sections := docs.Sections("")
-	w := a.app.NewWindow(title + " — DataPipe")
+	w := a.app.NewWindow(title + " — PipeNode Studio")
 	a.manualWin = w
 	w.SetOnClosed(func() { a.manualWin = nil })
 

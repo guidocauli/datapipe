@@ -1,6 +1,6 @@
 //go:build !windows
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package engine
 
 import (
@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-const clusterPipe = `datapipe: 1
+const clusterPipe = `pipenode: 1
 name: cluster
 nodes:
   - {id: in, type: input, pos: [0, 0], source: text, text: "b\na\nc\n"}
@@ -185,7 +185,7 @@ func TestClusterNoResultAndPreview(t *testing.T) {
 // Annullare il run cancella i job in coda.
 func TestClusterCancel(t *testing.T) {
 	fake := fakeCluster(t)
-	p, _ := Parse([]byte(`datapipe: 1
+	p, _ := Parse([]byte(`pipenode: 1
 name: c
 nodes:
   - {id: in, type: input, pos: [0, 0], source: text, text: "x\n"}

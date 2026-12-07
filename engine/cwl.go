@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Export verso CWL v1.2 (Common Workflow Language): un workflow impacchettato
 // ($graph) con un CommandLineTool per nodo e i dati che passano come File tra
@@ -21,7 +21,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 // CWLExport è il risultato dell'export: file e note sui nodi non tradotti.
@@ -62,7 +62,7 @@ func ExportCWL(p *Pipeline, version string) (*CWLExport, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &cwlGen{p: p, header: fmt.Sprintf("DataPipe %s — Guido Cauli <guido.cauli@gmail.com>", version),
+	g := &cwlGen{p: p, header: fmt.Sprintf("PipeNode Studio %s — Guido Cauli <guido.cauli@gmail.com>", version),
 		inputs: map[string]interface{}{}, outputs: map[string]interface{}{}, job: map[string]interface{}{},
 		srcs: map[string]cwlSrc{}, edgeTo: map[string]string{}, used: map[string]bool{}}
 	g.root = g
@@ -196,7 +196,7 @@ func cwlEscapeAll(s string) string {
 
 var cwlPlaceholder = regexp.MustCompile(`\{(var:[A-Za-z_][A-Za-z0-9_]*|in[0-9]*|out|tmp|dir|cpus|file)\}`)
 
-// cwlArg traduce un argomento con i segnaposto di DataPipe; vars raccoglie le
+// cwlArg traduce un argomento con i segnaposto di PipeNode Studio; vars raccoglie le
 // variabili usate (diventano ingressi del tool).
 func (g *cwlGen) cwlArg(s string, vars map[string]bool) string {
 	ms := cwlPlaceholder.FindAllStringSubmatchIndex(s, -1)
@@ -739,7 +739,7 @@ func (g *cwlGen) logicNode(n *Node, id string) error {
 		stepIn[port] = s.src
 		names = append(names, port)
 		allNil = allNil && s.maybeNil
-		// un ramo non attivo vale come ingresso vuoto, come nel run di DataPipe
+		// un ramo non attivo vale come ingresso vuoto, come nel run di PipeNode Studio
 		expr = append(expr, fmt.Sprintf("\"fi=%d\"", k), fmt.Sprintf("(inputs.%s ? inputs.%s.path : \"/dev/null\")", port, port))
 	}
 	tool := map[string]interface{}{"class": "CommandLineTool", "label": n.Name(),

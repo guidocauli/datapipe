@@ -1,6 +1,6 @@
 //go:build windows
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Su Windows ogni processo finisce in un job object: chiudendo il job
 // (annullamento, timeout o fine del nodo) terminano anche i processi figli.

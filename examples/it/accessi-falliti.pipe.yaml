@@ -1,6 +1,6 @@
-# DataPipe — esempio: tentativi di accesso SSH falliti per IP.
+# PipeNode Studio — esempio: tentativi di accesso SSH falliti per IP.
 # Il file auth-esempio.log contiene dati sintetici generati per la demo.
-datapipe: 1
+pipenode: 1
 name: Tentativi di accesso falliti
 vars:
   - name: soglia

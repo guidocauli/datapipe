@@ -1,19 +1,19 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Versioni del formato .pipe.yaml e migrazioni.
 //
-// Il campo "datapipe" di un file è la versione del formato. Un file si salva
+// Il campo "pipenode" di un file è la versione del formato. Un file si salva
 // con la versione più bassa che descrive tutto quello che contiene: una
 // pipeline che non usa funzioni nuove resta leggibile dalle versioni di
-// DataPipe precedenti, mentre una che le usa dichiara la versione nuova, e
-// un DataPipe più vecchio la rifiuta con un messaggio chiaro invece di
+// PipeNode Studio precedenti, mentre una che le usa dichiara la versione nuova, e
+// un PipeNode Studio più vecchio la rifiuta con un messaggio chiaro invece di
 // ignorare in silenzio i campi che non conosce.
 //
 // Un file di una versione precedente si porta alla versione attuale
 // applicando in ordine le migrazioni registrate, sull'albero YAML, prima di
 // leggerlo.
 //
-//	1  DataPipe 2026.12.0–2026.12.4
+//	1  PipeNode Studio 2026.12.0–2026.12.4
 //	2  parametri tipizzati, moduli e versioni (version, description, type,
 //	   choices, desc, required, module:…, vincoli @), ambienti conda (conda),
 //	   limite di memoria (mem_limit), cluster (cluster, cluster_args,
@@ -29,11 +29,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 	"gopkg.in/yaml.v3"
 )
 
-// FormatVersion è la versione più recente del formato che DataPipe legge e scrive.
+// FormatVersion è la versione più recente del formato che PipeNode Studio legge e scrive.
 const FormatVersion = 2
 
 // migration porta l'albero YAML di un file dalla versione from a from+1.
@@ -61,9 +61,24 @@ func mapGet(m *yaml.Node, key string) *yaml.Node {
 	return nil
 }
 
+// legacyKey porta al nome attuale il campo della versione scritto da
+// DataPipe ("datapipe: 2" diventa "pipenode: 2").
+func legacyKey(root *yaml.Node) {
+	if root == nil || root.Kind != yaml.MappingNode || mapGet(root, CommandName) != nil {
+		return
+	}
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		if root.Content[i].Value == legacyName {
+			root.Content[i].Value = CommandName
+			return
+		}
+	}
+}
+
 // fileVersion legge la versione del formato dall'albero (0 se manca).
 func fileVersion(root *yaml.Node) (int, error) {
-	v := mapGet(root, "datapipe")
+	legacyKey(root)
+	v := mapGet(root, "pipenode")
 	if v == nil || v.Value == "" {
 		return 0, nil
 	}
@@ -149,7 +164,7 @@ func yamlKeys(t reflect.Type) map[string]bool {
 	return keys
 }
 
-// UnknownFields elenca i campi di un file .pipe.yaml che DataPipe non conosce
+// UnknownFields elenca i campi di un file .pipe.yaml che PipeNode Studio non conosce
 // (errori di battitura, campi di una versione più recente): riga, posizione e
 // nome del campo.
 func UnknownFields(b []byte) []string {
@@ -158,6 +173,7 @@ func UnknownFields(b []byte) []string {
 		return nil
 	}
 	root := doc.Content[0]
+	legacyKey(root)
 	var out []string
 	check := func(m *yaml.Node, keys map[string]bool, where string) {
 		if m == nil || m.Kind != yaml.MappingNode {

@@ -1,7 +1,7 @@
-# DataPipe — esempio bioinformatico: indice del genoma con samtools faidx (ingresso e
+# PipeNode Studio — esempio bioinformatico: indice del genoma con samtools faidx (ingresso e
 # uscita su file), contenuto GC a finestre scorrevoli con seqkit e regioni anomale
 # (|z| oltre la soglia) in formato BED. Ambiente conda dei nodi: environment.yml. Dati sintetici.
-datapipe: 2
+pipenode: 2
 name: "GC del genoma"
 vars:
   - name: win

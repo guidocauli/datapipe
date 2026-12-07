@@ -1,10 +1,10 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Export a passi: uno script per nodo, orchestrati da Makefile, Snakemake o HTCondor DAGMan.
 package engine
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"fmt"
 	"os"
@@ -51,7 +51,7 @@ func ExportSteps(p *Pipeline, version, format string) (map[string]string, error)
 	for _, b := range blocks {
 		ids = append(ids, b.node.ID)
 	}
-	header := fmt.Sprintf("DataPipe %s — Guido Cauli <guido.cauli@gmail.com>", version)
+	header := fmt.Sprintf("PipeNode Studio %s — Guido Cauli <guido.cauli@gmail.com>", version)
 	name := p.Name
 	if name == "" {
 		name = "pipeline"
@@ -80,12 +80,12 @@ func stepScript(p *Pipeline, version string, b nodeBlock, parents []string) stri
 	var sb strings.Builder
 	w := func(f string, a ...interface{}) { fmt.Fprintf(&sb, f, a...) }
 	w("#!/usr/bin/env bash\n")
-	w("# DataPipe %s — Guido Cauli <guido.cauli@gmail.com>\n", version)
+	w("# PipeNode Studio %s — Guido Cauli <guido.cauli@gmail.com>\n", version)
 	w(i18n.T("exp.step_header"), n.ID, n.Type, p.Name)
 	w("set -u\n")
 	w("HERE=$(cd \"$(dirname \"$0\")/..\" && pwd)\n")
-	w("T=${DATAPIPE_WORK:-$HERE/work}\nmkdir -p \"$T\" || exit 1\n")
-	w("DIR=${DATAPIPE_DIR:-%s}\ncd \"$DIR\" || exit 1\n", shq(p.Dir))
+	w("T=${PNS_WORK:-$HERE/work}\nmkdir -p \"$T\" || exit 1\n")
+	w("DIR=${PNS_DIR:-%s}\ncd \"$DIR\" || exit 1\n", shq(p.Dir))
 	for _, v := range p.Vars {
 		if v.Secret {
 			w(i18n.T("exp.secret_var"), bashVar(v.Name), v.Name, v.Name)
@@ -286,7 +286,7 @@ func nextflow(header, name string, ids []string, parents map[string][]string, p 
 	var sb strings.Builder
 	w := func(f string, a ...interface{}) { fmt.Fprintf(&sb, f, a...) }
 	w("// %s\n// Pipeline: %s\n// nextflow run main.nf\n\nnextflow.enable.dsl = 2\n\n", header, name)
-	w("params.work = \"${launchDir}/work-datapipe\"\n\n")
+	w("params.work = \"${launchDir}/work-pipenode\"\n\n")
 	for _, id := range ids {
 		n := p.NodeByID(id)
 		w("process %s {\n", nfName(id))
@@ -301,7 +301,7 @@ func nextflow(header, name string, ids []string, parents map[string][]string, p 
 			w("    executor 'local'\n")
 		}
 		w("    input:\n        val ready\n    output:\n        val %s\n", groovyStr(id))
-		w("    script:\n    \"\"\"\n    mkdir -p ${params.work}\n    DATAPIPE_WORK=${params.work} bash ${projectDir}/steps/%s.sh\n    \"\"\"\n}\n\n", id)
+		w("    script:\n    \"\"\"\n    mkdir -p ${params.work}\n    PNS_WORK=${params.work} bash ${projectDir}/steps/%s.sh\n    \"\"\"\n}\n\n", id)
 	}
 	w("workflow {\n    start = Channel.value('start')\n")
 	for _, id := range ids {

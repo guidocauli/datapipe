@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Home del sito, in ogni lingua: presentazione con la schermata principale,
 // gli ambiti biologici (con gli esempi di examples/bio e le sezioni del
@@ -40,7 +40,7 @@ var homes = map[string]homeText{
 		Download: "Download",
 		BioLink:  "Use in biology",
 		BioTitle: "Use in biology",
-		BioIntro: "DataPipe contains no bioinformatics tools of its own: every node runs the programs you already use, taken from a **conda** environment (bioconda, conda-forge) created and pinned by DataPipe, or from a container image. The live preview on a sample of the reads, variants or spectra makes it quick to try filters and parameters before the full run. The examples in `examples/bio` use synthetic data, are installed with the program and open with *File → Open example…*, ready to run.",
+		BioIntro: "PipeNode Studio contains no bioinformatics tools of its own: every node runs the programs you already use, taken from a **conda** environment (bioconda, conda-forge) created and pinned by PipeNode Studio, or from a container image. The live preview on a sample of the reads, variants or spectra makes it quick to try filters and parameters before the full run. The examples in `examples/bio` use synthetic data, are installed with the program and open with *File → Open example…*, ready to run.",
 		BioOutro: "The same approach works for any tool available on bioconda or as a container image: alignment, RNA-seq quantification, metagenomic classification, phylogenetics. A *For each* node repeats a step for every sample, and sub-pipelines can be shared as versioned modules within a group.",
 		Fields: []field{
 			{"Sequencing quality control", "FASTQ filtering by quality and length, share of reads kept, GC content histogram (seqkit).", "fastq-qc.pipe.yaml", "FASTQ quality control", ""},
@@ -63,7 +63,7 @@ var homes = map[string]homeText{
 		Download: "Download",
 		BioLink:  "Ambiti biologici",
 		BioTitle: "Ambiti biologici",
-		BioIntro: "DataPipe non contiene strumenti di bioinformatica propri: ogni nodo esegue i programmi che si usano già, presi da un ambiente **conda** (bioconda, conda-forge) che DataPipe crea e fissa con un lockfile, o da un'immagine container. L'anteprima dal vivo su un campione di read, varianti o spettri permette di provare filtri e parametri prima del run completo. Gli esempi in `examples/bio` usano dati sintetici, si installano con il programma e si aprono con *File → Apri esempio…*, pronti da eseguire.",
+		BioIntro: "PipeNode Studio non contiene strumenti di bioinformatica propri: ogni nodo esegue i programmi che si usano già, presi da un ambiente **conda** (bioconda, conda-forge) che PipeNode Studio crea e fissa con un lockfile, o da un'immagine container. L'anteprima dal vivo su un campione di read, varianti o spettri permette di provare filtri e parametri prima del run completo. Gli esempi in `examples/bio` usano dati sintetici, si installano con il programma e si aprono con *File → Apri esempio…*, pronti da eseguire.",
 		BioOutro: "Lo stesso vale per qualunque strumento disponibile su bioconda o come immagine container: allineamento, quantificazione RNA-seq, classificazione metagenomica, filogenesi. Un nodo *Per ogni* ripete un passo per ogni campione, e le sotto-pipeline si condividono nel gruppo come moduli con versione.",
 		Fields: []field{
 			{"Controllo qualità del sequenziamento", "Filtro dei FASTQ per qualità e lunghezza, quota di read conservate, istogramma del contenuto GC (seqkit).", "qc-fastq.pipe.yaml", "Controllo qualità FASTQ", ""},
@@ -112,7 +112,7 @@ func homeHTML(L lang, chs []chapter, imgs []image, readme string) template.HTML 
 	bio := find(h.BioChapter)
 
 	// presentazione
-	b.WriteString(`<section class="hero"><h1>DataPipe</h1>`)
+	b.WriteString(`<section class="hero"><h1>PipeNode Studio</h1>`)
 	fmt.Fprintf(&b, `<p class="tagline">%s</p><p>%s</p>`, esc(h.Tagline), inline(h.Intro))
 	fmt.Fprintf(&b, `<p class="cta"><a class="btn primary" href="%s/releases/latest">%s</a><a class="btn" href="manual/index.html">%s</a><a class="btn" href="#bio">%s</a></p>`,
 		repo, esc(h.Download), esc(h.Manual), esc(h.BioLink))
@@ -151,7 +151,7 @@ func homeHTML(L lang, chs []chapter, imgs []image, readme string) template.HTML 
 	b.WriteString(`</div></section>`)
 
 	// README senza il titolo (c'è già la presentazione)
-	readme = strings.Replace(readme, "<h1>DataPipe</h1>", "", 1)
+	readme = strings.Replace(readme, "<h1>PipeNode Studio</h1>", "", 1)
 	fmt.Fprintf(&b, `<section id="overview" class="readme"><h2 class="big">%s</h2>%s</section>`, esc(h.MoreTitle), readme)
 	return template.HTML(b.String())
 }

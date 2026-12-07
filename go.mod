@@ -1,4 +1,4 @@
-module github.com/guidocauli/datapipe
+module github.com/guidocauli/pipenode-studio
 
 go 1.26.0
 

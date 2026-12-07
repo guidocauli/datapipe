@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Verifica degli stati dei passi rispetto alle definizioni dei tool di
 // usegalaxy.it (testdata/galaxy/*.json, da /api/tools/<id>?io_details=true).
@@ -267,7 +267,7 @@ func checkSources(t *testing.T, wf *yaml.Node, defs map[string]*gxToolDef) {
 	}
 }
 
-// Comandi tradotti: stesso risultato in DataPipe e nell'emulatore Galaxy.
+// Comandi tradotti: stesso risultato in PipeNode Studio e nell'emulatore Galaxy.
 func TestGalaxyCommandSemantics(t *testing.T) {
 	defs := loadToolDefs(t)
 	text := "b 2 x\na 10 y\nc 1 z\na 10 y\nB 3 w\n\nfoo bar\nfoo.bar baz\n  spaced  line \nlast\n"

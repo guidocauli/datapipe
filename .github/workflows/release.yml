@@ -1,4 +1,4 @@
-# DataPipe — Guido Cauli
+# PipeNode Studio — Guido Cauli
 #
 # Release: al push di un tag v* (anche quando la release si crea dal sito, che
 # crea il tag) compila i pacchetti con build.sh e li allega alla release,
@@ -8,8 +8,8 @@
 #
 #   linux-windows (ubuntu): pacchetti Linux (.tar.gz, .deb, .rpm, Arch) con la
 #                           GUI per glibc 2.28, Windows (.zip e installer NSIS),
-#                           archivio datapipe-<versione>-bin.tar.gz
-#   macos (facoltativo):    DataPipe.app universale, installer .pkg e .dmg; si disattiva con la
+#                           archivio pipenode-<versione>-bin.tar.gz
+#   macos (facoltativo):    PipeNode Studio.app universale, installer .pkg e .dmg; si disattiva con la
 #                           variabile di repository BUILD_MACOS=false o, a mano,
 #                           togliendo la spunta "macos"
 #
@@ -102,22 +102,22 @@ jobs:
       - name: Verifica dei pacchetti
         run: |
           cd dist
-          tar -xzf datapipe-linux.tar.gz
-          datapipe-linux/amd64/datapipe version
-          objdump -T datapipe-linux/amd64/datapipe | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
-          test -f datapipe-windows-setup.exe
-          if ! test -s manual/DataPipe-manual.pdf || ! test -s manual/DataPipe-manuale.pdf; then
+          tar -xzf pipenode-linux.tar.gz
+          pipenode-linux/amd64/pipenode version
+          objdump -T pipenode-linux/amd64/pipenode | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
+          test -f pipenode-windows-setup.exe
+          if ! test -s manual/PipeNodeStudio-manual.pdf || ! test -s manual/PipeNodeStudio-manuale.pdf; then
             echo "::warning::manuale PDF mancante (dist/manual.log)"
           fi
-          ls datapipe_*_amd64.deb datapipe-*.x86_64.rpm datapipe-*-x86_64.pkg.tar.zst >/dev/null
-          rm -rf datapipe-linux
+          ls pipenode_*_amd64.deb pipenode-*.x86_64.rpm pipenode-*-x86_64.pkg.tar.zst >/dev/null
+          rm -rf pipenode-linux
       - uses: actions/upload-artifact@v4
         with:
-          name: datapipe-linux-windows
+          name: pipenode-linux-windows
           path: dist/*
       - uses: actions/upload-artifact@v4
         with:
-          name: datapipe-manual
+          name: pipenode-manual
           path: dist/manual/*.pdf
       - name: Release
         if: env.TAG != ''
@@ -128,14 +128,14 @@ jobs:
             notes=".github/release-notes/$TAG.md"
             if [ -f "$notes" ]; then how=(--notes-file "$notes"); else how=(--generate-notes); fi
             # se il tag non esiste ancora nasce qui, sul commit compilato
-            gh release create "$TAG" --target "$(git rev-parse HEAD)" --title "DataPipe $VERSION" "${how[@]}"
+            gh release create "$TAG" --target "$(git rev-parse HEAD)" --title "PipeNode Studio $VERSION" "${how[@]}"
           fi
-          git archive --prefix="datapipe-$VERSION/" -o "dist/datapipe-$VERSION-src.tar.gz" HEAD
+          git archive --prefix="pipenode-$VERSION/" -o "dist/pipenode-$VERSION-src.tar.gz" HEAD
           cd dist
-          gh release upload "$TAG" --clobber "datapipe-$VERSION-src.tar.gz" \
-            datapipe-linux.tar.gz datapipe-windows.zip datapipe-windows-setup.exe datapipe-macos.zip \
-            *.deb *.rpm *.pkg.tar.zst "datapipe-$VERSION-bin.tar.gz" \
-            $(ls manual/DataPipe-manual*.pdf 2>/dev/null)
+          gh release upload "$TAG" --clobber "pipenode-$VERSION-src.tar.gz" \
+            pipenode-linux.tar.gz pipenode-windows.zip pipenode-windows-setup.exe pipenode-macos.zip \
+            *.deb *.rpm *.pkg.tar.zst "pipenode-$VERSION-bin.tar.gz" \
+            $(ls manual/PipeNodeStudio-manual*.pdf 2>/dev/null)
 
   macos:
     needs: linux-windows
@@ -154,21 +154,21 @@ jobs:
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          name: datapipe-manual
+          name: pipenode-manual
           path: dist/manual
       - name: Build
         run: |
           VERSION=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go)
           mkdir -p bin out
-          CGO_ENABLED=1 GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o bin/datapipe-arm64 .
-          CGO_ENABLED=1 GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o bin/datapipe-amd64 .
-          packaging/macos/make-app.sh "$VERSION" bin/datapipe-amd64 bin/datapipe-arm64 "$PWD/out"
+          CGO_ENABLED=1 GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o bin/pipenode-arm64 .
+          CGO_ENABLED=1 GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o bin/pipenode-amd64 .
+          packaging/macos/make-app.sh "$VERSION" bin/pipenode-amd64 bin/pipenode-arm64 "$PWD/out"
       - uses: actions/upload-artifact@v4
         with:
-          name: datapipe-macos
+          name: pipenode-macos
           path: out/*
       - name: Release
         if: env.TAG != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "$TAG" out/datapipe-macos.dmg out/datapipe-macos.pkg out/datapipe-macos-app.zip --clobber
+        run: gh release upload "$TAG" out/pipenode-macos.dmg out/pipenode-macos.pkg out/pipenode-macos-app.zip --clobber

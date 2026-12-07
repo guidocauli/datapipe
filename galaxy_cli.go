@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli
+// PipeNode Studio — Guido Cauli
 //
 // Comandi per Galaxy: export (formato galaxy), server e chiavi API.
 package main
@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/guidocauli/datapipe/engine"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/engine"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 // galaxyTools legge i tool del server; offline usa l'elenco di usegalaxy.it.
@@ -79,7 +79,7 @@ func exportGalaxy(p *engine.Pipeline, out, u string, wrappers, offline, push boo
 	return nil
 }
 
-// cmdGalaxy: datapipe galaxy servers | add URL [nome] | remove URL | key URL | tools URL
+// cmdGalaxy: pipenode galaxy servers | add URL [nome] | remove URL | key URL | tools URL
 func cmdGalaxy(args []string) error {
 	if len(args) == 0 {
 		args = []string{"servers"}

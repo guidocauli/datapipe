@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package engine
 
 import (
@@ -22,7 +22,7 @@ func copyTree(t *testing.T, src string) string {
 		}
 		rel, _ := filepath.Rel(src, path)
 		if d.IsDir() {
-			if d.Name() == ".datapipe" || d.Name() == "results" {
+			if d.Name() == ".pipenode" || d.Name() == "results" {
 				return filepath.SkipDir
 			}
 			return os.MkdirAll(filepath.Join(dst, rel), 0o755)
@@ -122,13 +122,13 @@ func TestExamplesAdvanced(t *testing.T) {
 // Gli esempi bioinformatici girano nell'ambiente conda dei nodi
 // (examples/bio/environment.yml e il suo lockfile): servono micromamba (o
 // mamba/conda) e, la prima volta, la rete per creare l'ambiente. Si saltano
-// senza micromamba o con DATAPIPE_SKIP_BIO.
+// senza micromamba o con PNS_SKIP_BIO.
 func TestExamplesBio(t *testing.T) {
 	if _, err := CondaFrontend(); err != nil {
 		t.Skip(err.Error())
 	}
-	if os.Getenv("DATAPIPE_SKIP_BIO") != "" {
-		t.Skip("DATAPIPE_SKIP_BIO")
+	if os.Getenv("PNS_SKIP_BIO") != "" {
+		t.Skip("PNS_SKIP_BIO")
 	}
 	runExampleGroup(t, "bio", nil)
 }

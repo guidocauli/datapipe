@@ -1,6 +1,6 @@
 //go:build !windows
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package engine
 
 import (
@@ -18,14 +18,14 @@ func TestCondaNode(t *testing.T) {
 	if _, err := exec.LookPath("micromamba"); err != nil {
 		t.Skip("micromamba non disponibile")
 	}
-	if os.Getenv("DATAPIPE_TEST_CONDA") == "" {
-		t.Skip("DATAPIPE_TEST_CONDA non impostata (serve la rete per creare l'ambiente)")
+	if os.Getenv("PNS_TEST_CONDA") == "" {
+		t.Skip("PNS_TEST_CONDA non impostata (serve la rete per creare l'ambiente)")
 	}
 	dir := t.TempDir()
-	t.Setenv("DATAPIPE_CONDA_DIR", filepath.Join(dir, "envs-cache"))
+	t.Setenv("PNS_CONDA_DIR", filepath.Join(dir, "envs-cache"))
 	os.MkdirAll(filepath.Join(dir, "envs"), 0o755)
 	os.WriteFile(filepath.Join(dir, "envs", "jq.yml"), []byte("channels: [conda-forge]\ndependencies: [jq=1.7]\n"), 0o644)
-	p, err := Parse([]byte(`datapipe: 1
+	p, err := Parse([]byte(`pipenode: 1
 name: conda
 nodes:
   - {id: in, type: input, pos: [0, 0], source: text, text: '{"b": [2, 3]}'}
@@ -47,7 +47,7 @@ edges:
 		t.Fatalf("lockfile: %v\n%s", err, b)
 	}
 	// un'altra macchina: cache degli ambienti vuota, l'ambiente si ricrea dal lockfile
-	t.Setenv("DATAPIPE_CONDA_DIR", filepath.Join(dir, "other-machine"))
+	t.Setenv("PNS_CONDA_DIR", filepath.Join(dir, "other-machine"))
 	outs, _ = Run(context.Background(), p, Options{Mode: ModeFull, RunEffects: true}, nil)
 	if data(outs["q"], "out") != "[2,3]\n" {
 		t.Fatalf("dal lockfile: %s", outs["q"].Result.Message)
@@ -65,7 +65,7 @@ func TestCondaPaths(t *testing.T) {
 	if got := CondaLockPath("/x/envs/align.yml"); !strings.HasPrefix(got, "/x/envs/align.") || !strings.HasSuffix(got, ".lock") {
 		t.Errorf("lock: %s", got)
 	}
-	p, _ := Parse([]byte("datapipe: 1\nname: x\nnodes:\n  - {id: c, type: command, pos: [0, 0], program: ls, conda: e.yml, container: alpine}\nedges: []\n"))
+	p, _ := Parse([]byte("pipenode: 1\nname: x\nnodes:\n  - {id: c, type: command, pos: [0, 0], program: ls, conda: e.yml, container: alpine}\nedges: []\n"))
 	p.Dir = t.TempDir()
 	outs, _ := Run(context.Background(), p, Options{Mode: ModeFull, RunEffects: true}, nil)
 	if !strings.Contains(outs["c"].Result.Message, "conda") {
@@ -82,7 +82,7 @@ pull) echo pulled ;;
 image) echo "docker.io/library/alpine@sha256:0123456789abcdef" ;;
 esac
 `), 0o755)
-	p, _ := Parse([]byte("datapipe: 1\nname: x\nnodes:\n  - {id: c, type: command, pos: [0, 0], program: ls, container: 'alpine:3.20', runtime: " + filepath.Join(bin, "docker") + "}\n  - {id: d, type: command, pos: [0, 1], program: ls, container: 'alpine@sha256:aa'}\nedges: []\n"))
+	p, _ := Parse([]byte("pipenode: 1\nname: x\nnodes:\n  - {id: c, type: command, pos: [0, 0], program: ls, container: 'alpine:3.20', runtime: " + filepath.Join(bin, "docker") + "}\n  - {id: d, type: command, pos: [0, 1], program: ls, container: 'alpine@sha256:aa'}\nedges: []\n"))
 	res := LockPipeline(context.Background(), p, nil)
 	if len(res.Errors) > 0 {
 		t.Fatal(res.Errors)

@@ -1,10 +1,10 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Modello dei dati: pipeline, nodi, archi, variabili.
 package engine
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"bytes"
 	"fmt"
@@ -55,7 +55,7 @@ const (
 )
 
 type Pipeline struct {
-	Version int    `yaml:"datapipe" json:"datapipe"`
+	Version int    `yaml:"pipenode" json:"pipenode"`
 	Name    string `yaml:"name" json:"name"`
 	// Versione (semver) e descrizione della pipeline, per l'uso come modulo.
 	ModVersion  string    `yaml:"version,omitempty" json:"version,omitempty"`
@@ -78,14 +78,14 @@ type Settings struct {
 	MaxCPUs int `yaml:"max_cpus,omitempty" json:"max_cpus,omitempty"`
 	// Stream: nel run completo le catene lineari di comandi girano come una pipe di sistema.
 	Stream bool `yaml:"stream,omitempty" json:"stream,omitempty"`
-	// Provenance: registra ogni run completo in .datapipe/runs (default attivo).
+	// Provenance: registra ogni run completo in .pipenode/runs (default attivo).
 	NoHistory bool `yaml:"no_history,omitempty" json:"no_history,omitempty"`
 	// NoCheckpoint: il run completo non salva i risultati per la ripresa.
 	NoCheckpoint bool `yaml:"no_checkpoint,omitempty" json:"no_checkpoint,omitempty"`
 	// Cluster: nel run completo i nodi Comando, Script e Per ogni diventano job
 	// di "slurm" o "htcondor" ("" = esecuzione locale). ClusterArgs: opzioni di
 	// sbatch o righe aggiunte al file di submit di HTCondor. ClusterDir: cartella
-	// dei job, su un filesystem condiviso (default <dir>/.datapipe/cluster).
+	// dei job, su un filesystem condiviso (default <dir>/.pipenode/cluster).
 	Cluster     string   `yaml:"cluster,omitempty" json:"cluster,omitempty"`
 	ClusterArgs []string `yaml:"cluster_args,omitempty" json:"cluster_args,omitempty"`
 	ClusterDir  string   `yaml:"cluster_dir,omitempty" json:"cluster_dir,omitempty"`
@@ -98,7 +98,7 @@ type Var struct {
 	Max   *float64 `yaml:"max,omitempty" json:"max,omitempty"`
 	Step  *float64 `yaml:"step,omitempty" json:"step,omitempty"`
 	// Secret: il valore non si salva nel file; si legge dal portachiavi di sistema
-	// o dalla variabile d'ambiente DATAPIPE_SECRET_<NOME>.
+	// o dalla variabile d'ambiente PNS_SECRET_<NOME>.
 	Secret bool `yaml:"secret,omitempty" json:"secret,omitempty"`
 	// Parametro tipizzato (vedi params.go): string (default), int, float, bool,
 	// choice, file, dir. Desc e Required valgono per chi usa la pipeline come

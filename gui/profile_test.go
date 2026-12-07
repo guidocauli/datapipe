@@ -1,6 +1,6 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package gui
 
 import (
@@ -13,7 +13,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 // Ripresa dalla GUI: dopo un run completo fallito compare "Riprendi"; la
@@ -25,7 +25,7 @@ func TestGUIResumeAndProfile(t *testing.T) {
 	t.Cleanup(a.shutdown)
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "data.txt"), []byte("a\nb\n"), 0o644)
-	src := `datapipe: 1
+	src := `pipenode: 1
 name: resume
 vars:
   - {name: fail, value: "1"}
@@ -100,7 +100,7 @@ func TestGUICluster(t *testing.T) {
 	test.NewTempApp(t)
 	a := newApp(fyne.CurrentApp(), "test")
 	t.Cleanup(a.shutdown)
-	p, err := engine.Parse([]byte(`datapipe: 1
+	p, err := engine.Parse([]byte(`pipenode: 1
 name: cl
 settings:
   cluster: slurm

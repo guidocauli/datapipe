@@ -1,6 +1,6 @@
-# DataPipe — esempio: per ogni file .log della cartella esegue la sotto-pipeline
+# PipeNode Studio — esempio: per ogni file .log della cartella esegue la sotto-pipeline
 # estrai-ip.pipe.yaml, poi conta i tentativi per IP su tutti i file.
-datapipe: 1
+pipenode: 1
 name: Riepilogo IP da tutti i log
 nodes:
   - id: each

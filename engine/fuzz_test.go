@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Fuzzing del formato .pipe.yaml, del parser degli argomenti, dell'import dei
 // one-liner e dei vincoli di versione. Con go test girano solo i casi del
@@ -31,7 +31,7 @@ func addExamples(f *testing.F) {
 // confronto, campi sconosciuti ed export non vanno mai in panico.
 func FuzzParse(f *testing.F) {
 	addExamples(f)
-	f.Add([]byte("datapipe: 2\nname: x\nvars:\n  - {name: n, type: int, value: \"3\", min: 1}\nnodes:\n  - {id: a, type: input, source: text, text: \"q\"}\n  - {id: s, type: subpipeline, pipeline: \"module:m@^1\"}\nedges:\n  - [a.out, s.in]\n"))
+	f.Add([]byte("pipenode: 2\nname: x\nvars:\n  - {name: n, type: int, value: \"3\", min: 1}\nnodes:\n  - {id: a, type: input, source: text, text: \"q\"}\n  - {id: s, type: subpipeline, pipeline: \"module:m@^1\"}\nedges:\n  - [a.out, s.in]\n"))
 	f.Add([]byte("nodes: [{id: x, type: logic, logic_op: atleast, min_count: 2, key: regex, key_regex: \"(a\"}]\n"))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		UnknownFields(b)

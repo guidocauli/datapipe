@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Profilo dei nodi (inizio, durata, tempo di CPU, picco di memoria, core) e
 // limite di memoria per nodo. Il tempo di CPU e il picco di memoria vengono
@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 type nodeStats struct {
@@ -32,7 +32,7 @@ func (r *Runner) statsFor(id string) *nodeStats {
 }
 
 // account registra tempo di CPU e picco di memoria di un processo terminato.
-// base è la memoria di DataPipe all'avvio del processo: un ru_maxrss che non la
+// base è la memoria di PipeNode Studio all'avvio del processo: un ru_maxrss che non la
 // supera è quella ereditata dal fork, non del programma, e non si usa.
 func (r *Runner) account(id string, ps *os.ProcessState, peak, base int64) {
 	if ps == nil && peak == 0 {
@@ -92,7 +92,7 @@ func (r *Runner) profile(n *Node, res *Result, t0 time.Time) {
 	}
 }
 
-// baseRSS: memoria di DataPipe, letta al più ogni secondo.
+// baseRSS: memoria di PipeNode Studio, letta al più ogni secondo.
 func (r *Runner) baseRSS() int64 {
 	r.rssMu.Lock()
 	defer r.rssMu.Unlock()

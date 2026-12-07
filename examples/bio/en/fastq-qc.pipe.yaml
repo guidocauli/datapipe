@@ -1,8 +1,8 @@
-# DataPipe — bioinformatics example: quality control of FASTQ reads with seqkit
-# (conda environment of the nodes from environment.yml, created by DataPipe and pinned by the lockfile). Filters by length and
+# PipeNode Studio — bioinformatics example: quality control of FASTQ reads with seqkit
+# (conda environment of the nodes from environment.yml, created by PipeNode Studio and pinned by the lockfile). Filters by length and
 # average quality, compares the statistics before and after, checks the share of reads
 # kept and computes the GC distribution. Synthetic data.
-datapipe: 2
+pipenode: 2
 name: "FASTQ quality control"
 vars:
   - name: min_len

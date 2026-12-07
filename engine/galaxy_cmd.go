@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Traduzione dei comandi di testo più comuni nei tool Galaxy della suite
 // "text processing" (bgruening), presenti su usegalaxy.it, .eu e .org.

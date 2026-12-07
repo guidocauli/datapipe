@@ -1,7 +1,7 @@
-# DataPipe — esempio avanzato: confronto tra l'inventario dei server e il sistema di
+# PipeNode Studio — esempio avanzato: confronto tra l'inventario dei server e il sistema di
 # monitoraggio con le porte logiche (chiave: il nome host, senza distinguere le
 # maiuscole e senza spazi). Il riepilogo JSON è prodotto da uno script Python.
-datapipe: 1
+pipenode: 1
 name: "Verifica dell'inventario"
 nodes:
   - id: inv

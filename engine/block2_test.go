@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package engine
 
 import (
@@ -106,7 +106,7 @@ func TestForEachFilesAndFailure(t *testing.T) {
 }
 
 func writeSub(t *testing.T, dir string) string {
-	sub := `datapipe: 1
+	sub := `pipenode: 1
 name: maiuscolo
 vars:
   - name: pre
@@ -161,7 +161,7 @@ func TestSubPipeline(t *testing.T) {
 
 func TestSubPipelineRecursionGuard(t *testing.T) {
 	dir := t.TempDir()
-	self := `datapipe: 1
+	self := `pipenode: 1
 nodes:
   - id: i
     type: input

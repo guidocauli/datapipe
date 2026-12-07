@@ -1,7 +1,7 @@
-# DataPipe — Guido Cauli <guido.cauli@gmail.com>
+# PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 # Pacchetti .deb, .rpm e Arch (nfpm). Variabili d'ambiente usate:
 #   VERSION, ARCH (amd64|arm64), STAGE (cartella preparata da build.sh)
-name: datapipe
+name: pipenode
 arch: ${ARCH}
 platform: linux
 version: ${VERSION}
@@ -10,43 +10,49 @@ section: devel
 priority: optional
 maintainer: Guido Cauli <guido.cauli@gmail.com>
 vendor: Guido Cauli
-homepage: https://github.com/guidocauli/datapipe
+homepage: https://github.com/guidocauli/pipenode-studio
 license: AGPL-3.0-or-later
+# nome precedente del programma: il pacchetto lo sostituisce
+replaces: [datapipe]
+conflicts: [datapipe]
 description: |
-  DataPipe — Guido Cauli <guido.cauli@gmail.com>
+  PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
   Graphical editor of node pipelines with live preview: chains any installed
   program, script, condition and loop, shows the output of every node while
   you edit, and exports to bash, make, Snakemake and HTCondor DAGMan.
 contents:
   - src: ${STAGE}/doc/LICENSE
-    dst: /usr/share/licenses/datapipe/LICENSE
-  - src: ${STAGE}/datapipe
-    dst: /usr/bin/datapipe
+    dst: /usr/share/licenses/pipenode/LICENSE
+  - src: ${STAGE}/pipenode
+    dst: /usr/bin/pipenode
     file_info: {mode: 0755}
-  - src: ${STAGE}/share/applications/it.guidocauli.datapipe.desktop
-    dst: /usr/share/applications/it.guidocauli.datapipe.desktop
-  - src: ${STAGE}/share/mime/packages/datapipe.xml
-    dst: /usr/share/mime/packages/datapipe.xml
-  - src: ${STAGE}/share/icons/hicolor/16x16/apps/datapipe.png
-    dst: /usr/share/icons/hicolor/16x16/apps/datapipe.png
-  - src: ${STAGE}/share/icons/hicolor/24x24/apps/datapipe.png
-    dst: /usr/share/icons/hicolor/24x24/apps/datapipe.png
-  - src: ${STAGE}/share/icons/hicolor/32x32/apps/datapipe.png
-    dst: /usr/share/icons/hicolor/32x32/apps/datapipe.png
-  - src: ${STAGE}/share/icons/hicolor/48x48/apps/datapipe.png
-    dst: /usr/share/icons/hicolor/48x48/apps/datapipe.png
-  - src: ${STAGE}/share/icons/hicolor/64x64/apps/datapipe.png
-    dst: /usr/share/icons/hicolor/64x64/apps/datapipe.png
-  - src: ${STAGE}/share/icons/hicolor/128x128/apps/datapipe.png
-    dst: /usr/share/icons/hicolor/128x128/apps/datapipe.png
-  - src: ${STAGE}/share/icons/hicolor/256x256/apps/datapipe.png
-    dst: /usr/share/icons/hicolor/256x256/apps/datapipe.png
-  - src: ${STAGE}/share/icons/hicolor/512x512/apps/datapipe.png
-    dst: /usr/share/icons/hicolor/512x512/apps/datapipe.png
-  - src: ${STAGE}/share/icons/hicolor/scalable/apps/datapipe.svg
-    dst: /usr/share/icons/hicolor/scalable/apps/datapipe.svg
+  - src: /usr/bin/pipenode
+    dst: /usr/bin/pns
+    type: symlink
+  - src: ${STAGE}/share/applications/it.guidocauli.pns.desktop
+    dst: /usr/share/applications/it.guidocauli.pns.desktop
+  - src: ${STAGE}/share/mime/packages/pipenode.xml
+    dst: /usr/share/mime/packages/pipenode.xml
+  - src: ${STAGE}/share/icons/hicolor/16x16/apps/pipenode.png
+    dst: /usr/share/icons/hicolor/16x16/apps/pipenode.png
+  - src: ${STAGE}/share/icons/hicolor/24x24/apps/pipenode.png
+    dst: /usr/share/icons/hicolor/24x24/apps/pipenode.png
+  - src: ${STAGE}/share/icons/hicolor/32x32/apps/pipenode.png
+    dst: /usr/share/icons/hicolor/32x32/apps/pipenode.png
+  - src: ${STAGE}/share/icons/hicolor/48x48/apps/pipenode.png
+    dst: /usr/share/icons/hicolor/48x48/apps/pipenode.png
+  - src: ${STAGE}/share/icons/hicolor/64x64/apps/pipenode.png
+    dst: /usr/share/icons/hicolor/64x64/apps/pipenode.png
+  - src: ${STAGE}/share/icons/hicolor/128x128/apps/pipenode.png
+    dst: /usr/share/icons/hicolor/128x128/apps/pipenode.png
+  - src: ${STAGE}/share/icons/hicolor/256x256/apps/pipenode.png
+    dst: /usr/share/icons/hicolor/256x256/apps/pipenode.png
+  - src: ${STAGE}/share/icons/hicolor/512x512/apps/pipenode.png
+    dst: /usr/share/icons/hicolor/512x512/apps/pipenode.png
+  - src: ${STAGE}/share/icons/hicolor/scalable/apps/pipenode.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/pipenode.svg
   - src: ${STAGE}/doc
-    dst: /usr/share/doc/datapipe
+    dst: /usr/share/doc/pipenode
     type: tree
 archlinux:
   packager: Guido Cauli <guido.cauli@gmail.com>

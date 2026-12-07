@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Cache persistente su disco: i risultati dei nodi lenti sopravvivono alla
 // chiusura del programma. Si affianca alla cache in memoria: a un mancato
@@ -12,7 +12,7 @@
 package engine
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"container/list"
 	"crypto/sha256"
@@ -67,13 +67,13 @@ type diskPort struct {
 }
 
 // DefaultDiskCacheDir è la cartella della cache nella cache utente del sistema
-// (~/.cache/datapipe/risultati su Linux).
+// (~/.cache/pipenode/risultati su Linux).
 func DefaultDiskCacheDir() (string, error) {
 	d, err := os.UserCacheDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(d, "datapipe", "results"), nil
+	return filepath.Join(AppDir(d), "results"), nil
 }
 
 // OpenDiskCache apre (o crea) la cache. max è il tetto in byte (0 = 2 GB),
@@ -98,8 +98,8 @@ func (d *DiskCache) Dir() string { return d.dir }
 // Shared dice se la cache è condivisa tra più utenti.
 func (d *DiskCache) Shared() bool { return d.shared }
 
-// SharedCacheDir è la cache condivisa indicata da DATAPIPE_SHARED_CACHE ("" = nessuna).
-func SharedCacheDir() string { return os.Getenv("DATAPIPE_SHARED_CACHE") }
+// SharedCacheDir è la cache condivisa indicata da PNS_SHARED_CACHE ("" = nessuna).
+func SharedCacheDir() string { return os.Getenv("PNS_SHARED_CACHE") }
 
 // OpenSharedDiskCache apre una cache condivisa tra gli utenti di un gruppo:
 // la cartella va creata con il gruppo giusto (chgrp) e il bit setgid, così le

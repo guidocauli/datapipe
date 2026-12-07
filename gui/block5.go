@@ -1,12 +1,12 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Blocco 5: storico e provenance, sandbox dell'anteprima, variabili segrete.
 package gui
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"fmt"
 	"os"
@@ -20,7 +20,7 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/pipenode-studio/engine"
 )
 
 // ------------------------------------------------------------------ impostazioni della pipeline
@@ -80,7 +80,7 @@ func (a *App) historyDialog() {
 		return
 	}
 	if len(runs) == 0 {
-		dialog.ShowInformation(i18n.T("gui.toolbar.history"), i18n.T("gui.history.empty")+filepath.Join(a.p.Dir, ".datapipe", "runs")+".", a.win)
+		dialog.ShowInformation(i18n.T("gui.toolbar.history"), i18n.T("gui.history.empty")+filepath.Join(engine.StateDir(a.p.Dir), "runs")+".", a.win)
 		return
 	}
 	var cur *engine.RunRecord
@@ -167,7 +167,7 @@ func (a *App) historyDialog() {
 			vars = append(vars, k+"="+v)
 		}
 		sort.Strings(vars)
-		header.SetText(fmt.Sprintf(i18n.T("gui.history.header1"), r.ID, st, r.User, r.Host, r.OS, r.DataPipe))
+		header.SetText(fmt.Sprintf(i18n.T("gui.history.header1"), r.ID, st, r.User, r.Host, r.OS, r.PipeNode))
 		header2.SetText(fmt.Sprintf(i18n.T("gui.history.header2"), r.Start.Format("02/01/2006 15:04:05"),
 			r.End.Sub(r.Start).Round(time.Millisecond), r.FileSHA256[:16]))
 		if len(vars) > 0 {

@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package i18n
 
 import (
@@ -92,7 +92,7 @@ func TestLangSelection(t *testing.T) {
 			t.Errorf("Normalize(%q) = %q", in, got)
 		}
 	}
-	t.Setenv("DATAPIPE_LANG", "")
+	t.Setenv("PNS_LANG", "")
 	t.Setenv("LC_ALL", "de_DE.UTF-8")
 	if Detect() != English {
 		t.Error("lingua non supportata: atteso inglese")
@@ -101,9 +101,9 @@ func TestLangSelection(t *testing.T) {
 	if Detect() != Italian {
 		t.Error("atteso italiano")
 	}
-	t.Setenv("DATAPIPE_LANG", "en")
+	t.Setenv("PNS_LANG", "en")
 	if Detect() != English {
-		t.Error("DATAPIPE_LANG ignorata")
+		t.Error("PNS_LANG ignorata")
 	}
 	SetLang("it")
 	if T("common.cancel") != "Annulla" || In(English, "common.cancel") != "Cancel" {

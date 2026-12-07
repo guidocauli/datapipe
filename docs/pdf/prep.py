@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DataPipe — Guido Cauli <guido.cauli@gmail.com>
+# PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 #
 # Prepara il manuale Markdown (docs/manual/<lang>.md) per pandoc: toglie il
 # titolo (va nel frontespizio), aggiunge le immagini dopo il primo paragrafo
@@ -36,7 +36,7 @@ def main():
             if incode and line.strip() == "```":
                 # un linguaggio per l'evidenziazione (e lo sfondo dei blocchi)
                 nxt = lines[i + 1] if i + 1 < len(lines) else ""
-                line = "```yaml" if nxt.startswith(("datapipe:", "name:", "#")) and ":" in nxt else "```bash"
+                line = "```yaml" if nxt.startswith(("pipenode:", "name:", "#")) and ":" in nxt else "```bash"
         out.append(line)
         if incode:
             continue

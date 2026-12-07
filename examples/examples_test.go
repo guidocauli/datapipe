@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 
 package examples
 
@@ -19,7 +19,7 @@ func TestList(t *testing.T) {
 			if ex.Title == "" || ex.Description == "" {
 				t.Errorf("%s: %s senza titolo o descrizione", lang, ex.Path)
 			}
-			if strings.Contains(ex.Description, "DataPipe —") || strings.HasPrefix(ex.Description, "#") {
+			if strings.Contains(ex.Description, "PipeNode Studio —") || strings.HasPrefix(ex.Description, "#") {
 				t.Errorf("%s: descrizione non ripulita: %q", ex.Path, ex.Description)
 			}
 		}
@@ -43,7 +43,7 @@ func TestList(t *testing.T) {
 
 func TestInstall(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DATAPIPE_EXAMPLES", dir)
+	t.Setenv("PNS_EXAMPLES", dir)
 	ex, ok := Find("variant-comparison")
 	if !ok {
 		t.Fatal("esempio non trovato")

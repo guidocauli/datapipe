@@ -1,9 +1,9 @@
-# DataPipe — esempio di proteomica: filtro FDR di una tabella di PSM (escluse le decoy),
+# PipeNode Studio — esempio di proteomica: filtro FDR di una tabella di PSM (escluse le decoy),
 # proteine identificate nei campioni A e B confrontate con le porte logiche,
 # quantificazione con pandas nell'ambiente conda dei nodi (scripts/protein_quant.py) e
 # copertura di sequenza dal FASTA delle proteine (digestione triptica in Python).
 # Dati sintetici.
-datapipe: 2
+pipenode: 2
 name: "Proteomica: identificazione e quantificazione"
 vars:
   - name: fdr

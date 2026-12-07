@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package engine
 
 import (
@@ -41,7 +41,7 @@ func groupRSS(pgid int) int64 {
 	return total
 }
 
-// selfRSS è la memoria residente attuale di DataPipe: dopo vfork il figlio la
+// selfRSS è la memoria residente attuale di PipeNode Studio: dopo vfork il figlio la
 // eredita nel suo ru_maxrss, che sotto questa soglia non dice niente.
 func selfRSS() int64 {
 	b, err := os.ReadFile("/proc/self/statm")

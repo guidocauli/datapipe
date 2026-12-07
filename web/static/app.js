@@ -1,12 +1,12 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 // Editor web a nodi: canvas, ispettore, anteprima, variabili, esecuzione live.
 'use strict';
 
 // ---------------------------------------------------------------- traduzioni
 
-// Il catalogo arriva da /i18n.js (window.DATAPIPE_I18N, servito da datapipe serve).
+// Il catalogo arriva da /i18n.js (window.PNS_I18N, servito da pipenode serve).
 const I18N = (() => {
-  const cat = window.DATAPIPE_I18N || { langs: {}, forced: '' };
+  const cat = window.PNS_I18N || { langs: {}, forced: '' };
   let lang = cat.forced;
   if (!lang) {
     const nav = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
@@ -146,7 +146,7 @@ function el(tag, attrs, ...kids) {
 // ---------------------------------------------------------------- API
 
 async function api(path, opts = {}) {
-  const headers = Object.assign({ 'X-DataPipe-Token': S.token, 'X-DataPipe-Lang': I18N.lang }, opts.headers || {});
+  const headers = Object.assign({ 'X-PNS-Token': S.token, 'X-PNS-Lang': I18N.lang }, opts.headers || {});
   const res = await fetch(path, Object.assign({}, opts, { headers }));
   if (!res.ok) {
     let msg = res.statusText;
@@ -217,7 +217,7 @@ function defaults(type) {
 
 function emptyPipeline() {
   return {
-    datapipe: 1, name: '', settings: {}, vars: [], dir: S.cwd,
+    pipenode: 1, name: '', settings: {}, vars: [], dir: S.cwd,
     nodes: [
       Object.assign({ id: 'in1', type: 'input', label: t('gui.sample.label'), pos: [40, 60] }, defaults('input')),
       { id: 'cmd1', type: 'command', label: t('gui.sample.sort'), pos: [340, 60], program: 'sort', args: [], input: 'stdin', output: 'stdout' },
@@ -636,7 +636,7 @@ function clusterSettings() {
     oninput: (ev) => { const l = ev.target.value.split('\n').map((x) => x.trim()).filter(Boolean); set.cluster_args = l.length ? l : undefined; markDirty(); } });
   ta.value = (set.cluster_args || []).join('\n');
   out.push(field(t('gui.cluster.args'), ta, t(set.cluster === 'slurm' ? 'gui.cluster.args_help_slurm' : 'gui.cluster.args_help_condor')));
-  const dir = el('input', { type: 'text', value: set.cluster_dir || '', placeholder: '{dir}/.datapipe/cluster', style: 'font-family:var(--mono)',
+  const dir = el('input', { type: 'text', value: set.cluster_dir || '', placeholder: '{dir}/.pipenode/cluster', style: 'font-family:var(--mono)',
     oninput: (ev) => { set.cluster_dir = ev.target.value.trim() || undefined; markDirty(); } });
   out.push(field(t('gui.cluster.dir'), dir, t('gui.cluster.dir_help')));
   return out;
@@ -1186,7 +1186,7 @@ function markDirty() {
 function updateTitle() {
   const name = S.p.name || (S.path ? S.path.split(/[\\/]/).pop() : t('gui.untitled'));
   $('#docname').textContent = (S.dirty ? '● ' : '') + name;
-  document.title = (S.dirty ? '● ' : '') + name + ' — DataPipe';
+  document.title = (S.dirty ? '● ' : '') + name + ' — PipeNode Studio';
 }
 
 function addNode(type) {
@@ -1469,7 +1469,7 @@ async function openPipeline() {
   } catch (e) { alertModal(t('web.open.failed'), e.message); }
 }
 
-// Apri esempio…: gli esempi incorporati si copiano in ~/DataPipe/examples
+// Apri esempio…: gli esempi incorporati si copiano in ~/PipeNodeStudio/examples
 // (i file già copiati restano, salvo "ripristina") e si aprono da lì, fidati.
 async function openExample() {
   let data;

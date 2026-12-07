@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Nodi SSH con file: {in}, {in2}…, {out} e {tmp} puntano a una cartella
 // temporanea sull'host remoto. Input e script partono in un archivio tar sullo
@@ -7,7 +7,7 @@
 package engine
 
 import (
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"archive/tar"
 	"context"
@@ -51,7 +51,7 @@ var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // remoteEnv restituisce le parole "env K=V …" per il lato remoto.
 func (r *Runner) remoteEnv(n *Node, extra map[string]string) (string, error) {
-	words := []string{"DATAPIPE_CPUS=" + strconv.Itoa(maxInt(n.CPUs, 1))}
+	words := cpusEnv(maxInt(n.CPUs, 1))
 	keys := make([]string, 0, len(n.Env))
 	for k := range n.Env {
 		keys = append(keys, k)
@@ -101,7 +101,7 @@ func (r *Runner) runSSHFiles(ctx context.Context, n *Node, ins []inPkt, primary 
 	if _, err := exec.LookPath(ssh[0]); err != nil {
 		return bad(fmt.Errorf(i18n.T("eng.err.no_ssh_client"), ssh[0]))
 	}
-	dir := "/tmp/datapipe-" + randomHex(8)
+	dir := "/tmp/pipenode-" + randomHex(8)
 	rextra := map[string]string{"tmp": dir, "out": dir + "/out", "cpus": strconv.Itoa(maxInt(n.CPUs, 1))}
 
 	// Archivio da spedire.

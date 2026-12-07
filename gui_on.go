@@ -1,9 +1,9 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package main
 
-import "github.com/guidocauli/datapipe/gui"
+import "github.com/guidocauli/pipenode-studio/gui"
 
 const hasGUI = true
 

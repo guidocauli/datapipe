@@ -1,6 +1,6 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package gui
 
 import (
@@ -9,7 +9,7 @@ import (
 	"fyne.io/fyne/v2"
 )
 
-// icons/ è generata da assets/icon/make-icons.sh: datapipe.svg e i PNG
+// icons/ è generata da assets/icon/make-icons.sh: pipenode.svg e i PNG
 // 16…256 per la finestra e per i temi di icone di Linux.
 //
 //go:embed icons
@@ -27,7 +27,7 @@ func iconFile(name string) []byte {
 }
 
 // AppIcon è l'icona dell'applicazione (finestra, barra delle applicazioni).
-var AppIcon = fyne.NewStaticResource("datapipe.png", iconFile("datapipe-256.png"))
+var AppIcon = fyne.NewStaticResource("pipenode.png", iconFile("pipenode-256.png"))
 
 // appIconSmall è l'icona disegnata per le misure piccole (barra degli strumenti).
-var appIconSmall = fyne.NewStaticResource("datapipe-48.png", iconFile("datapipe-48.png"))
+var appIconSmall = fyne.NewStaticResource("pipenode-48.png", iconFile("pipenode-48.png"))

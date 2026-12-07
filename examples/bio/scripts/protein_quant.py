@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DataPipe — Guido Cauli <guido.cauli@gmail.com>
+# PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 # Example: protein-level quantification from a PSM table (pandas).
 # Esempio: quantificazione a livello di proteina da una tabella di PSM (pandas).
 # Reads the PSM table on stdin, writes protein, intensity A and B, log2(B/A).

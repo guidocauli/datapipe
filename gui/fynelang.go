@@ -1,10 +1,10 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Testi interni di Fyne (Sì/No dei dialoghi di conferma, Apri/Salva/Annulla
 // delle finestre dei file, menu del tasto destro…) nella lingua scelta per
-// DataPipe. Fyne li sceglie dalla lingua del sistema e non ha l'italiano:
+// PipeNode Studio. Fyne li sceglie dalla lingua del sistema e non ha l'italiano:
 // le traduzioni della lingua dell'interfaccia si registrano anche sotto la
 // lingua del sistema, così valgono qualunque sia il sistema.
 package gui
@@ -15,7 +15,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/lang"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 var fyneStrings = map[string]map[string]any{

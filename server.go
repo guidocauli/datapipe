@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Server locale: serve l'editor web e l'API del motore su 127.0.0.1.
 package main
@@ -7,8 +7,8 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/base64"
-	"github.com/guidocauli/datapipe/docs"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/docs"
+	"github.com/guidocauli/pipenode-studio/i18n"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 	"regexp"
@@ -35,8 +35,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/guidocauli/datapipe/engine"
-	"github.com/guidocauli/datapipe/web"
+	"github.com/guidocauli/pipenode-studio/engine"
+	"github.com/guidocauli/pipenode-studio/web"
 )
 
 type server struct {
@@ -71,14 +71,14 @@ func (s *server) guard(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/") {
-			t := r.Header.Get("X-DataPipe-Token")
+			t := r.Header.Get("X-PNS-Token")
 			if subtle.ConstantTimeCompare([]byte(t), []byte(s.token)) != 1 {
 				http.Error(w, i18n.T("srv.err.token"), http.StatusUnauthorized)
 				return
 			}
 			// Il server è locale e per un solo utente: i messaggi seguono la
-			// lingua del browser, salvo DATAPIPE_LANG.
-			if l := i18n.Normalize(r.Header.Get("X-DataPipe-Lang")); l != "" && i18n.Normalize(os.Getenv("DATAPIPE_LANG")) == "" && l != i18n.Lang() {
+			// lingua del browser, salvo PNS_LANG.
+			if l := i18n.Normalize(r.Header.Get("X-PNS-Lang")); l != "" && i18n.Normalize(os.Getenv("PNS_LANG")) == "" && l != i18n.Lang() {
 				i18n.SetLang(l)
 			}
 		}
@@ -418,13 +418,13 @@ func openBrowser(url string) {
 
 func serve(addrPort int, initial string, browser bool) error {
 	cwd, _ := os.Getwd()
-	up, err := os.MkdirTemp("", "datapipe-uploads-")
+	up, err := os.MkdirTemp("", "pipenode-uploads-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(up)
 	cache := engine.NewCache(256 << 20)
-	if os.Getenv("DATAPIPE_NO_DISK_CACHE") == "" {
+	if os.Getenv("PNS_NO_DISK_CACHE") == "" {
 		if c, err := diskBackedCache(); err == nil {
 			cache = c
 		}
@@ -469,7 +469,7 @@ func serve(addrPort int, initial string, browser bool) error {
 	}))
 
 	url := fmt.Sprintf("http://127.0.0.1:%d/?t=%s", s.port, s.token)
-	fmt.Printf("DataPipe %s — Guido Cauli <guido.cauli@gmail.com>\n", version)
+	fmt.Printf("PipeNode Studio %s — Guido Cauli <guido.cauli@gmail.com>\n", version)
 	fmt.Printf(i18n.T("srv.editor_at"), url)
 	fmt.Println(i18n.T("srv.ctrl_c"))
 	if browser {
@@ -495,20 +495,20 @@ func serve(addrPort int, initial string, browser bool) error {
 }
 
 // handleI18N serve i cataloghi delle traduzioni all'editor web. Con
-// DATAPIPE_LANG la lingua è imposta; altrimenti la sceglie il browser.
+// PNS_LANG la lingua è imposta; altrimenti la sceglie il browser.
 func handleI18N(w http.ResponseWriter, r *http.Request) {
 	langs := map[string]map[string]string{}
 	for _, l := range i18n.Langs() {
 		langs[l] = i18n.Catalog(l, "")
 	}
-	b, err := json.Marshal(map[string]interface{}{"langs": langs, "forced": i18n.Normalize(os.Getenv("DATAPIPE_LANG"))})
+	b, err := json.Marshal(map[string]interface{}{"langs": langs, "forced": i18n.Normalize(os.Getenv("PNS_LANG"))})
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	fmt.Fprintf(w, "window.DATAPIPE_I18N = %s;\n", b)
+	fmt.Fprintf(w, "window.PNS_I18N = %s;\n", b)
 }
 
 // handleManual mostra il manuale d'uso come pagina HTML (?lang=it|en).
@@ -528,7 +528,7 @@ func handleManual(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Frame-Options", "DENY")
 	fmt.Fprintf(w, `<!DOCTYPE html>
 <html lang="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DataPipe</title>
+<title>PipeNode Studio</title>
 <style>
 body{font:15px/1.55 system-ui,sans-serif;max-width:860px;margin:2em auto;padding:0 1.2em;color:#d7dce4;background:#14171c}
 h1,h2{color:#fff}h2{margin-top:1.8em;border-bottom:1px solid #2a2f38;padding-bottom:.2em}
@@ -537,5 +537,5 @@ code{padding:.1em .3em}pre{padding:.8em;overflow-x:auto}
 table{border-collapse:collapse;margin:1em 0}td,th{border:1px solid #2a2f38;padding:.35em .6em;text-align:left;vertical-align:top}
 a{color:#5fd4c4}
 </style></head><body>%s
-<p style="color:#7d8590;margin-top:3em">DataPipe %s — Guido Cauli &lt;guido.cauli@gmail.com&gt;</p></body></html>`, lang, body.String(), version)
+<p style="color:#7d8590;margin-top:3em">PipeNode Studio %s — Guido Cauli &lt;guido.cauli@gmail.com&gt;</p></body></html>`, lang, body.String(), version)
 }

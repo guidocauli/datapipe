@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 package engine
 
 import (
@@ -13,7 +13,7 @@ func sshFilesPipeline(ssh string) *Pipeline {
 	return &Pipeline{Vars: []Var{{Name: "n", Value: "2"}},
 		Nodes: []*Node{textIn("a", "c\na\nb\n"), textIn("b", "a\nb\nx\n"),
 			// due input come file e output su {out}
-			{ID: "d", Type: TypeCommand, Program: "sh", Args: []string{"-c", `comm -12 "$1" "$2" > "$3"; echo "$PD_X $DATAPIPE_CPUS" >&2`, "x", "{in}", "{in2}", "{out}"},
+			{ID: "d", Type: TypeCommand, Program: "sh", Args: []string{"-c", `comm -12 "$1" "$2" > "$3"; echo "$PD_X $PNS_CPUS" >&2`, "x", "{in}", "{in2}", "{out}"},
 				Input: "file", Output: "file", Inputs: 2, Env: map[string]string{"PD_X": "v{var:n}"}, CPUs: 3, Host: "h1", SSHCommand: ssh},
 			// script con {in} e stdin insieme
 			{ID: "s", Type: TypeScript, Lang: "sh", Code: "cat; wc -l < \"$1\" | tr -d ' '\n", Args: []string{"{in}"}, Host: "h2", SSHCommand: ssh},
@@ -41,9 +41,9 @@ func TestSSHFiles(t *testing.T) {
 		t.Fatalf("e: %+v", r)
 	}
 	// Nessuna cartella remota rimasta.
-	if m, _ := filepath.Glob("/tmp/datapipe-[0-9a-f]*[0-9a-f]"); len(m) > 0 {
+	if m, _ := filepath.Glob("/tmp/pipenode-[0-9a-f]*[0-9a-f]"); len(m) > 0 {
 		for _, d := range m {
-			if st, err := os.Stat(d); err == nil && st.IsDir() && len(filepath.Base(d)) == len("datapipe-")+16 {
+			if st, err := os.Stat(d); err == nil && st.IsDir() && len(filepath.Base(d)) == len("pipenode-")+16 {
 				t.Errorf("cartella remota non rimossa: %s", d)
 			}
 		}

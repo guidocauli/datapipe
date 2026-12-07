@@ -1,14 +1,14 @@
 //go:build !nogui && (linux || freebsd || openbsd || netbsd)
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
-// Integrazione con il desktop Linux: se DataPipe non è installato (nessun
-// it.guidocauli.datapipe.desktop nei percorsi XDG), all'avvio della GUI
+// Integrazione con il desktop Linux: se PipeNode Studio non è installato (nessun
+// it.guidocauli.pns.desktop nei percorsi XDG), all'avvio della GUI
 // registra per l'utente la voce del menu e le icone in ~/.local/share, così
 // l'icona compare anche avviando il binario del pacchetto portabile.
-// Le voci create qui sono marcate (X-DataPipe-Generated) e si aggiornano se il
+// Le voci create qui sono marcate (X-PNS-Generated) e si aggiornano se il
 // programma viene spostato; si tolgono se nel sistema compare quella del
-// pacchetto. DATAPIPE_NO_DESKTOP_ENTRY=1 disattiva tutto.
+// pacchetto. PNS_NO_DESKTOP_ENTRY=1 disattiva tutto.
 package gui
 
 import (
@@ -19,7 +19,7 @@ import (
 	"strings"
 )
 
-const desktopID = "it.guidocauli.datapipe.desktop"
+const desktopID = "it.guidocauli.pns.desktop"
 
 func xdgDataHome() string {
 	if d := os.Getenv("XDG_DATA_HOME"); d != "" {
@@ -54,28 +54,28 @@ func desktopEntry(exe string) string {
 	return fmt.Sprintf(`[Desktop Entry]
 Type=Application
 Version=1.5
-Name=DataPipe
+Name=PipeNode Studio
 GenericName=Pipeline editor
 GenericName[it]=Editor di pipeline
 Comment=Graphical editor of node pipelines with live preview
 Comment[it]=Editor grafico di pipeline a nodi con anteprima live
 Exec=%s %%f
-Icon=datapipe
+Icon=pipenode
 Terminal=false
 Categories=Development;IDE;
 Keywords=pipeline;shell;grep;awk;sed;jq;data;workflow;
 Keywords[it]=pipeline;shell;grep;awk;sed;jq;dati;flusso;
 StartupNotify=true
-StartupWMClass=DataPipe
-X-DataPipe-Generated=true
+StartupWMClass=PipeNode Studio
+X-PNS-Generated=true
 `, desktopExec(exe))
 }
 
 // generatedExec restituisce il percorso del programma di una voce creata da
-// DataPipe ("" se la voce non è stata creata da DataPipe).
+// PipeNode Studio ("" se la voce non è stata creata da PipeNode Studio).
 func generatedExec(b []byte) (string, bool) {
 	s := string(b)
-	if !strings.Contains(s, "\nX-DataPipe-Generated=true") {
+	if !strings.Contains(s, "\nX-PNS-Generated=true") {
 		return "", false
 	}
 	for _, l := range strings.Split(s, "\n") {
@@ -90,15 +90,40 @@ func generatedExec(b []byte) (string, bool) {
 	return "", true
 }
 
+// removeLegacyEntry toglie la voce del menu e le icone che DataPipe (il nome
+// precedente) aveva scritto per l'utente; quelle installate a mano restano.
+func removeLegacyEntry(home string) []string {
+	entry := filepath.Join(home, "applications", "it.guidocauli.datapipe.desktop")
+	b, err := os.ReadFile(entry)
+	if err != nil || !strings.Contains(string(b), "\nX-DataPipe-Generated=true") {
+		return nil
+	}
+	removed := []string{entry}
+	os.Remove(entry)
+	for _, s := range iconSizes {
+		p := filepath.Join(home, "icons", "hicolor", fmt.Sprintf("%dx%d", s, s), "apps", "datapipe.png")
+		if os.Remove(p) == nil {
+			removed = append(removed, p)
+		}
+	}
+	if p := filepath.Join(home, "icons", "hicolor", "scalable", "apps", "datapipe.svg"); os.Remove(p) == nil {
+		removed = append(removed, p)
+	}
+	return removed
+}
+
 // installDesktopEntry registra voce del menu e icone per l'utente, se serve.
 // Restituisce i file scritti o rimossi (per i test).
 func installDesktopEntry(exe string) ([]string, error) {
-	if os.Getenv("DATAPIPE_NO_DESKTOP_ENTRY") != "" || exe == "" {
+	if os.Getenv("PNS_NO_DESKTOP_ENTRY") != "" || exe == "" {
 		return nil, nil
 	}
 	home := xdgDataHome()
 	if home == "" {
 		return nil, nil
+	}
+	if len(removeLegacyEntry(home)) > 0 {
+		refreshDesktop(home)
 	}
 	userEntry := filepath.Join(home, "applications", desktopID)
 	system := false
@@ -122,10 +147,10 @@ func installDesktopEntry(exe string) ([]string, error) {
 		os.Remove(userEntry)
 		touched = append(touched, userEntry)
 		for _, s := range iconSizes {
-			p := filepath.Join(home, "icons", "hicolor", fmt.Sprintf("%dx%d", s, s), "apps", "datapipe.png")
+			p := filepath.Join(home, "icons", "hicolor", fmt.Sprintf("%dx%d", s, s), "apps", "pipenode.png")
 			os.Remove(p)
 		}
-		os.Remove(filepath.Join(home, "icons", "hicolor", "scalable", "apps", "datapipe.svg"))
+		os.Remove(filepath.Join(home, "icons", "hicolor", "scalable", "apps", "pipenode.svg"))
 		refreshDesktop(home)
 		return touched, nil
 	case system:
@@ -148,12 +173,12 @@ func installDesktopEntry(exe string) ([]string, error) {
 		return nil
 	}
 	for _, s := range iconSizes {
-		p := filepath.Join(home, "icons", "hicolor", fmt.Sprintf("%dx%d", s, s), "apps", "datapipe.png")
-		if err := write(p, iconFile(fmt.Sprintf("datapipe-%d.png", s))); err != nil {
+		p := filepath.Join(home, "icons", "hicolor", fmt.Sprintf("%dx%d", s, s), "apps", "pipenode.png")
+		if err := write(p, iconFile(fmt.Sprintf("pipenode-%d.png", s))); err != nil {
 			return touched, err
 		}
 	}
-	if err := write(filepath.Join(home, "icons", "hicolor", "scalable", "apps", "datapipe.svg"), iconFile("datapipe.svg")); err != nil {
+	if err := write(filepath.Join(home, "icons", "hicolor", "scalable", "apps", "pipenode.svg"), iconFile("pipenode.svg")); err != nil {
 		return touched, err
 	}
 	if err := write(userEntry, []byte(desktopEntry(exe))); err != nil {

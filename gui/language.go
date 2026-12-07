@@ -1,6 +1,6 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Lingua dell'interfaccia: automatica (dal sistema), italiano o inglese.
 package gui
@@ -12,13 +12,13 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 const prefLang = "lingua"
 
 // applyLangPref applica la lingua scelta nelle preferenze (vuota = sistema).
-// DATAPIPE_LANG, se impostata, ha la precedenza.
+// PNS_LANG, se impostata, ha la precedenza.
 func applyLangPref(fa fyne.App) {
 	if i18n.Normalize(envLang()) != "" {
 		return
@@ -52,4 +52,4 @@ func (a *App) languageSetting(box *fyne.Container) {
 	box.Add(field(i18n.T("gui.lang.label"), sel, note))
 }
 
-func envLang() string { return os.Getenv("DATAPIPE_LANG") }
+func envLang() string { return os.Getenv("PNS_LANG") }

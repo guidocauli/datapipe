@@ -1,4 +1,4 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Porte logiche sui flussi: i record (righe) degli ingressi si confrontano
 // per chiave — la riga intera, alcuni campi o la parte trovata da una
@@ -25,7 +25,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 // fieldRange è un intervallo di campi (B = -1: fino all'ultimo).

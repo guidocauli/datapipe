@@ -1,8 +1,8 @@
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Editor web: "Apri esempio…". GET /api/examples elenca gli esempi
 // incorporati nella lingua dell'interfaccia; POST /api/examples/open li copia
-// nella cartella dell'utente (~/DataPipe/examples, i file già presenti
+// nella cartella dell'utente (~/PipeNodeStudio/examples, i file già presenti
 // restano salvo restore) e restituisce la pipeline copiata.
 
 package main
@@ -12,9 +12,9 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/guidocauli/datapipe/engine"
-	"github.com/guidocauli/datapipe/examples"
-	"github.com/guidocauli/datapipe/i18n"
+	"github.com/guidocauli/pipenode-studio/engine"
+	"github.com/guidocauli/pipenode-studio/examples"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 func (s *server) handleExamples(w http.ResponseWriter, r *http.Request) {

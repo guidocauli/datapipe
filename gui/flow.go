@@ -1,6 +1,6 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // flowLayout dispone gli oggetti in riga e va a capo quando lo spazio finisce,
 // così una fila di etichette non esce mai dai bordi.

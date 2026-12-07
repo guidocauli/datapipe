@@ -1,6 +1,6 @@
 //go:build !nogui
 
-// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+// PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 //
 // Tooltip: pulsanti e caselle con etichette brevi e la descrizione nel
 // suggerimento; icona informativa per le spiegazioni dei campi.
