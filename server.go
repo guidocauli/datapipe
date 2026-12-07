@@ -184,7 +184,29 @@ func (s *server) handleRun(w http.ResponseWriter, r *http.Request) {
 			opt.Checkpoint, opt.Resume = c, req.Resume
 		}
 	}
-	_, err := engine.Run(ctx, req.Pipeline, opt, func(res engine.Result) { emit(res) })
+	ptimeout := 10.0
+	if req.Pipeline.Settings != nil && req.Pipeline.Settings.Timeout > 0 {
+		ptimeout = req.Pipeline.Settings.Timeout
+	}
+	nodes := map[string]*engine.Node{}
+	for _, n := range req.Pipeline.Nodes {
+		nodes[n.ID] = n
+	}
+	_, err := engine.Run(ctx, req.Pipeline, opt, func(res engine.Result) {
+		if res.Status != engine.StError && res.Status != engine.StBlocked {
+			emit(res)
+			return
+		}
+		// errore: con la spiegazione e le correzioni proposte
+		stderr := ""
+		if res.Err != nil {
+			stderr = res.Err.Text
+		}
+		emit(struct {
+			engine.Result
+			Hints []engine.Hint `json:"hints,omitempty"`
+		}{res, engine.Explain(nodes[res.Node], res, stderr, ptimeout)})
+	})
 	done := map[string]interface{}{"done": true, "ms": time.Since(t0).Milliseconds(), "mode": mode,
 		"cache_hits": s.cache.Hits() - hits0}
 	if path != "" {

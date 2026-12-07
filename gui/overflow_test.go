@@ -192,6 +192,20 @@ func TestNoTextOverflow(t *testing.T) {
 					a.win.Canvas().Overlays().Remove(ov)
 				}
 			}
+			// Tutorial: ogni passo, con il pannello sopra il canvas.
+			p0, path0 := a.p, a.path
+			a.dirty = false
+			a.startTutorial()
+			for i := range tutSteps() {
+				a.tut.step = i
+				a.tutorialShow()
+				checkOverflow(t, a, "", bad)
+			}
+			snap(t, a, fmt.Sprintf("tutorial-%s-%.0f.png", lang, sz.Width))
+			a.stopTutorial()
+			a.load(p0, path0)
+			a.run(engine.ModeSample)
+			waitRun(t, a)
 			// Manuale.
 			a.showManual()
 			mw := a.manualWin

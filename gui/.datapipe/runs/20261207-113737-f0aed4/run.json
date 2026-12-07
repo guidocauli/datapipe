@@ -1,0 +1,63 @@
+{
+  "id": "20261207-113737-f0aed4",
+  "pipeline": "",
+  "file_sha256": "03615f19aa8e4585d6f2574a055a9cbedfd75704e32de04e0673dd49b2ddcff8",
+  "mode": "full",
+  "start": "2026-12-07T11:37:37.571494799+01:00",
+  "end": "2026-12-07T11:37:37.574228648+01:00",
+  "host": "vm",
+  "user": "root",
+  "os": "linux/amd64",
+  "datapipe": "test",
+  "vars": {
+    "pattern": "ERROR"
+  },
+  "ok": true,
+  "nodes": [
+    {
+      "id": "in1",
+      "name": "Input",
+      "type": "input",
+      "status": "ok",
+      "exit_code": 0,
+      "ms": 0.004,
+      "outputs": {
+        "out": {
+          "sha256": "54c9883356bead67708c6a1585d4ebedff939cc4fac8892928f0d291ec2a5728",
+          "size": 34,
+          "saved": "outputs/in1.out"
+        }
+      },
+      "start_ms": 0.042,
+      "cores": 1
+    },
+    {
+      "id": "cmd1",
+      "name": "Comando",
+      "type": "command",
+      "status": "ok",
+      "exit_code": 0,
+      "ms": 2.279,
+      "command": "grep {var:pattern}",
+      "tool": "/usr/bin/grep",
+      "tool_version": "grep (GNU grep) 3.11",
+      "outputs": {
+        "err": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0
+        },
+        "out": {
+          "sha256": "a31080408e8a05fdac3dd5c7f1a7f963433d166baf9a5fb28eb293c4ef961b98",
+          "size": 23,
+          "saved": "outputs/cmd1.out"
+        }
+      },
+      "inputs": {
+        "in": "in1.out"
+      },
+      "start_ms": 0.35,
+      "cpu_ms": 1.531,
+      "cores": 1
+    }
+  ]
+}

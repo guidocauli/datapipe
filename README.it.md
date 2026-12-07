@@ -74,6 +74,12 @@ datapipe serve file.pipe.yaml              # editor nel browser (anche da remoto
 - **Confronto visivo** tra versioni (file salvato, commit git, altro file), con i nodi cambiati evidenziati nel canvas; `datapipe diff` funziona anche come driver di diff di git.
 - **Git**: storia del file della pipeline, ripristino di una revisione, commit con gli ambienti conda dei nodi.
 
+**Facilità d'uso**
+- **Tutorial interattivo** (Maiusc+F1), proposto al primo avvio.
+- **Messaggi d'errore guidati**: la causa probabile di un errore e, quando possibile, la correzione con un clic.
+- Salvataggio automatico con **recupero** di tutte le pipeline non salvate dopo un crash, anche nell'editor nel browser.
+- **Accessibilità**: dimensione dell'interfaccia, alto contrasto, uso del canvas da tastiera, nodi collegati dall'ispettore senza trascinare, etichette per i lettori di schermo nell'editor nel browser.
+
 ## Riga di comando
 
 ```sh

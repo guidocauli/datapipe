@@ -1,0 +1,91 @@
+{
+  "id": "20261207-112716-67ee24",
+  "pipeline": "",
+  "file_sha256": "dfa9be8c91abb08f8e088d5fba62a0d761a8e3d96aad8a16d608f2e93f3b1224",
+  "mode": "full",
+  "start": "2026-12-07T11:27:16.911198047+01:00",
+  "end": "2026-12-07T11:27:16.911442743+01:00",
+  "host": "vm",
+  "user": "root",
+  "os": "linux/amd64",
+  "datapipe": "test",
+  "ok": false,
+  "nodes": [
+    {
+      "id": "each1",
+      "name": "Per ogni",
+      "type": "foreach",
+      "status": "ok",
+      "message": "0 elementi",
+      "exit_code": 0,
+      "ms": 0.004,
+      "command": "per ogni riga: echo '{index}: {item}'",
+      "outputs": {
+        "err": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0
+        },
+        "out": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0,
+          "saved": "outputs/each1.out"
+        }
+      },
+      "start_ms": 0.107,
+      "cores": 2
+    },
+    {
+      "id": "sub1",
+      "name": "Sotto-pipeline",
+      "type": "subpipeline",
+      "status": "error",
+      "message": "nessuna pipeline indicata",
+      "exit_code": -1,
+      "ms": 0,
+      "command": "sotto-pipeline ",
+      "inputs": {
+        "in": "each1.out"
+      },
+      "start_ms": 0.144
+    },
+    {
+      "id": "merge1",
+      "name": "Unione",
+      "type": "merge",
+      "status": "blocked",
+      "message": "bloccato: non è riuscito Sotto-pipeline",
+      "exit_code": 0,
+      "ms": 0,
+      "inputs": {
+        "in1": "sub1.out"
+      }
+    },
+    {
+      "id": "gate1",
+      "name": "Porta logica",
+      "type": "logic",
+      "status": "blocked",
+      "message": "bloccato: non è riuscito Sotto-pipeline",
+      "exit_code": 0,
+      "ms": 0,
+      "inputs": {
+        "in1": "merge1.out"
+      }
+    },
+    {
+      "id": "sub2",
+      "name": "Modulo",
+      "type": "subpipeline",
+      "status": "blocked",
+      "message": "bloccato: non è riuscito Sotto-pipeline",
+      "exit_code": 0,
+      "ms": 0,
+      "command": "sotto-pipeline module:filtro@^1.0",
+      "tool": "/tmp/datapipe-guitest-3087657227/modules/filtro/1.1.0/module.pipe.yaml",
+      "tool_version": "1.1.0",
+      "inputs": {
+        "in": "gate1.out"
+      }
+    }
+  ]
+}

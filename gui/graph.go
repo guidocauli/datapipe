@@ -484,13 +484,34 @@ func (g *GraphView) fit() {
 }
 
 // Focusable: serve per ricevere Canc.
-func (g *GraphView) FocusGained()     {}
-func (g *GraphView) FocusLost()       {}
-func (g *GraphView) TypedRune(r rune) {}
+func (g *GraphView) FocusGained() {}
+func (g *GraphView) FocusLost()   {}
+func (g *GraphView) TypedRune(r rune) {
+	switch r {
+	case '+', '=':
+		g.zoomCenter(1.2)
+	case '-':
+		g.zoomCenter(1 / 1.2)
+	case '0':
+		g.fit()
+	}
+}
 func (g *GraphView) TypedKey(ev *fyne.KeyEvent) {
 	switch ev.Name {
 	case fyne.KeyDelete, fyne.KeyBackspace:
 		g.a.deleteSelection()
+	case fyne.KeyUp:
+		g.a.moveSelection(0, -10)
+	case fyne.KeyDown:
+		g.a.moveSelection(0, 10)
+	case fyne.KeyLeft:
+		g.a.moveSelection(-10, 0)
+	case fyne.KeyRight:
+		g.a.moveSelection(10, 0)
+	case fyne.KeyPageDown:
+		g.a.cycleNode(1)
+	case fyne.KeyPageUp:
+		g.a.cycleNode(-1)
 	case fyne.KeyEscape:
 		if g.a.diffMarks != nil {
 			g.a.diffMarks = nil

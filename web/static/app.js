@@ -48,6 +48,7 @@ const ICONS = {
   zoom_out: 'M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zM7 9h5v1H7z',
   resume: 'M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z',
   profile: 'M4 22H2V2h2v20zM22 7H6v3h16V7zm-6 7H6v3h10v-3z',
+  tutorial: 'M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z',
   fit: 'M17 4h3c1.1 0 2 .9 2 2v2h-2V6h-3V4zM4 8V6h3V4H4c-1.1 0-2 .9-2 2v2h2zm16 8v2h-3v2h3c1.1 0 2-.9 2-2v-2h-2zM7 18H4v-2H2v2c0 1.1.9 2 2 2h3v-2zM18 8H6v8h12V8z',
 };
 
@@ -451,6 +452,8 @@ function renderNodes() {
       class: `node st-${st || 'none'}` + (S.sel && S.sel.kind === 'node' && S.sel.id === n.id ? ' sel' : '') + (S.stale.has(n.id) ? ' stale' : '') +
         (S.diffMarks && S.diffMarks[n.id] ? ' diff-' + S.diffMarks[n.id] : ''),
       'data-diff': S.diffMarks && S.diffMarks[n.id] ? t('gui.diff.mark.' + S.diffMarks[n.id]) : null,
+      tabindex: '0', role: 'button', 'aria-pressed': String(!!(S.sel && S.sel.kind === 'node' && S.sel.id === n.id)),
+      'aria-label': tt.name + ': ' + (n.label || tt.name) + (stText ? ' — ' + stText : '') + '. ' + summary(n),
       'data-id': n.id, style: `left:${n.pos[0]}px; top:${n.pos[1]}px`,
     },
     el('div', { class: 'head', style: `border-left: 3px solid ${tt.color}` },
@@ -463,6 +466,11 @@ function renderNodes() {
     box.append(div);
   }
   $('#hint').classList.toggle('hidden', S.p.nodes.length > 0);
+  // da tastiera il focus resta sul nodo anche quando i nodi si ridisegnano
+  if (S.kbFocus) {
+    const e = box.querySelector('[data-id="' + CSS.escape(S.kbFocus) + '"]');
+    if (e && document.activeElement !== e) e.focus({ preventScroll: true });
+  }
 }
 
 function renderEdges() {
@@ -833,6 +841,8 @@ function renderInspector() {
         t('gui.output.dest_help')));
       break;
   }
+  const conn = connectSelect(n);
+  if (conn) box.append(conn);
   if (n.type !== 'output') {
     box.append(el('div', { style: 'margin-top:18px' },
       el('button', { text: '▶ ' + t('gui.run.until_button'), title: t('gui.run.until_tip'), onclick: () => runUntil(n) })));
@@ -926,6 +936,7 @@ function renderPreview() {
   const chips = $('#pv-chips');
   const body = $('#pv-body');
   chips.textContent = '';
+  $('#pv-hints').textContent = '';
   body.classList.remove('wrap');
   document.querySelectorAll('#pv-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === S.tab));
   if (!n) {
@@ -954,6 +965,7 @@ function renderPreview() {
   if (r.status !== 'running' && r.ms !== undefined) chip(r.ms.toFixed(r.ms < 10 ? 1 : 0) + ' ms');
   if (r.out) chip(fmtSize(r.out.size) + ' · ' + r.out.lines + t('web.lines_suffix'));
   if (S.stale.has(n.id)) chip(t('gui.chip.updating'), 'run');
+  showHints(n, r);
 
   if (S.tab === 'info') {
     body.classList.add('wrap');
@@ -1246,6 +1258,7 @@ function connect(from, to) {
 function setupCanvas() {
   const canvas = $('#canvas');
   canvas.addEventListener('mousedown', (ev) => {
+    S.kbFocus = null;
     if (ev.button !== 0) return;
     // I nodi non prendono il focus: si toglie dai campi, così Canc agisce sul canvas.
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
@@ -1354,19 +1367,25 @@ function setupCanvas() {
 function modal(title, content, buttons) {
   return new Promise((resolve) => {
     const root = $('#modal-root');
-    const close = (v) => { root.textContent = ''; document.removeEventListener('keydown', onKey, true); resolve(v); };
+    const prev = document.activeElement;
+    const close = (v) => {
+      root.textContent = '';
+      document.removeEventListener('keydown', onKey, true);
+      if (prev && prev.isConnected && prev.focus) prev.focus({ preventScroll: true });
+      resolve(v);
+    };
     const onKey = (ev) => {
       if (ev.key === 'Escape') { ev.stopPropagation(); close(null); }
       if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { ev.preventDefault(); const def = buttons.find((b) => b.primary); if (def) close(def.value()); }
     };
     document.addEventListener('keydown', onKey, true);
     const back = el('div', { class: 'modal-back', onmousedown: (ev) => { if (ev.target === back) close(null); } },
-      el('div', { class: 'modal', role: 'dialog' },
-        el('h4', { text: title }),
+      el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'modal-title' },
+        el('h4', { id: 'modal-title', text: title }),
         el('div', { class: 'mb' }, content),
         el('div', { class: 'mf' }, buttons.map((b) => el('button', { class: b.primary ? 'primary' : '', text: b.text, onclick: () => close(b.value()) })))));
     root.append(back);
-    const f = back.querySelector('input, textarea');
+    const f = back.querySelector('input, textarea') || back.querySelector('.mf button.primary') || back.querySelector('button');
     if (f) { f.focus(); if (f.select) f.select(); }
   });
 }
@@ -1459,10 +1478,12 @@ async function savePipeline(as) {
   try {
     const res = await apiJSON('/api/save', { path, pipeline: payload() });
     const dirChanged = res.dir !== S.p.dir;
+    clearRecoveryWeb(S.path);
     S.path = res.path;
     S.p.dir = res.dir;
     checkResume();
     S.dirty = false;
+    clearRecoveryWeb(S.path);
     updateTitle();
     renderInspector();
     setStatus(t('gui.status.saved_in') + res.path);
@@ -1631,6 +1652,7 @@ function setupUI() {
   $('#btn-profile').onclick = profileDialog;
   $('#btn-export').onclick = exportDialog;
   $('#btn-manual').onclick = () => window.open('/manual?lang=' + I18N.lang, '_blank', 'noopener');
+  $('#btn-tutorial').onclick = startTutorial;
   $('#btn-check').onclick = checkPipeline;
   $('#btn-addvar').onclick = addVar;
   $('#live').onchange = (ev) => {
@@ -1640,6 +1662,8 @@ function setupUI() {
   document.querySelectorAll('#pv-tabs button').forEach((b) => { b.onclick = () => { S.tab = b.dataset.tab; renderPreview(); }; });
 
   document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'F1' && ev.shiftKey) { ev.preventDefault(); startTutorial(); return; }
+    if (keyboardCanvas(ev)) return;
     if ($('#modal-root').childElementCount) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); savePipeline(false); return; }
@@ -1685,6 +1709,10 @@ async function init() {
   } catch (e) {
     setStatus(t('web.init.unreachable'), 'bad');
   }
+  await offerRecoveryWeb();
+  offerTutorialWeb();
+  setInterval(autosaveWeb, 5000);
+  window.addEventListener('pagehide', autosaveWeb);
 }
 
 init();
@@ -1964,4 +1992,259 @@ async function gitDialogWeb() {
       setStatus(t('cli.git.committed') + ' ' + r.hash);
     } catch (e) { alertModal(t('gui.git.commit'), e.message); }
   }
+}
+
+// Spiegazione dell'errore di un nodo e correzioni con un clic (engine/hints.go).
+function showHints(n, r) {
+  const box = $('#pv-hints');
+  if (!r.hints || !r.hints.length) return;
+  for (const h of r.hints) {
+    const row = el('div', { class: 'errhint' }, el('span', { text: '💡 ' + h.text }));
+    if (h.fix) {
+      row.append(el('button', { class: 'primary', text: h.label, onclick: () => {
+        if (applyFix(n, h.fix, h.arg)) { renderInspector(); onEdit(n); setStatus(h.label + ': ' + (n.label || n.id)); }
+      } }));
+    }
+    box.append(row);
+  }
+}
+
+function applyFix(n, fix, arg) {
+  switch (fix) {
+    case 'ok_code': {
+      const c = Number(arg);
+      n.ok_codes = n.ok_codes && n.ok_codes.length ? n.ok_codes : [0];
+      if (!n.ok_codes.includes(c)) n.ok_codes.push(c);
+      return true;
+    }
+    case 'timeout': n.timeout = Number(arg); return true;
+    case 'mem_limit': n.mem_limit = Number(arg); return true;
+    case 'script_lf': n.code = (n.code || '').replace(/\r\n/g, '\n'); return true;
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------- copia di recupero
+
+// Le modifiche non salvate si copiano ogni 5 secondi nella memoria del browser:
+// se la scheda si chiude o il server si ferma, al prossimo avvio si recuperano.
+const RECOVERY = 'datapipe.recovery.';
+
+function recoveryKey(path) { return RECOVERY + (path || 'untitled'); }
+
+function autosaveWeb() {
+  if (!S.dirty || !S.p) return;
+  const p = payload();
+  for (const v of p.vars || []) if (v.secret) v.value = ''; // i segreti non si salvano
+  try { localStorage.setItem(recoveryKey(S.path), JSON.stringify({ path: S.path, saved: Date.now(), pipeline: p })); } catch (e) { /* memoria del browser non disponibile */ }
+}
+
+function clearRecoveryWeb(path) {
+  try { localStorage.removeItem(recoveryKey(path)); } catch (e) { /* memoria del browser non disponibile */ }
+}
+
+async function offerRecoveryWeb() {
+  let items = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k.startsWith(RECOVERY)) continue;
+      try { const v = JSON.parse(localStorage.getItem(k)); if (v && v.pipeline) items.push({ key: k, ...v }); } catch (e) { localStorage.removeItem(k); }
+    }
+  } catch (e) { return; }
+  if (!items.length) return;
+  items.sort((a, b) => b.saved - a.saved);
+  const fmt = (ms) => new Date(ms).toLocaleString();
+  const list = el('select', { size: Math.min(8, items.length + 1), style: 'width:100%' },
+    items.map((it, i) => el('option', { value: String(i), text: fmt(it.saved) + '  ·  ' + (it.path || t('gui.recovery.never_saved')) })));
+  list.value = '0';
+  const v = await modal(t('gui.recovery.title'), [el('p', { text: t('gui.recovery.intro') }), list], [
+    { text: t('gui.recovery.discard_all'), value: () => 'all' },
+    { text: t('gui.recovery.discard'), value: () => 'one' },
+    { text: t('common.cancel'), value: () => null },
+    { text: t('gui.recovery.recover'), primary: true, value: () => 'recover' },
+  ]);
+  const it = items[Number(list.value) || 0];
+  if (v === 'all') { for (const x of items) localStorage.removeItem(x.key); return; }
+  if (v === 'one') { localStorage.removeItem(it.key); return offerRecoveryWeb(); }
+  if (v !== 'recover') return;
+  if (S.dirty && !(await confirmModal(t('gui.recovery.title'), [el('p', { text: t('gui.unsaved.lost') })]))) return;
+  localStorage.removeItem(it.key);
+  loadPipeline(it.pipeline, it.path);
+  S.trusted = false;
+  $('#live').checked = false;
+  markDirty();
+  autosaveWeb();
+  setStatus(t('gui.status.recovered'));
+}
+
+// ---------------------------------------------------------------- tutorial interattivo
+
+// Gli stessi passi dell'interfaccia nativa (gui/tutorial.go): il passo si
+// completa da solo; la zona da usare ha una cornice ambra.
+const TUT = {
+  step: 0, timer: null, card: null,
+  zones: {
+    palette: () => $('#palette').parentElement, canvas: () => $('#canvas'), inspector: () => $('#inspector'),
+    preview: () => $('#preview'), vars: () => $('#vars').parentElement, run: () => $('#btn-run'), save: () => $('#btn-save'),
+  },
+};
+
+function tutFirst(type) { return S.p.nodes.find((n) => n.type === type); }
+
+const TUT_STEPS = [
+  { key: 'welcome', zone: 'canvas' },
+  { key: 'input', zone: 'palette', done: () => !!tutFirst('input') },
+  { key: 'text', zone: 'inspector', done: () => { const n = tutFirst('input'); return !!n && n.source === 'text' && (n.text || '').trim().includes('\n'); } },
+  { key: 'command', zone: 'palette', done: () => {
+    const i = tutFirst('input'), c = tutFirst('command');
+    return !!i && !!c && S.p.edges.some((e) => e.from.startsWith(i.id + '.') && e.to.startsWith(c.id + '.'));
+  } },
+  { key: 'grep', zone: 'inspector', done: () => { const c = tutFirst('command'); return !!c && /(^|[\\/])grep(\.exe)?$/.test(c.program || '') && (c.args || []).length > 0; } },
+  { key: 'preview', zone: 'preview', done: () => { const c = tutFirst('command'); const r = c && S.results[c.id]; return !!r && r.status === 'ok' && r.out && r.out.size > 0; } },
+  { key: 'variable', zone: 'vars', done: () => { const c = tutFirst('command'); return !!c && S.p.vars.length > 0 && (c.args || []).join(' ').includes('{var:'); } },
+  { key: 'run', zone: 'run', done: () => { const c = tutFirst('command'); const r = c && S.results[c.id]; return !!r && r.mode === 'full' && r.status === 'ok'; } },
+  { key: 'save', zone: 'save', done: () => !!S.path && !S.dirty },
+  { key: 'end', zone: '' },
+];
+
+async function startTutorial() {
+  if (S.dirty && !(await confirmModal(t('gui.tutorial.title'), [el('p', { text: t('gui.tutorial.unsaved') })]))) return;
+  const p = emptyPipeline();
+  p.nodes = []; p.edges = [];
+  p.dir = S.cwd;
+  loadPipeline(p, '');
+  S.trusted = true;
+  $('#live').checked = true;
+  TUT.step = 0;
+  if (!TUT.card) {
+    TUT.card = el('div', { class: 'tutcard', role: 'dialog', 'aria-live': 'polite', onmousedown: (ev) => ev.stopPropagation(), onwheel: (ev) => ev.stopPropagation() });
+    $('#canvas').append(TUT.card);
+  }
+  TUT.card.hidden = false;
+  clearInterval(TUT.timer);
+  TUT.timer = setInterval(tutCheck, 400);
+  tutShow();
+}
+
+function stopTutorial() {
+  clearInterval(TUT.timer);
+  if (TUT.card) TUT.card.hidden = true;
+  document.querySelectorAll('.tut-zone').forEach((e) => e.classList.remove('tut-zone'));
+}
+
+function tutGo(d) {
+  TUT.step += d;
+  if (TUT.step >= TUT_STEPS.length) { stopTutorial(); return; }
+  if (TUT.step < 0) TUT.step = 0;
+  tutShow();
+}
+
+function tutShow() {
+  const s = TUT_STEPS[TUT.step];
+  document.querySelectorAll('.tut-zone').forEach((e) => e.classList.remove('tut-zone'));
+  if (s.zone) TUT.zones[s.zone]().classList.add('tut-zone');
+  const last = TUT.step === TUT_STEPS.length - 1;
+  TUT.card.textContent = '';
+  TUT.card.append(
+    el('div', { class: 'tuthead' }, el('b', { text: t('tut.' + s.key + '.title') }),
+      el('span', { class: 'tutcount', text: t('gui.tutorial.count').replace('%d', TUT.step + 1).replace('%d', TUT_STEPS.length) }),
+      el('button', { class: 'mini', text: t('gui.tutorial.exit'), onclick: stopTutorial })),
+    el('p', { text: t('tut.' + s.key + '.text') }),
+    el('div', { class: 'tutbtns' },
+      el('button', { text: t('gui.tutorial.back'), disabled: TUT.step === 0, onclick: () => tutGo(-1) }),
+      el('button', { id: 'tut-next', text: last ? t('gui.tutorial.finish') : t('gui.tutorial.next'), onclick: () => tutGo(1) })));
+  tutCheck();
+}
+
+function tutCheck() {
+  if (!TUT.card || TUT.card.hidden) return;
+  const s = TUT_STEPS[TUT.step];
+  const b = $('#tut-next');
+  if (!b) return;
+  const done = !s.done || s.done();
+  b.disabled = !done;
+  b.classList.toggle('primary', done);
+  if (done && s.done && !b.textContent.startsWith('✓')) b.textContent = '✓ ' + t('gui.tutorial.next');
+}
+
+async function offerTutorialWeb() {
+  try {
+    if (localStorage.getItem('datapipe.tutorial.offered')) return;
+    localStorage.setItem('datapipe.tutorial.offered', '1');
+  } catch (e) { return; }
+  if (S.path) return; // si è aperta una pipeline: niente proposta
+  if (await confirmModal(t('gui.tutorial.title'), [el('p', { text: t('gui.tutorial.offer') })])) startTutorial();
+}
+
+// ---------------------------------------------------------------- accessibilità
+
+// keyboardCanvas: i nodi si usano da tastiera. Tab li raggiunge; Invio o
+// spazio seleziona; le frecce spostano il nodo (Maiusc: di più); Pagina
+// giù/su passa al nodo successivo o precedente.
+function keyboardCanvas(ev) {
+  const a = document.activeElement;
+  const typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable);
+  if (typing || $('#modal-root').childElementCount) return false;
+  const onNode = a && a.classList && a.classList.contains('node') ? a.dataset.id : null;
+  if (!ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+    const z = { '+': () => zoomCenter(1.2), '=': () => zoomCenter(1.2), '-': () => zoomCenter(1 / 1.2), '0': fitView }[ev.key];
+    if (z) { ev.preventDefault(); z(); return true; }
+  }
+  if (ev.key === 'PageDown' || ev.key === 'PageUp') {
+    const ns = [...S.p.nodes].sort((x, y) => x.pos[0] - y.pos[0] || x.pos[1] - y.pos[1]);
+    if (!ns.length) return false;
+    const cur = S.sel && S.sel.kind === 'node' ? ns.findIndex((n) => n.id === S.sel.id) : -1;
+    const d = ev.key === 'PageDown' ? 1 : -1;
+    const i = cur < 0 ? (d > 0 ? 0 : ns.length - 1) : (cur + d + ns.length) % ns.length;
+    ev.preventDefault();
+    S.kbFocus = ns[i].id;
+    select({ kind: 'node', id: ns[i].id });
+    setStatus(t('gui.access.selected', ns[i].label || TYPES[ns[i].type].name, TYPES[ns[i].type].name));
+    return true;
+  }
+  if (!onNode) return false;
+  if (ev.key === 'Enter' || ev.key === ' ') {
+    ev.preventDefault();
+    S.kbFocus = onNode;
+    select({ kind: 'node', id: onNode });
+    return true;
+  }
+  const step = ev.shiftKey ? 50 : 10;
+  const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
+  if (move) {
+    ev.preventDefault();
+    const n = nodeById(onNode);
+    n.pos = [n.pos[0] + move[0], n.pos[1] + move[1]];
+    S.kbFocus = onNode;
+    if (!(S.sel && S.sel.kind === 'node' && S.sel.id === onNode)) select({ kind: 'node', id: onNode });
+    else render();
+    markDirty();
+    return true;
+  }
+  return false;
+}
+
+// connectSelect: collega un'uscita del nodo a un ingresso libero di un altro
+// nodo, senza trascinare.
+function connectSelect(n) {
+  const outs = outPorts(n);
+  if (!outs.length) return null;
+  const taken = new Set(S.p.edges.map((e) => e.to));
+  const opts = [];
+  for (const m of S.p.nodes) {
+    if (m.id === n.id) continue;
+    for (const inp of inPorts(m)) {
+      if (taken.has(m.id + '.' + inp)) continue;
+      for (const out of outs) opts.push([n.id + '.' + out, m.id + '.' + inp, portLabel(out) + ' → ' + (m.label || TYPES[m.type].name) + ' · ' + portLabel(inp)]);
+    }
+  }
+  if (!opts.length) return null;
+  const sel = el('select', { onchange: (ev) => {
+    const o = opts[Number(ev.target.value)];
+    if (!o) return;
+    connect(o[0], o[1]);
+    renderInspector();
+  } }, el('option', { value: '', text: t('gui.access.connect_ph') }), opts.map((o, i) => el('option', { value: String(i), text: o[2] })));
+  return field(t('gui.access.connect'), sel, t('gui.access.connect_help'));
 }

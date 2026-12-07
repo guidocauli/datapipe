@@ -31,6 +31,7 @@ type preview struct {
 	tab   string
 	body  *widget.TextGrid
 	extra *fyne.Container // viste alternative (tabella, JSON…)
+	hints *fyne.Container // spiegazione dell'errore e correzioni
 	last  string
 }
 
@@ -52,7 +53,8 @@ func newPreview(a *App) *preview {
 	p.extra = container.NewStack(p.body)
 	// Titolo e schede su una riga (il titolo si accorcia), le etichette sotto,
 	// disposte su più righe se non stanno in una.
-	head := container.NewVBox(container.NewBorder(nil, nil, nil, tabBox, p.title), container.New(&padLayout{h: 8, v: 0}, p.chips))
+	p.hints = container.NewVBox()
+	head := container.NewVBox(container.NewBorder(nil, nil, nil, tabBox, p.title), container.New(&padLayout{h: 8, v: 0}, p.chips), p.hints)
 	p.head = head
 	bg := canvas.NewRectangle(colInput)
 	p.obj = container.NewBorder(container.NewVBox(head, widget.NewSeparator()), nil, nil, nil,
@@ -110,6 +112,7 @@ func (p *preview) update() {
 		b.Refresh()
 	}
 	p.chips.RemoveAll()
+	p.hints.RemoveAll()
 	p.showText()
 	n := a.selectedNode()
 	if n == nil {
@@ -197,6 +200,7 @@ func (p *preview) update() {
 	if a.stale[n.ID] {
 		p.chips.Add(chip(i18n.T("gui.chip.updating"), colRun))
 	}
+	p.showHints(n, r)
 	p.chips.Refresh()
 	p.head.Refresh()
 	// l'altezza delle etichette può cambiare: il bordo ridistribuisce lo spazio
@@ -259,4 +263,47 @@ func (p *preview) showText() {
 		p.extra.Objects = []fyne.CanvasObject{p.body}
 		p.extra.Refresh()
 	}
+}
+
+// showHints spiega l'errore del nodo e propone le correzioni con un clic.
+func (p *preview) showHints(n *engine.Node, r engine.Result) {
+	if r.Status != engine.StError && r.Status != engine.StBlocked {
+		return
+	}
+	stderr := ""
+	if r.Err != nil {
+		stderr = r.Err.Text
+	}
+	timeout := 10.0
+	if p.a.p.Settings != nil && p.a.p.Settings.Timeout > 0 {
+		timeout = p.a.p.Settings.Timeout
+	}
+	hs := engine.Explain(n, r, stderr, timeout)
+	if len(hs) == 0 {
+		return
+	}
+	box := container.NewVBox()
+	for _, h := range hs {
+		h := h
+		l := widget.NewLabel("💡 " + h.Text)
+		l.Wrapping = fyne.TextWrapWord
+		var row fyne.CanvasObject = l
+		if h.Fix != "" {
+			b := widget.NewButton(h.Label, func() {
+				if engine.ApplyFix(n, h.Fix, h.Arg) {
+					p.a.onEdit(true)
+					p.a.renderInspector()
+					p.a.setStatus(h.Label + ": " + nodeTitle(n))
+				}
+			})
+			b.Importance = widget.HighImportance
+			row = container.NewBorder(nil, nil, nil, container.NewVBox(b), l)
+		}
+		box.Add(row)
+	}
+	bg := canvas.NewRectangle(colPanel2)
+	bg.CornerRadius = 8
+	bg.StrokeColor = colWarn
+	bg.StrokeWidth = 1
+	p.hints.Add(container.NewPadded(container.NewStack(bg, container.NewPadded(box))))
 }

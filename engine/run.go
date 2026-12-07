@@ -77,9 +77,11 @@ type Result struct {
 	Sample   bool            `json:"sample,omitempty"`
 	Partial  bool            `json:"partial,omitempty"`
 	Active   map[string]bool `json:"active,omitempty"`
-	Resumed  bool            `json:"resumed,omitempty"` // ripreso da un run interrotto
-	Queued   bool            `json:"queued,omitempty"`  // job del cluster in coda
-	Job      string          `json:"job,omitempty"`     // job del cluster ("slurm 1234")
+	Resumed  bool            `json:"resumed,omitempty"`   // ripreso da un run interrotto
+	Queued   bool            `json:"queued,omitempty"`    // job del cluster in coda
+	Job      string          `json:"job,omitempty"`       // job del cluster ("slurm 1234")
+	TimedOut bool            `json:"timed_out,omitempty"` // fermato per il timeout
+	MemLimit bool            `json:"mem_limit,omitempty"` // fermato per il limite di memoria
 
 	// Profilo: inizio rispetto al run (ms), tempo di CPU dei processi (ms),
 	// picco di memoria residente (byte) e core concessi.
@@ -1048,8 +1050,10 @@ func (r *Runner) execProcess(ctx context.Context, n *Node, ins []inPkt, sample b
 	switch {
 	case pr.err != nil:
 		res.Status, res.Message, res.ExitCode = StError, pr.err.Error(), -1
+		res.MemLimit = errors.Is(pr.err, ErrMemLimit)
 	case pr.timedOut:
 		res.Status, res.Message = StError, fmt.Sprintf(i18n.T("eng.msg.timeout"), r.timeout(n))
+		res.TimedOut = true
 	case !n.okCode(pr.code):
 		res.Status, res.Message = StError, fmt.Sprintf(i18n.T("eng.msg.exit_code"), pr.code)
 	default:

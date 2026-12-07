@@ -23,6 +23,10 @@ All notable changes to DataPipe are listed here, newest first. The format follow
 - **Format versions with migrations**: files are saved with the lowest format version that describes them (1 or 2), so older DataPipe versions refuse files using newer features instead of silently dropping them; `datapipe check` reports unknown fields with their line number.
 - Continuous integration (lint, `go vet` for Linux/Windows/macOS, race-detector tests, GUI tests, CWL runs with cwltool) and weekly fuzzing of the file format, the argument parser, the one-liner import, version constraints and logic gates.
 - `CONTRIBUTING.md`, this changelog and the documentation site.
+- **Guided error messages**: when a node fails, the preview explains the probable cause (no match for grep, missing program, Python module or R package, permissions, timeout, memory, Windows line endings, SSH, container images, conda…) and offers a one-click fix where possible; the same in the browser editor and in `datapipe run`.
+- **Interactive tutorial** (native interface and browser editor): builds, tries, runs and saves a pipeline step by step, with the area to use highlighted; offered on the first start, then Shift+F1.
+- **Recovery** lists every pipeline left unsaved after a crash, warns when the file on disk is newer and can compare the two; the browser editor also keeps a copy of unsaved changes and offers to restore it.
+- **Accessibility**: interface size and high contrast, keyboard navigation of the canvas (Page Down/Up, arrows, + − 0), **Connect to** in the inspector to link nodes without dragging; in the browser editor focusable nodes with screen-reader labels, announced status, focus kept in dialogs, system contrast and reduced-motion preferences.
 
 ### Changed
 - DataPipe is now free software under the **GNU Affero General Public License v3.0 or later** (`LICENSE`, also installed by the packages).

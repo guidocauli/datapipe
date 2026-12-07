@@ -45,6 +45,8 @@ Per compilare DataPipe dai sorgenti servono Go, gcc e le librerie di sviluppo el
 
 ## Primi passi
 
+Il modo più rapido per imparare è il **tutorial interattivo**: DataPipe lo propone al primo avvio, e si apre poi dal manuale (pulsante **Tutorial interattivo**), con Maiusc+F1 o, nell'editor nel browser, con il pulsante a forma di tocco. In una pipeline nuova guida a costruire, provare, eseguire e salvare una piccola pipeline; ogni passo si completa da solo quando fai quello che chiede, e la zona dell'interfaccia da usare ha una cornice ambra.
+
 1. Apri un esempio: **Apri** e scegli `examples/it/accessi-falliti.pipe.yaml` (nella cartella `examples/en` ci sono gli stessi esempi con nomi in inglese).
 2. DataPipe mostra i programmi che la pipeline lancia e chiede se fidarsi: scegli **Autorizza ed esegui**.
 3. Fai clic su un nodo: l'**Anteprima** in basso ne mostra l'output, l'**ispettore** a destra le impostazioni.
@@ -55,6 +57,8 @@ Per compilare DataPipe dai sorgenti servono Go, gcc e le librerie di sviluppo el
 Per costruire una pipeline nuova: **Nuova**, poi aggiungi i nodi dalla palette **Nodi** a sinistra e collegali trascinando da una porta di uscita (lato destro di un nodo) a una porta di ingresso (lato sinistro di un altro nodo).
 
 Per cominciare in fretta: **Importa** trasforma un comando di shell con pipe, come `cat auth.log | grep -i failed | sort | uniq -c`, in una catena di nodi.
+
+Le modifiche non salvate si copiano da sole ogni 20 secondi (nell'editor nel browser ogni 5 secondi, nella memoria del browser). Se DataPipe si chiude senza salvare, per un crash o uno spegnimento, al prossimo avvio la finestra **Recupero** elenca le pipeline da riaprire, con la data della copia; **Recupera e confronta** la riapre e la mette a confronto con il file su disco, utile se il file è stato modificato dopo. Una pipeline recuperata va autorizzata di nuovo prima di eseguirla.
 
 ## La finestra
 
@@ -143,6 +147,8 @@ L'**anteprima live** gira a ogni modifica, se **Live** è attivo:
 - ogni nodo ha un timeout (10 s per default).
 
 Il **run completo** (▶ Run completo, Ctrl+R) elabora l'input intero, esegue i nodi con effetti collaterali e scrive i file degli Output. **Stop** (Ctrl+.) lo interrompe. Se un nodo fallisce, **Vai all'errore** lo seleziona.
+
+Quando un nodo fallisce, l'anteprima spiega la **causa probabile** in un riquadro sopra l'output e, quando c'è, propone la **correzione** con un pulsante: per esempio grep che esce con 1 perché non trova righe (accetta il codice 1), un timeout o un limite di memoria troppo bassi, uno script con gli a capo di Windows. Riconosce anche programmi, moduli Python e pacchetti R mancanti, file inesistenti, permessi, errori di sintassi di awk, JSON non valido per jq, problemi di SSH, immagini dei container e ambienti conda. Le stesse spiegazioni compaiono nell'editor nel browser e, precedute da →, nell'output di `datapipe run`.
 
 **Esegui fino a qui**, nell'ispettore di ogni nodo tranne Output, fa il run completo solo di quel nodo e dei nodi da cui dipende: il resto della pipeline non gira e conserva i risultati che aveva. Non viene registrato nello storico. Dalla riga di comando: `datapipe run file.pipe.yaml --until id`, che scrive su stdout i dati del nodo.
 
@@ -801,8 +807,20 @@ Il rapporto (`results/fastq-qc-report.txt`) riunisce esito, statistiche e distri
 | Ctrl+F | Cerca un nodo |
 | Ctrl+R / Ctrl+. | Run completo / Stop |
 | F1 | Questo manuale |
+| Maiusc+F1 | Tutorial interattivo |
+| Pagina giù / Pagina su | Seleziona il nodo successivo o precedente (da sinistra a destra) |
+| Frecce | Spostano i nodi selezionati (nel browser con Maiusc di 50 px) |
+| + / − / 0 | Ingrandisce, riduce, adatta il canvas |
+| Esc | Toglie la selezione e l'evidenziazione del confronto |
 
 Su macOS si usa Cmd al posto di Ctrl.
+
+### Accessibilità
+
+- **Dimensione dell'interfaccia** (90–150%) e **Alto contrasto**, nelle impostazioni della pipeline sotto *Accessibilità*: valgono dal prossimo avvio; il canvas ha anche il suo zoom.
+- **Collega a**, nell'ispettore di ogni nodo con un'uscita, collega un'uscita a un ingresso libero di un altro nodo scegliendolo da un elenco: si costruisce una pipeline intera senza trascinare.
+- Nell'editor nel browser i nodi si raggiungono con Tab e si selezionano con Invio o spazio; per i lettori di schermo hanno un'etichetta con tipo, nome, stato e configurazione, e la barra di stato annuncia gli esiti dei run. Il browser applica le preferenze di sistema per il contrasto elevato e il movimento ridotto.
+- Lo stato dei nodi è sempre scritto anche a parole (*ok*, *errore*, *in attesa*…), non solo con il colore.
 
 ## Lingua
 
@@ -812,7 +830,7 @@ L'interfaccia segue la lingua del sistema: italiano su un sistema italiano, ingl
 
 - **"programma non trovato"**: il programma non è nel PATH. Indica il percorso completo, o verifica con **Controlla**.
 - **Un nodo è "parziale"**: richiede l'input completo e l'anteprima lavora su un campione. Il run completo dà il risultato reale.
-- **grep fallisce quando non trova niente**: aggiungi 1 ai codici accettati (`0, 1`).
+- **grep fallisce quando non trova niente**: aggiungi 1 ai codici accettati (`0, 1`); il pulsante **Accetta il codice 1** nell'anteprima lo fa per te.
 - **Dopo l'apertura di un file non gira niente**: la pipeline non è ancora autorizzata; attiva **Live**.
 - **Un nodo SSH fallisce con codice 255**: la connessione non è riuscita. Prova `ssh -o BatchMode=yes host true` in un terminale; serve l'autenticazione a chiave.
 - **L'output è tagliato**: nell'anteprima degli output grandi si conserva solo la parte iniziale; il run completo conserva tutto.

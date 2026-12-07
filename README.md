@@ -74,6 +74,12 @@ datapipe serve file.pipe.yaml              # editor in the browser (also remotel
 - **Visual diff** between versions (saved file, git commit, another file), with the changed nodes highlighted on the canvas; `datapipe diff` also works as a git diff driver.
 - **Git**: history of the pipeline file, restore of a revision, commit with the conda environments of the nodes.
 
+**Ease of use**
+- **Interactive tutorial** (Shift+F1), offered on the first start.
+- **Guided error messages**: the probable cause of a failure and, where possible, a one-click fix.
+- Autosave with **recovery** of every unsaved pipeline after a crash, also in the browser editor.
+- **Accessibility**: interface size, high contrast, keyboard use of the canvas, nodes connected from the inspector without dragging, screen-reader labels in the browser editor.
+
 ## Command line
 
 ```sh

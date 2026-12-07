@@ -261,7 +261,7 @@ func fmtSize(b int) string {
 
 func styledText(s string, size float32, col color.Color, st fyne.TextStyle) *canvas.Text {
 	t := canvas.NewText(s, col)
-	t.TextSize = size
+	t.TextSize = size * uiScale
 	t.TextStyle = st
 	return t
 }

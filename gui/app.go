@@ -21,6 +21,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/driver/desktop"
@@ -101,6 +102,9 @@ type App struct {
 	live      *ttwidget.Check
 	zoomLbl   *widget.Label
 	pv        *preview
+	tut       *tutorial                    // tutorial interattivo
+	graphArea *fyne.Container              // canvas con il pannello del tutorial
+	frames    map[string]*canvas.Rectangle // cornici del tutorial
 }
 
 // Run avvia l'interfaccia nativa; initial è un file .pipe.yaml opzionale.
@@ -131,6 +135,7 @@ func Run(version, initial string) error {
 		}()
 	} else {
 		a.scheduleRun(100 * time.Millisecond)
+		a.offerTutorial() // al primo avvio
 	}
 	// Su X11 la classe della finestra (WM_CLASS) è il titolo al momento della
 	// creazione: con "DataPipe" il menu delle applicazioni riconosce la finestra
@@ -152,7 +157,7 @@ func newApp(fa fyne.App, version string) *App {
 	a.app = fa
 	fa.SetIcon(AppIcon)
 	applyLangPref(fa)
-	a.app.Settings().SetTheme(darkTheme{})
+	a.applyAccessibility() // dimensione e contrasto, prima di costruire l'interfaccia
 	a.openDiskCache()
 	a.win = a.app.NewWindow("DataPipe")
 	a.win.Resize(fyne.NewSize(1480, 900))
@@ -212,11 +217,11 @@ func (a *App) build() {
 			title("DataPipe"),
 			iconButton(theme.DocumentCreateIcon(), "gui.toolbar.new", "gui.tip.new", a.newPipeline),
 			iconButton(theme.FolderOpenIcon(), "gui.toolbar.open", "gui.tip.open", a.openDialog),
-			iconButton(theme.DocumentSaveIcon(), "gui.toolbar.save", "gui.tip.save", func() { a.save(false) }),
+			a.frame(zSave, iconButton(theme.DocumentSaveIcon(), "gui.toolbar.save", "gui.tip.save", func() { a.save(false) })),
 			iconButton(iconSaveAs, "gui.toolbar.save_as", "gui.tip.save_as", func() { a.save(true) }),
 			a.undoBtn, a.redoBtn,
 			widget.NewSeparator(),
-			a.live, runBtn, a.resumeBtn, a.stopBtn, profBtn,
+			a.live, a.frame(zRun, runBtn), a.resumeBtn, a.stopBtn, profBtn,
 			widget.NewSeparator(),
 			iconButton(iconTerminal, "gui.toolbar.import", "gui.tip.import", a.importDialog),
 			iconButton(iconCheck, "gui.toolbar.check", "gui.tip.check", a.check),
@@ -242,14 +247,15 @@ func (a *App) build() {
 	tplSearch.SetPlaceHolder(i18n.T("gui.templates.search"))
 	tplSearch.OnChanged = func(q string) { a.tplQuery = q; a.renderTemplates(q) }
 	a.leftBox = container.NewVBox(
-		palette,
+		a.frame(zPalette, palette),
 		widget.NewSeparator(),
 		sectionTitle(i18n.T("gui.section.templates")),
 		tplSearch,
 		a.tplBox,
 		widget.NewSeparator(),
-		container.NewBorder(nil, nil, sectionTitle(i18n.T("gui.section.vars")), iconButton(theme.ContentAddIcon(), "", "gui.tip.add_var", a.addVar)),
-		a.varsBox,
+		a.frame(zVars, container.NewVBox(
+			container.NewBorder(nil, nil, sectionTitle(i18n.T("gui.section.vars")), iconButton(theme.ContentAddIcon(), "", "gui.tip.add_var", a.addVar)),
+			a.varsBox)),
 		widget.NewSeparator(),
 		credits(a.Version),
 	)
@@ -263,21 +269,24 @@ func (a *App) build() {
 		iconButton(theme.ZoomInIcon(), "", "gui.tip.zoom_in", func() { a.graph.zoomCenter(1.2) }),
 		iconButton(theme.ZoomFitIcon(), "", "gui.tip.fit", func() { a.graph.fit() }),
 	)
-	graphArea := container.NewBorder(nil, container.NewBorder(nil, nil, nil, zoom), nil, nil, clipped(a.graph))
+	graphArea := container.NewBorder(a.tutorialPanel(), container.NewBorder(nil, nil, nil, zoom), nil, nil, a.frame(zCanvas, clipped(a.graph)))
+	a.graphArea = graphArea
 
 	a.pv = newPreview(a)
 	a.inspector = container.NewVScroll(container.NewVBox())
 
-	center := container.NewVSplit(graphArea, a.pv.obj)
+	center := container.NewVSplit(graphArea, a.frame(zPreview, a.pv.obj))
 	center.Offset = 0.66
-	right := container.NewHSplit(center, a.inspector)
-	right.Offset = 0.76
+	right := container.NewHSplit(center, a.frame(zInspector, a.inspector))
+	right.Offset = 1 - 0.24*float64(uiScale) // pannelli laterali più larghi con l'interfaccia ingrandita
 	main := container.NewHSplit(left, right)
-	main.Offset = 0.16
+	main.Offset = 0.16 * float64(uiScale)
 	a.win.SetContent(withToolTips(container.NewBorder(container.NewVBox(toolbar, widget.NewSeparator()), nil, nil, nil, main), a.win.Canvas()))
 
 	ctrlS := &desktop.CustomShortcut{KeyName: fyne.KeyS, Modifier: fyne.KeyModifierShortcutDefault}
 	a.win.Canvas().AddShortcut(ctrlS, func(fyne.Shortcut) { a.save(false) })
+	shiftF1 := &desktop.CustomShortcut{KeyName: fyne.KeyF1, Modifier: fyne.KeyModifierShift}
+	a.win.Canvas().AddShortcut(shiftF1, func(fyne.Shortcut) { a.startTutorial() })
 	ctrlO := &desktop.CustomShortcut{KeyName: fyne.KeyO, Modifier: fyne.KeyModifierShortcutDefault}
 	a.win.Canvas().AddShortcut(ctrlO, func(fyne.Shortcut) { a.openDialog() })
 	a.win.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
@@ -287,6 +296,7 @@ func (a *App) build() {
 		}
 		a.graph.TypedKey(ev)
 	})
+	a.win.Canvas().SetOnTypedRune(a.graph.TypedRune) // + - 0: zoom
 	a.editorShortcuts()
 }
 

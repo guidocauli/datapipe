@@ -69,7 +69,12 @@ func (a *App) showManual() {
 		}
 	}
 
-	left := container.NewBorder(search, nil, nil, nil, list)
+	tut := tipButton(i18n.T("gui.tutorial.title"), i18n.T("gui.tutorial.tip"), func() {
+		w.Close()
+		a.startTutorial()
+	})
+	tut.Importance = widget.HighImportance
+	left := container.NewBorder(search, tut, nil, nil, list)
 	split := container.NewHSplit(left, scroll)
 	split.Offset = 0.28
 	w.SetContent(split)

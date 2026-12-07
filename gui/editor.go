@@ -23,6 +23,7 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 	"gopkg.in/yaml.v3"
 
@@ -459,71 +460,132 @@ func (a *App) startAutosave() {
 	}()
 }
 
-// offerRecovery propone di riaprire le pipeline rimaste non salvate.
-func (a *App) offerRecovery() bool {
+// recoverable è una copia di recupero che si può riaprire.
+type recoverable struct {
+	file, base string
+	meta       recoveryMeta
+	newerDisk  bool // il file su disco è cambiato dopo la copia
+}
+
+// recoverables elenca le copie di recupero, dalla più recente, escluse
+// quelle di un'altra istanza di DataPipe ancora aperta.
+func recoverables() []recoverable {
 	files, _ := filepath.Glob(filepath.Join(recoveryDir(), "*.pipe.yaml"))
-	if len(files) == 0 {
-		return false
-	}
-	sort.Slice(files, func(i, j int) bool {
-		si, _ := os.Stat(files[i])
-		sj, _ := os.Stat(files[j])
-		return si.ModTime().After(sj.ModTime())
-	})
-	// Le copie di un'altra istanza di DataPipe ancora aperta non vanno recuperate.
-	var f, base string
-	var meta recoveryMeta
+	var out []recoverable
 	for _, c := range files {
-		b := strings.TrimSuffix(c, ".pipe.yaml")
-		var m recoveryMeta
-		if raw, err := os.ReadFile(b + ".meta"); err == nil {
-			yaml.Unmarshal(raw, &m)
+		r := recoverable{file: c, base: strings.TrimSuffix(c, ".pipe.yaml")}
+		if raw, err := os.ReadFile(r.base + ".meta"); err == nil {
+			yaml.Unmarshal(raw, &r.meta)
 		}
-		if m.PID != 0 && m.PID != os.Getpid() && processAlive(m.PID) {
+		if r.meta.PID != 0 && r.meta.PID != os.Getpid() && processAlive(r.meta.PID) {
 			continue
 		}
-		f, base, meta = c, b, m
-		break
+		if r.meta.Saved.IsZero() {
+			if st, err := os.Stat(c); err == nil {
+				r.meta.Saved = st.ModTime()
+			}
+		}
+		if r.meta.Path != "" {
+			if st, err := os.Stat(r.meta.Path); err == nil && st.ModTime().After(r.meta.Saved) {
+				r.newerDisk = true
+			}
+		}
+		out = append(out, r)
 	}
-	if f == "" {
+	sort.Slice(out, func(i, j int) bool { return out[i].meta.Saved.After(out[j].meta.Saved) })
+	return out
+}
+
+func (r recoverable) discard() {
+	os.Remove(r.file)
+	os.Remove(r.base + ".meta")
+}
+
+// offerRecovery propone di riaprire le pipeline rimaste non salvate (dopo un
+// crash o una chiusura forzata): tutte le copie in un elenco, con l'avviso
+// se il file su disco è stato modificato dopo, e il confronto con quello.
+func (a *App) offerRecovery() bool {
+	rs := recoverables()
+	if len(rs) == 0 {
 		return false
 	}
-	what := i18n.T("gui.recovery.never_saved")
-	if meta.Path != "" {
-		what = meta.Path
-	}
-	msg := widget.NewLabel(fmt.Sprintf(i18n.T("gui.recovery.ask"),
-		what, meta.Saved.Format("02/01/2006 15:04")))
-	msg.Wrapping = fyne.TextWrapWord
-	discard := func() {
-		os.Remove(f)
-		os.Remove(base + ".meta")
-	}
-	d := dialog.NewCustomConfirm(i18n.T("gui.recovery.title"), i18n.T("gui.recovery.recover"), i18n.T("gui.recovery.discard"), msg, func(ok bool) {
-		if !ok {
-			discard()
-			return
+	label := func(r recoverable) string {
+		what := i18n.T("gui.recovery.never_saved")
+		if r.meta.Path != "" {
+			what = r.meta.Path
 		}
-		p, err := engine.Load(f)
+		s := r.meta.Saved.Format("02/01/2006 15:04") + "  ·  " + what
+		if r.newerDisk {
+			s += "  ·  " + i18n.T("gui.recovery.disk_newer")
+		}
+		return s
+	}
+	sel := 0
+	list := widget.NewList(func() int { return len(rs) },
+		func() fyne.CanvasObject {
+			l := widget.NewLabel("")
+			l.Truncation = fyne.TextTruncateEllipsis
+			return l
+		},
+		func(i widget.ListItemID, o fyne.CanvasObject) { o.(*widget.Label).SetText(label(rs[i])) })
+	list.OnSelected = func(i widget.ListItemID) { sel = i }
+	intro := widget.NewLabel(i18n.T("gui.recovery.intro"))
+	intro.Wrapping = fyne.TextWrapWord
+	var d dialog.Dialog
+	doRecover := func(compare bool) {
+		r := rs[sel]
+		p, err := engine.Load(r.file)
 		if err != nil {
 			dialog.ShowError(err, a.win)
-			discard()
+			r.discard()
 			return
 		}
-		p.Dir = meta.Dir
+		p.Dir = r.meta.Dir
 		if p.Dir == "" {
 			p.Dir = a.cwd
 		}
-		discard()
-		a.load(p, meta.Path)
+		d.Hide()
+		r.discard()
+		a.load(p, r.meta.Path)
 		a.dirty = true
 		a.updateTitle()
 		a.trusted = false
 		a.live.SetChecked(false)
 		a.setStatus(i18n.T("gui.status.recovered"))
-	}, a.win)
-	d.Resize(fyne.NewSize(560, 260))
+		if compare && r.meta.Path != "" {
+			if disk, err := engine.Load(r.meta.Path); err == nil {
+				a.showDiff(disk, filepath.Base(r.meta.Path)+" ("+i18n.T("gui.diff.on_disk")+")")
+			}
+		}
+	}
+	cmp := widget.NewButton(i18n.T("gui.recovery.compare"), func() { doRecover(true) })
+	discardAll := widget.NewButton(i18n.T("gui.recovery.discard_all"), func() {
+		for _, r := range rs {
+			r.discard()
+		}
+		d.Hide()
+	})
+	discardAll.Importance = widget.DangerImportance
+	discardOne := widget.NewButton(i18n.T("gui.recovery.discard"), func() {
+		rs[sel].discard()
+		rs = append(rs[:sel], rs[sel+1:]...)
+		if len(rs) == 0 {
+			d.Hide()
+			return
+		}
+		sel = 0
+		list.UnselectAll()
+		list.Select(0)
+		list.Refresh()
+	})
+	ok := widget.NewButton(i18n.T("gui.recovery.recover"), func() { doRecover(false) })
+	ok.Importance = widget.HighImportance
+	buttons := container.NewHBox(discardAll, discardOne, layout.NewSpacer(), cmp, ok)
+	body := container.NewBorder(intro, buttons, nil, nil, list)
+	d = dialog.NewCustomWithoutButtons(i18n.T("gui.recovery.title"), body, a.win)
+	d.Resize(fyne.NewSize(780, 340))
 	d.Show()
+	list.Select(0)
 	return true
 }
 

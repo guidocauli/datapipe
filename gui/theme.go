@@ -49,7 +49,22 @@ var (
 	}
 )
 
-type darkTheme struct{}
+// darkTheme è il tema dell'interfaccia; scale ingrandisce testi, spazi e
+// icone (preferenza di accessibilità, 0 = 1).
+type darkTheme struct{ scale float32 }
+
+// highContrast rende testi, bordi e archi più chiari (preferenza di
+// accessibilità): si applica prima di costruire l'interfaccia.
+func highContrast() {
+	colText = rgb(0xffffff)
+	colMuted = rgb(0xc9d1dd)
+	colFaint = rgb(0xa3acba)
+	colBorder = rgb(0x6b7688)
+	colNodeBd = rgb(0x8a95a8)
+	colEdge = rgb(0x8d9bb0)
+	colGrid = rgb(0x262c37)
+	colInput = rgb(0x05070a)
+}
 
 func (darkTheme) Color(n fyne.ThemeColorName, _ fyne.ThemeVariant) color.Color {
 	switch n {
@@ -100,7 +115,15 @@ func (darkTheme) Color(n fyne.ThemeColorName, _ fyne.ThemeVariant) color.Color {
 func (darkTheme) Font(s fyne.TextStyle) fyne.Resource     { return theme.DefaultTheme().Font(s) }
 func (darkTheme) Icon(n fyne.ThemeIconName) fyne.Resource { return theme.DefaultTheme().Icon(n) }
 
-func (darkTheme) Size(n fyne.ThemeSizeName) float32 {
+func (t darkTheme) Size(n fyne.ThemeSizeName) float32 {
+	k := t.scale
+	if k <= 0 {
+		k = 1
+	}
+	return t.baseSize(n) * k
+}
+
+func (darkTheme) baseSize(n fyne.ThemeSizeName) float32 {
 	switch n {
 	case theme.SizeNameText:
 		return 13

@@ -310,8 +310,20 @@ func cmdRun(args []string) (int, error) {
 			line += "  " + r.Message
 		}
 		fmt.Fprintln(os.Stderr, line)
+		stderr := ""
 		if r.Status == engine.StError && r.Err != nil && r.Err.Text != "" {
+			stderr = r.Err.Text
 			fmt.Fprintln(os.Stderr, indent(r.Err.Text))
+		}
+		if r.Status == engine.StError {
+			// spiegazione dell'errore e correzione possibile
+			timeout := 10.0
+			if p.Settings != nil && p.Settings.Timeout > 0 {
+				timeout = p.Settings.Timeout
+			}
+			for _, h := range engine.Explain(n, r, stderr, timeout) {
+				fmt.Fprintln(os.Stderr, "  → "+h.Text)
+			}
 		}
 	})
 	if mode == engine.ModeFull && outs != nil && *until == "" {

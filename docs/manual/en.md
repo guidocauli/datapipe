@@ -45,6 +45,8 @@ Building DataPipe from source needs Go, gcc and the development libraries listed
 
 ## First steps
 
+The quickest way to learn is the **interactive tutorial**: DataPipe offers it on the first start, and it opens later from the manual (**Interactive tutorial** button), with Shift+F1 or, in the browser editor, with the mortarboard button. In a new pipeline it guides you to build, try, run and save a small pipeline; each step completes by itself when you do what it asks, and the area of the interface to use has an amber frame.
+
 1. Open an example: **Open** and choose `examples/en/failed-logins.pipe.yaml` (in the Italian folder `examples/it` there are the same examples with Italian names).
 2. DataPipe shows the programs that the pipeline launches and asks whether to trust it: choose **Authorise and run**.
 3. Click a node: the **Preview** at the bottom shows its output, the **inspector** on the right its settings.
@@ -55,6 +57,8 @@ Building DataPipe from source needs Go, gcc and the development libraries listed
 To build a new pipeline: **New**, then add nodes from the **Nodes** palette on the left and connect them by dragging from an output port (right side of a node) to an input port (left side of another node).
 
 A quick way to start: **Import** turns a shell command with pipes, such as `cat auth.log | grep -i failed | sort | uniq -c`, into a chain of nodes.
+
+Unsaved changes are copied automatically every 20 seconds (every 5 seconds in the browser editor, in the browser's storage). If DataPipe closes without saving, because of a crash or a shutdown, at the next start the **Recovery** window lists the pipelines to reopen, with the date of the copy; **Recover and compare** reopens one and compares it with the file on disk, useful if the file was changed afterwards. A recovered pipeline must be authorised again before running it.
 
 ## The window
 
@@ -143,6 +147,8 @@ The **live preview** runs every time you change something, if **Live** is checke
 - every node has a timeout (10 s by default).
 
 The **full run** (▶ Full run, Ctrl+R) processes the whole input, runs the nodes with side effects and writes the Output files. **Stop** (Ctrl+.) interrupts it. If a node fails, **Go to error** selects it.
+
+When a node fails, the preview explains the **probable cause** in a box above the output and, when there is one, offers the **fix** with a button: for example grep exiting with 1 because it finds no lines (accept code 1), a timeout or memory limit that is too low, a script with Windows line endings. It also recognises missing programs, Python modules and R packages, files that do not exist, permissions, awk syntax errors, invalid JSON for jq, SSH problems, container images and conda environments. The same explanations appear in the browser editor and, preceded by →, in the output of `datapipe run`.
 
 **Run up to here**, in the inspector of every node except Output, makes a full run of that node and of the nodes it depends on only: the rest of the pipeline does not run and keeps the results it had. It is not recorded in the history. From the command line: `datapipe run file.pipe.yaml --until id`, which writes the data of the node to stdout.
 
@@ -801,8 +807,20 @@ The report (`results/fastq-qc-report.txt`) joins the verdict, the statistics and
 | Ctrl+F | Find a node |
 | Ctrl+R / Ctrl+. | Full run / Stop |
 | F1 | This manual |
+| Shift+F1 | Interactive tutorial |
+| Page Down / Page Up | Selects the next or previous node (left to right) |
+| Arrows | Move the selected nodes (in the browser by 50 px with Shift) |
+| + / − / 0 | Zooms in, out, fits the canvas |
+| Esc | Clears the selection and the comparison highlight |
 
 On macOS use Cmd instead of Ctrl.
+
+### Accessibility
+
+- **Interface size** (90–150%) and **High contrast**, in the pipeline settings under *Accessibility*: they apply from the next start; the canvas also has its own zoom.
+- **Connect to**, in the inspector of every node with an output, connects an output to a free input of another node chosen from a list: a whole pipeline can be built without dragging.
+- In the browser editor nodes are reached with Tab and selected with Enter or Space; for screen readers they have a label with type, name, status and configuration, and the status bar announces the results of the runs. The browser applies the system preferences for high contrast and reduced motion.
+- The status of the nodes is always written in words too (*ok*, *error*, *waiting*…), not only shown by colour.
 
 ## Language
 
@@ -812,7 +830,7 @@ The interface follows the language of the system: Italian on an Italian system, 
 
 - **"program not found"**: the program is not in the PATH. Give its full path, or check with **Check**.
 - **A node is "partial"**: it needs the full input; the preview works on a sample. The full run gives the real result.
-- **grep fails when nothing matches**: add 1 to the accepted codes (`0, 1`).
+- **grep fails when nothing matches**: add 1 to the accepted codes (`0, 1`); the **Accept code 1** button in the preview does it for you.
 - **Nothing runs after opening a file**: the pipeline is not authorised yet; check **Live**.
 - **An SSH node fails with code 255**: the connection failed. Try `ssh -o BatchMode=yes host true` in a terminal; key authentication is required.
 - **The output is cut**: in the preview only the first part of large outputs is kept; the full run keeps everything.

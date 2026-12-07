@@ -26,8 +26,9 @@
     <button id="btn-export" class="icon" data-icon="export" data-name="web.export.title" data-tip="web.tip.export"></button>
     <span class="sep"></span>
     <button id="btn-manual" class="icon" data-icon="help" data-name="gui.toolbar.manual_name" data-tip="web.tip.manual"></button>
+    <button id="btn-tutorial" class="icon" data-icon="tutorial" data-name="gui.tutorial.title" data-tip="gui.tutorial.tip"></button>
   </div>
-  <div id="status" class="status" data-i18n="gui.status.ready"></div>
+  <div id="status" class="status" role="status" aria-live="polite" data-i18n="gui.status.ready"></div>
 </header>
 
 <aside id="left">
@@ -39,7 +40,7 @@
     <h3><span data-i18n="web.vars.title"></span> <button id="btn-addvar" class="mini icon" data-icon="add" data-tip="web.vars.add"></button></h3>
     <div id="vars"></div>
   </section>
-  <footer class="credits">DataPipe <span id="ver"></span><br>Guido Cauli &lt;guido.cauli@gmail.com&gt;</footer>
+  <footer class="credits">DataPipe <span id="ver"></span><br>Guido Cauli &lt;guido.cauli@gmail.com&gt;<br><a href="https://github.com/guidocauli/datapipe" target="_blank" rel="noopener">AGPL-3.0 · source</a></footer>
 </aside>
 
 <main id="canvas">
@@ -63,6 +64,7 @@
       <button data-tab="info" data-i18n="gui.preview.tab_details"></button>
     </div>
   </div>
+  <div id="pv-hints" class="hints" aria-live="polite"></div>
   <pre id="pv-body" class="pv-body"></pre>
 </section>
 

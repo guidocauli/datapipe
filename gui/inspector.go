@@ -321,6 +321,9 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 		box.Add(field(i18n.T("gui.output.dest"), entry(n.Path, "{dir}/risultato.txt", true, func(s string) { n.Path = s; a.onEdit(true) }),
 			i18n.T("gui.output.dest_help")))
 	}
+	if c := a.connectField(n); c != nil {
+		box.Add(c)
+	}
 	if n.Type != engine.TypeOutput {
 		until := tipButton(i18n.T("gui.run.until_button"), i18n.T("gui.run.until_tip"), func() { a.runUntilNode(n.ID) })
 		until.SetIcon(theme.MediaPlayIcon())
