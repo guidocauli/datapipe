@@ -49,6 +49,7 @@ const ICONS = {
   resume: 'M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z',
   profile: 'M4 22H2V2h2v20zM22 7H6v3h16V7zm-6 7H6v3h10v-3z',
   tutorial: 'M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z',
+  example: 'M19.8 18.4L14 10.67V6.5l1.35-1.69c.26-.33.03-.81-.39-.81H9.04c-.42 0-.65.48-.39.81L10 6.5v4.17L4.2 18.4c-.49.66-.02 1.6.8 1.6h14c.82 0 1.29-.94.8-1.6z',
   fit: 'M17 4h3c1.1 0 2 .9 2 2v2h-2V6h-3V4zM4 8V6h3V4H4c-1.1 0-2 .9-2 2v2h2zm16 8v2h-3v2h3c1.1 0 2-.9 2-2v-2h-2zM7 18H4v-2H2v2c0 1.1.9 2 2 2h3v-2zM18 8H6v8h12V8z',
 };
 
@@ -1468,6 +1469,54 @@ async function openPipeline() {
   } catch (e) { alertModal(t('web.open.failed'), e.message); }
 }
 
+// Apri esempio…: gli esempi incorporati si copiano in ~/DataPipe/examples
+// (i file già copiati restano, salvo "ripristina") e si aprono da lì, fidati.
+async function openExample() {
+  let data;
+  try { data = await (await api('/api/examples?lang=' + I18N.lang)).json(); } catch (e) { alertModal(t('web.open.failed'), e.message); return; }
+  let chosen = null;
+  const desc = el('p', { class: 'ex-desc', text: t('gui.examples.pick') });
+  const file = el('p', { class: 'muted ex-file' });
+  const restore = el('input', { type: 'checkbox', id: 'ex-restore' });
+  const list = el('div', { class: 'ex-list', role: 'listbox', 'aria-label': t('gui.menu.open_example') });
+  let last = '';
+  const items = [];
+  for (const ex of data.examples) {
+    if (ex.group !== last) {
+      last = ex.group;
+      list.append(el('div', { class: 'ex-group', text: data.groups[ex.group] || ex.group }));
+    }
+    const b = el('button', { class: 'ex-item', role: 'option', 'aria-selected': 'false', text: ex.title });
+    b.onclick = () => {
+      chosen = ex;
+      for (const o of items) o.setAttribute('aria-selected', String(o === b));
+      desc.textContent = ex.description;
+      file.textContent = data.dir + '/' + ex.path;
+    };
+    b.ondblclick = () => { b.onclick(); list.closest('.modal').querySelector('.mf button.primary').click(); };
+    items.push(b);
+    list.append(b);
+  }
+  if (items.length) items[0].onclick();
+  const content = [el('div', { class: 'ex-wrap' }, list, el('div', { class: 'ex-side' }, desc, file)),
+    el('label', { class: 'ex-restore' }, restore, ' ' + t('gui.examples.restore')),
+    el('p', { class: 'muted', text: t('gui.examples.where').replace('%s', data.dir) })];
+  const ok = await modal(t('gui.menu.open_example'), content, [
+    { text: t('common.cancel'), value: () => false },
+    { text: t('common.open'), primary: true, value: () => true },
+  ]);
+  if (!ok || !chosen) return;
+  if (S.dirty && !(await confirmModal(t('gui.menu.open_example'), [el('p', { text: t('gui.unsaved.lost') })], t('common.continue')))) return;
+  try {
+    const res = await apiJSON('/api/examples/open', { path: chosen.path, restore: restore.checked });
+    loadPipeline(res.pipeline, res.path);
+    S.trusted = true;
+    $('#live').checked = true;
+    scheduleRun(0);
+    setStatus(t('gui.examples.opened').replace('%s', res.path));
+  } catch (e) { alertModal(t('web.open.failed'), e.message); }
+}
+
 async function savePipeline(as) {
   let path = S.path;
   if (as || !path) {
@@ -1645,6 +1694,7 @@ function setupUI() {
   }
   $('#btn-new').onclick = newPipeline;
   $('#btn-open').onclick = openPipeline;
+  $('#btn-example').onclick = openExample;
   $('#btn-save').onclick = () => savePipeline(false);
   $('#btn-saveas').onclick = () => savePipeline(true);
   $('#btn-run').onclick = fullRun;
@@ -1667,6 +1717,7 @@ function setupUI() {
     if ($('#modal-root').childElementCount) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); savePipeline(false); return; }
+    if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase() === 'e') { ev.preventDefault(); openExample(); return; }
     if (!typing && (ev.key === 'Delete' || ev.key === 'Backspace')) { ev.preventDefault(); deleteSelection(); }
     if (!typing && ev.key === 'Escape') { if (S.diffMarks) { S.diffMarks = null; renderNodes(); } select(null); }
   });

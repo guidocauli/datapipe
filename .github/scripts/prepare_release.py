@@ -111,9 +111,14 @@ def main():
             out += first.replace(old, new) + "\n\n"
         out += "### Changes / Novità\n\n" + re.sub(r"^#+ ", "#### ", body, flags=re.M) + "\n\n"
         out += "Full history: [CHANGELOG.md](%s/blob/v%s/CHANGELOG.md)\n\n" % (REPO, new)
-        i = prev.find("### Installers")
-        if i >= 0:
-            out += prev[i:].replace(old, new)
+        tpl = ".github/release-notes/_installers.md"
+        if os.path.exists(tpl):
+            fixed = re.sub(r"(?s)^<!--.*?-->\n", "", read(tpl)).replace("{version}", new)
+            out += fixed
+        else:
+            i = prev.find("### Installers")
+            if i >= 0:
+                out += prev[i:].replace(old, new)
         write(notes, out.rstrip() + "\n")
 
     print(new)

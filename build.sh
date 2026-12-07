@@ -76,7 +76,8 @@ docs_to() { # cartella: licenza, README, manuali (Markdown e PDF) ed esempi
     cp "$PDFDIR/DataPipe-manual.pdf" "$PDFDIR/DataPipe-manuale.pdf" "$1/"
   fi
   cp -r examples "$1/"
-  rm -rf "$1"/examples/*/*/results "$1"/examples/*/*/.datapipe
+  rm -rf "$1"/examples/*/*/results "$1"/examples/*/*/.datapipe "$1"/examples/*/results "$1"/examples/*/.datapipe
+  rm -f "$1"/examples/*.go "$1"/examples/generate.py
 }
 
 pkg() { # nome sistema

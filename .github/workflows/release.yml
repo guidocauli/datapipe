@@ -9,7 +9,7 @@
 #   linux-windows (ubuntu): pacchetti Linux (.tar.gz, .deb, .rpm, Arch) con la
 #                           GUI per glibc 2.28, Windows (.zip e installer NSIS),
 #                           archivio datapipe-<versione>-bin.tar.gz
-#   macos (facoltativo):    DataPipe.app universale e .dmg; si disattiva con la
+#   macos (facoltativo):    DataPipe.app universale, installer .pkg e .dmg; si disattiva con la
 #                           variabile di repository BUILD_MACOS=false o, a mano,
 #                           togliendo la spunta "macos"
 #
@@ -171,4 +171,4 @@ jobs:
         if: env.TAG != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "$TAG" out/datapipe-macos.dmg out/datapipe-macos-app.zip --clobber
+        run: gh release upload "$TAG" out/datapipe-macos.dmg out/datapipe-macos.pkg out/datapipe-macos-app.zip --clobber

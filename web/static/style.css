@@ -249,3 +249,15 @@ button:focus-visible, select:focus-visible, a:focus-visible, [tabindex]:focus-vi
   :root { --text: #ffffff; --muted: #c9d1dd; --faint: #a3acba; --border: #6b7688; }
   .node { border-color: #8a95a8; }
 }
+
+/* Apri esempio */
+.ex-wrap { display: grid; grid-template-columns: minmax(200px, 1fr) 1.2fr; gap: 14px; min-height: 300px; }
+.ex-list { display: flex; flex-direction: column; gap: 2px; max-height: 52vh; overflow: auto; border: 1px solid var(--border); border-radius: 8px; padding: 6px; }
+.ex-group { font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 6px 4px; }
+.ex-item { text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; padding: 5px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ex-item[aria-selected="true"] { border-color: var(--accent); background: var(--panel2, rgba(127,127,127,.12)); }
+.modal .mb p.ex-desc { color: var(--text); }
+.ex-file { word-break: break-all; font-family: var(--mono); }
+.ex-restore { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; }
+.modal:has(.ex-wrap) { width: min(860px, 94vw); }
+@media (max-width: 640px) { .ex-wrap { grid-template-columns: 1fr; } }

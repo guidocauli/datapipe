@@ -47,8 +47,8 @@ Per compilare DataPipe dai sorgenti servono Go, gcc e le librerie di sviluppo el
 
 Il modo più rapido per imparare è il **tutorial interattivo**: DataPipe lo propone al primo avvio, e si apre poi dal manuale (pulsante **Tutorial interattivo**), con Maiusc+F1 o, nell'editor nel browser, con il pulsante a forma di tocco. In una pipeline nuova guida a costruire, provare, eseguire e salvare una piccola pipeline; ogni passo si completa da solo quando fai quello che chiede, e la zona dell'interfaccia da usare ha una cornice ambra.
 
-1. Apri un esempio: **Apri** e scegli `examples/it/accessi-falliti.pipe.yaml` (nella cartella `examples/en` ci sono gli stessi esempi con nomi in inglese).
-2. DataPipe mostra i programmi che la pipeline lancia e chiede se fidarsi: scegli **Autorizza ed esegui**.
+1. Apri un esempio: **File → Apri esempio…** (Ctrl+Maiusc+E) e scegli *Tentativi di accesso falliti*. DataPipe lo copia nella tua cartella degli esempi (`~/DataPipe/examples`) e lo apre da lì, già autorizzato: puoi eseguirlo, modificarlo e salvarlo.
+2. Una pipeline aperta con **File → Apri…** invece mostra prima i programmi che lancia e chiede se fidarsi: **Autorizza ed esegui** la esegue.
 3. Fai clic su un nodo: l'**Anteprima** in basso ne mostra l'output, l'**ispettore** a destra le impostazioni.
 4. Cambia qualcosa, per esempio la variabile `soglia` a sinistra: le anteprime si aggiornano da sole (la casella **Live** nella barra degli strumenti deve essere attiva).
 5. Quando il risultato è quello giusto, **▶ Run completo** elabora l'input intero e scrive i file dei nodi Output.
@@ -62,6 +62,16 @@ Le modifiche non salvate si copiano da sole ogni 20 secondi (nell'editor nel bro
 
 ## La finestra
 
+- **Barra dei menu**: tutte le funzioni, raggruppate, con icone e scorciatoie da tastiera.
+  - **File**: Nuova pipeline (Ctrl+N), Apri… (Ctrl+O), Apri esempio… (Ctrl+Maiusc+E), Salva (Ctrl+S), Salva con nome… (Ctrl+Maiusc+S), Importa comando di shell…, Export… (Ctrl+E), Esci (Ctrl+Q).
+  - **Modifica**: Annulla (Ctrl+Z), Ripeti (Ctrl+Y), Copia, Incolla, Duplica (Ctrl+D), Elimina, Seleziona tutto (Ctrl+A), Trova nodo… (Ctrl+F). Con il cursore in un campo di testo, copia, incolla, annulla e seleziona tutto agiscono sul testo.
+  - **Visualizza**: zoom avanti e indietro, Adatta alla finestra.
+  - **Pipeline**: Aggiungi nodo (sottomenu con tutti i tipi), Aggiungi variabile, Controlla, Vai all'errore, Impostazioni della pipeline.
+  - **Esegui**: Anteprima live, Run completo (Ctrl+R), Riprendi run, Stop (Ctrl+.), Profilo del run…, Storico dei run…, Pianifica….
+  - **Versioni**: Confronta versioni…, Cronologia git…, Pubblica come modulo…, Server Galaxy….
+  - **Aiuto**: Manuale d'uso (F1), Tutorial (Maiusc+F1), Esempi…, Sito web, Codice sorgente, Informazioni su DataPipe.
+
+  Le voci che non si possono usare in quel momento (Annulla senza modifiche, Copia senza nodi selezionati, Stop senza run in corso) sono disattivate.
 - **Barra degli strumenti**: icone per Nuova, Apri, Salva, Salva come, annulla/ripeti, **Live**, **Run completo** (▶), **Stop**, Importa, Controlla, Export, Pianifica, Storico e questo manuale (?). Passando con il mouse su un'icona compaiono il nome del comando e la sua descrizione.
 - **Pannello sinistro**: la palette dei nodi, i **modelli** di nodo (comandi già pronti, con ricerca) e le **variabili** della pipeline.
 - **Canvas**: i nodi e i collegamenti. Trascina lo sfondo per spostare la vista, usa la rotella per lo zoom e le icone in basso a destra per zoom e adattamento.
@@ -660,7 +670,18 @@ Un nodo con `input: none` non riceve dati su stdin, ma può comunque avere ingre
 
 ## Esempi
 
-Gli esempi sono nella cartella `examples` del pacchetto, in due versioni identiche nella struttura: `it` (nomi e testi in italiano) ed `en` (in inglese). I risultati non cambiano tra le due lingue.
+Gli esempi sono incorporati nel programma e installati con ogni pacchetto, in due versioni identiche nella struttura: `it` (nomi e testi in italiano) ed `en` (in inglese). I risultati non cambiano tra le due lingue.
+
+**File → Apri esempio…** (anche nell'editor nel browser) li mostra divisi in *Base*, *Avanzati* e *Bioinformatica*, con la descrizione di ciascuno. All'apertura gli esempi si copiano nella cartella `~/DataPipe/examples` dell'utente (o in quella indicata da `DATAPIPE_EXAMPLES`), con i dati e gli script, e la pipeline si apre da lì: si esegue, si modifica e si salva senza toccare i file installati. I file già copiati non si sovrascrivono, quindi le modifiche restano; **Ripristina gli originali** li riporta alla versione del programma.
+
+| Sistema | Esempi installati |
+| --- | --- |
+| Linux (.deb, .rpm, Arch) | `/usr/share/doc/datapipe/examples` |
+| Windows | `C:\Program Files\DataPipe\examples`, con il collegamento *Esempi di DataPipe* nel menu Start |
+| macOS | `/Library/DataPipe/examples` (o `~/Library/DataPipe/examples` se installato solo per l'utente) e dentro l'app; nel `.dmg` la cartella `Examples` |
+| pacchetti portabili | la cartella `examples` accanto al programma |
+
+Da riga di comando: `datapipe examples` li elenca, `datapipe examples install [--force]` li copia tutti in `~/DataPipe/examples`, `datapipe examples path NOME` li copia e stampa il percorso di uno, per esempio `datapipe gui $(datapipe examples path accessi-falliti)`.
 
 ### Esempi di base
 
@@ -698,12 +719,12 @@ Se ci sono IP da bloccare, un nodo `awk` scrive le regole `nft` in `results/ban-
 
 ### Eseguire gli esempi
 
-Dall'interfaccia: **Apri**, scegli il file, autorizza i programmi. Dalla riga di comando:
+Dall'interfaccia: **File → Apri esempio…**. Dalla riga di comando, nella cartella degli esempi (`cd ~/DataPipe/examples` dopo `datapipe examples install`):
 
 ```
-datapipe run examples/advanced/it/traffico-web.pipe.yaml --set max_5xx=100
-datapipe run examples/advanced/it/correlazione-sicurezza.pipe.yaml --until toban
-datapipe export examples/advanced/it/verifica-inventario.pipe.yaml -o inventario.sh
+datapipe run advanced/it/traffico-web.pipe.yaml --set max_5xx=100
+datapipe run advanced/it/correlazione-sicurezza.pipe.yaml --until toban
+datapipe export advanced/it/verifica-inventario.pipe.yaml -o inventario.sh
 ```
 
 `examples/generate.py` rigenera le pipeline nelle due lingue e i dati sintetici (sempre gli stessi, il generatore è deterministico).

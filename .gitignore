@@ -6,3 +6,6 @@ bin/
 examples/**/results/
 examples/**/.datapipe/
 _site/
+
+# stato locale dei run (storico, checkpoint): mai nel repository
+.datapipe/

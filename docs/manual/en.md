@@ -47,8 +47,8 @@ Building DataPipe from source needs Go, gcc and the development libraries listed
 
 The quickest way to learn is the **interactive tutorial**: DataPipe offers it on the first start, and it opens later from the manual (**Interactive tutorial** button), with Shift+F1 or, in the browser editor, with the mortarboard button. In a new pipeline it guides you to build, try, run and save a small pipeline; each step completes by itself when you do what it asks, and the area of the interface to use has an amber frame.
 
-1. Open an example: **Open** and choose `examples/en/failed-logins.pipe.yaml` (in the Italian folder `examples/it` there are the same examples with Italian names).
-2. DataPipe shows the programs that the pipeline launches and asks whether to trust it: choose **Authorise and run**.
+1. Open an example: **File → Open example…** (Ctrl+Shift+E) and choose *Failed login attempts*. DataPipe copies it to your examples folder (`~/DataPipe/examples`) and opens it from there, already authorized: you can run it, change it and save it.
+2. A pipeline opened with **File → Open…** instead first shows the programs that it launches and asks whether to trust it: **Authorise and run** runs it.
 3. Click a node: the **Preview** at the bottom shows its output, the **inspector** on the right its settings.
 4. Change something, for example the `threshold` variable on the left: the previews update by themselves (the **Live** box in the toolbar must be checked).
 5. When the result is right, **▶ Full run** processes the whole input and writes the files of the Output nodes.
@@ -62,6 +62,16 @@ Unsaved changes are copied automatically every 20 seconds (every 5 seconds in th
 
 ## The window
 
+- **Menu bar**: all the functions, grouped, with icons and keyboard shortcuts.
+  - **File**: New pipeline (Ctrl+N), Open… (Ctrl+O), Open example… (Ctrl+Shift+E), Save (Ctrl+S), Save as… (Ctrl+Shift+S), Import shell command…, Export… (Ctrl+E), Quit (Ctrl+Q).
+  - **Edit**: Undo (Ctrl+Z), Redo (Ctrl+Y), Copy, Paste, Duplicate (Ctrl+D), Delete, Select all (Ctrl+A), Find node… (Ctrl+F). With the cursor in a text field, copy, paste, undo and select all act on the text.
+  - **View**: zoom in and out, Fit to window.
+  - **Pipeline**: Add node (submenu with all the types), Add variable, Check, Go to error, Pipeline settings.
+  - **Run**: Live preview, Full run (Ctrl+R), Resume run, Stop (Ctrl+.), Run profile…, Run history…, Schedule….
+  - **Versions**: Compare versions…, Git history…, Publish as module…, Galaxy servers….
+  - **Help**: User manual (F1), Tutorial (Shift+F1), Examples…, Website, Source code, About DataPipe.
+
+  Items that cannot be used at the moment (Undo without changes, Copy without selected nodes, Stop without a running run) are disabled.
 - **Toolbar**: icons for New, Open, Save, Save as, undo/redo, **Live**, **Full run** (▶), **Stop**, Import, Check, Export, Schedule, History and this manual (?). Hover over an icon to see the name of the command and what it does.
 - **Left panel**: the node palette, the node **templates** (ready-made commands, searchable) and the pipeline **variables**.
 - **Canvas**: the nodes and their connections. Drag the background to move the view, use the mouse wheel to zoom and the icons at the bottom right to zoom and fit the view.
@@ -660,7 +670,18 @@ A node with `input: none` receives no data on stdin, but it can still have input
 
 ## Examples
 
-The examples are in the `examples` folder of the package, in two versions with the same structure: `it` (names and texts in Italian) and `en` (in English). The results are the same in both languages.
+The examples are built into the program and installed with every package, in two versions with the same structure: `it` (names and texts in Italian) and `en` (in English). The results are the same in both languages.
+
+**File → Open example…** (also in the browser editor) shows them grouped as *Basic*, *Advanced* and *Bioinformatics*, with a description of each. When opened, the examples are copied, with their data and scripts, to the user's `~/DataPipe/examples` folder (or the one set by `DATAPIPE_EXAMPLES`), and the pipeline opens from there: it runs, changes and saves without touching the installed files. Files already copied are not overwritten, so your changes stay; **Restore the original files** brings them back to the program's version.
+
+| System | Installed examples |
+| --- | --- |
+| Linux (.deb, .rpm, Arch) | `/usr/share/doc/datapipe/examples` |
+| Windows | `C:\Program Files\DataPipe\examples`, with the *DataPipe examples* shortcut in the Start menu |
+| macOS | `/Library/DataPipe/examples` (or `~/Library/DataPipe/examples` when installed only for the user) and inside the app; in the `.dmg`, the `Examples` folder |
+| portable packages | the `examples` folder beside the program |
+
+From the command line: `datapipe examples` lists them, `datapipe examples install [--force]` copies them all to `~/DataPipe/examples`, `datapipe examples path NAME` copies them and prints the path of one, for example `datapipe gui $(datapipe examples path failed-logins)`.
 
 ### Basic examples
 
@@ -698,12 +719,12 @@ If there are IPs to block, an `awk` node writes the `nft` rules to `results/ban-
 
 ### Running the examples
 
-From the interface: **Open**, choose the file, authorize the programs. From the command line:
+From the interface: **File → Open example…**. From the command line, in the examples folder (`cd ~/DataPipe/examples` after `datapipe examples install`):
 
 ```
-datapipe run examples/advanced/en/web-traffic.pipe.yaml --set max_5xx=100
-datapipe run examples/advanced/en/security-correlation.pipe.yaml --until toban
-datapipe export examples/advanced/en/inventory-check.pipe.yaml -o inventory.sh
+datapipe run advanced/en/web-traffic.pipe.yaml --set max_5xx=100
+datapipe run advanced/en/security-correlation.pipe.yaml --until toban
+datapipe export advanced/en/inventory-check.pipe.yaml -o inventory.sh
 ```
 
 `examples/generate.py` regenerates the pipelines in both languages and the synthetic data (always the same: the generator is deterministic).

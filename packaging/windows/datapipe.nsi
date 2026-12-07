@@ -78,6 +78,8 @@ LangString DESC_OPENWITH ${LANG_ENGLISH} "Adds DataPipe to the 'Open with' menu 
 LangString DESC_OPENWITH ${LANG_ITALIAN} "Aggiunge DataPipe al menu 'Apri con' dei file .yaml, senza cambiare il programma predefinito."
 LangString SHOWMANUAL ${LANG_ENGLISH} "Show the user manual"
 LangString SHOWMANUAL ${LANG_ITALIAN} "Mostra il manuale d'uso"
+LangString EXAMPLES ${LANG_ENGLISH} "DataPipe examples"
+LangString EXAMPLES ${LANG_ITALIAN} "Esempi di DataPipe"
 !ifdef HAVEPDF
 LangString MANUALFILE ${LANG_ENGLISH} "DataPipe-manual.pdf"
 LangString MANUALFILE ${LANG_ITALIAN} "DataPipe-manuale.pdf"
@@ -123,6 +125,7 @@ Section "$(SEC_MAIN)" SecMain
   CreateDirectory "$SMPROGRAMS\DataPipe"
   CreateShortCut "$SMPROGRAMS\DataPipe\DataPipe.lnk" "$INSTDIR\datapipe-gui.exe" "" "$INSTDIR\datapipe.ico" 0
   CreateShortCut "$SMPROGRAMS\DataPipe\$(SHOWMANUAL).lnk" "$INSTDIR\$(MANUALFILE)"
+  CreateShortCut "$SMPROGRAMS\DataPipe\$(EXAMPLES).lnk" "$INSTDIR\examples"
   CreateShortCut "$SMPROGRAMS\DataPipe\Uninstall DataPipe.lnk" "$INSTDIR\uninstall.exe"
 
   WriteUninstaller "$INSTDIR\uninstall.exe"

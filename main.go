@@ -90,6 +90,8 @@ func main() {
 		code, err = cmdModule(args)
 	case "git":
 		code, err = cmdGit(args)
+	case "examples":
+		code, err = cmdExamples(args)
 	case "manual":
 		err = cmdManual(args)
 	case "galaxy":

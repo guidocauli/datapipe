@@ -457,6 +457,8 @@ func serve(addrPort int, initial string, browser bool) error {
 	mux.HandleFunc("/api/git/commit", s.guard(s.handleGitCommit))
 	mux.HandleFunc("/api/git/show", s.guard(s.handleGitShow))
 	mux.HandleFunc("/api/module/publish", s.guard(s.handleModulePublish))
+	mux.HandleFunc("/api/examples", s.guard(s.handleExamples))
+	mux.HandleFunc("/api/examples/open", s.guard(s.handleExampleOpen))
 	mux.HandleFunc("/i18n.js", s.guard(handleI18N))
 	mux.HandleFunc("/manual", s.guard(handleManual))
 	fileSrv := http.FileServer(http.FS(static))

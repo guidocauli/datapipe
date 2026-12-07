@@ -105,25 +105,14 @@ type App struct {
 	tut       *tutorial                    // tutorial interattivo
 	graphArea *fyne.Container              // canvas con il pannello del tutorial
 	frames    map[string]*canvas.Rectangle // cornici del tutorial
+	menu      *menuState                   // barra dei menu
 }
 
 // Run avvia l'interfaccia nativa; initial è un file .pipe.yaml opzionale.
 func Run(version, initial string) error {
 	setupDesktop() // Linux: voce del menu e icone, prima di aprire la finestra
 	a := newApp(app.NewWithID("it.guidocauli.datapipe"), version)
-	a.win.SetCloseIntercept(func() {
-		if !a.dirty {
-			a.clearRecovery()
-			a.win.Close()
-			return
-		}
-		dialog.ShowConfirm(i18n.T("gui.unsaved.title"), i18n.T("gui.unsaved.quit"), func(ok bool) {
-			if ok {
-				a.clearRecovery()
-				a.win.Close()
-			}
-		}, a.win)
-	})
+	a.win.SetCloseIntercept(a.requestClose)
 	a.startAutosave()
 	a.startProgress()
 	if a.offerRecovery() {
@@ -166,6 +155,22 @@ func newApp(fa fyne.App, version string) *App {
 	return a
 }
 
+// requestClose chiude la finestra (e il programma), chiedendo conferma se ci
+// sono modifiche non salvate: chiusura della finestra e menu File → Esci.
+func (a *App) requestClose() {
+	if !a.dirty {
+		a.clearRecovery()
+		a.win.Close()
+		return
+	}
+	dialog.ShowConfirm(i18n.T("gui.unsaved.title"), i18n.T("gui.unsaved.quit"), func(ok bool) {
+		if ok {
+			a.clearRecovery()
+			a.win.Close()
+		}
+	}, a.win)
+}
+
 func newPipeline(dir string) *engine.Pipeline {
 	return &engine.Pipeline{Version: 1, Dir: dir, Settings: &engine.Settings{},
 		Nodes: []*engine.Node{
@@ -191,6 +196,7 @@ func (a *App) build() {
 		} else if a.cancel != nil {
 			a.cancel()
 		}
+		a.syncMenu()
 	}
 	a.zoomLbl = widget.NewLabel("100%")
 	coreLbl := widget.NewLabel("")
@@ -217,6 +223,7 @@ func (a *App) build() {
 			title("DataPipe"),
 			iconButton(theme.DocumentCreateIcon(), "gui.toolbar.new", "gui.tip.new", a.newPipeline),
 			iconButton(theme.FolderOpenIcon(), "gui.toolbar.open", "gui.tip.open", a.openDialog),
+			iconButton(iconExamples, "gui.menu.open_example", "gui.tip.open_example", a.examplesDialog),
 			a.frame(zSave, iconButton(theme.DocumentSaveIcon(), "gui.toolbar.save", "gui.tip.save", func() { a.save(false) })),
 			iconButton(iconSaveAs, "gui.toolbar.save_as", "gui.tip.save_as", func() { a.save(true) }),
 			a.undoBtn, a.redoBtn,
@@ -298,6 +305,7 @@ func (a *App) build() {
 	})
 	a.win.Canvas().SetOnTypedRune(a.graph.TypedRune) // + - 0: zoom
 	a.editorShortcuts()
+	a.buildMenu()
 }
 
 // clipped mette il canvas in uno scroll senza barre, che ne ritaglia il contenuto.
@@ -417,6 +425,7 @@ func (a *App) afterSelect() {
 	a.graph.Refresh()
 	a.renderInspector()
 	a.pv.update()
+	a.syncMenu()
 }
 
 func (a *App) selectedNode() *engine.Node {

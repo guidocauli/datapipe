@@ -19,9 +19,12 @@ L'interfaccia è disponibile in **italiano** e in **inglese**, con un manuale d'
 | Arch Linux | `datapipe-2026.12.4-1-x86_64.pkg.tar.zst` (o `aarch64`) | `sudo pacman -U datapipe-2026.12.4-1-x86_64.pkg.tar.zst` |
 | Qualsiasi Linux | `datapipe-linux.tar.gz` | estrai e lancia `./install.sh` (per l'utente, in `~/.local`) o `sudo ./install.sh --system` (in `/usr/local`); `--uninstall` lo rimuove |
 | Windows | `datapipe-windows-setup.exe` | eseguilo; a scelta collegamento sul desktop, voce nel PATH e "Apri con" per i file `.yaml`; si disinstalla da Impostazioni → App |
-| macOS | `datapipe-macos.dmg` | aprilo e trascina DataPipe in Applicazioni; la prima volta clic destro → Apri (l'app non è notarizzata) |
+| macOS | `datapipe-macos.pkg` | eseguilo: installa DataPipe in Applicazioni ed esempi e manuali in `Library/DataPipe`, per tutti gli utenti o solo per te (`~/Applications`, `~/Library/DataPipe`); la prima volta clic destro → Apri (non notarizzato) |
+| macOS | `datapipe-macos.dmg` | contiene lo stesso installer, oppure trascina DataPipe in Applicazioni; accanto ci sono la cartella `Examples` e i manuali |
 
-Ogni installer aggiunge DataPipe al menu delle applicazioni con la sua icona. Su Linux la voce `.desktop` registra anche i file `.pipe.yaml`, che si aprono in DataPipe con un doppio clic.
+Ogni installer aggiunge DataPipe al menu delle applicazioni con la sua icona.
+
+Gli esempi si installano con ogni pacchetto (`/usr/share/doc/datapipe/examples` su Linux, `C:\Program Files\DataPipe\examples` su Windows con un collegamento nel menu Start, `Library/DataPipe/examples` e dentro l'app su macOS) e sono anche incorporati nel programma: **File → Apri esempio…** (o `datapipe examples`) li copia in `~/DataPipe/examples`, dove si eseguono e si salvano le modifiche. Su Linux la voce `.desktop` registra anche i file `.pipe.yaml`, che si aprono in DataPipe con un doppio clic.
 
 Pacchetti portabili, da usare senza installare: `datapipe-linux.tar.gz`, `datapipe-windows.zip`, `datapipe-macos.zip` (CLI ed editor nel browser) e `datapipe-macos-app.zip` (l'app), con una cartella per architettura. `datapipe-2026.12.4-bin.tar.gz` contiene tutti i pacchetti, `datapipe-2026.12.4-src.tar.gz` i sorgenti.
 
@@ -31,7 +34,10 @@ Pacchetti portabili, da usare senza installare: `datapipe-linux.tar.gz`, `datapi
 datapipe                                   # interfaccia nativa con una pipeline nuova
 datapipe examples/it/accessi-falliti.pipe.yaml
 datapipe serve file.pipe.yaml              # editor nel browser (anche da remoto con un tunnel SSH)
+datapipe examples                          # esempi incorporati; "examples path NOME" li copia in ~/DataPipe/examples
 ```
+
+Tutte le funzioni dell'interfaccia nativa sono nella barra dei menu (File, Modifica, Visualizza, Pipeline, Esegui, Versioni, Aiuto), con icone e scorciatoie da tastiera; la barra degli strumenti tiene quelle più usate.
 
 ## Funzioni
 
@@ -99,6 +105,7 @@ datapipe lock     file.pipe.yaml
 datapipe diff     a.pipe.yaml b.pipe.yaml | file.pipe.yaml [--rev revisione]
 datapipe module   list | show nome[@vincolo] | publish file.pipe.yaml [--version v | --bump minor]
 datapipe git      log file.pipe.yaml | commit file.pipe.yaml -m messaggio
+datapipe examples [list] | install [--force] [-d cartella] | path nome
 datapipe manual   [--lang it|en]
 datapipe version
 ```
@@ -164,6 +171,8 @@ Una variabile marcata come segreta non viene mai scritta nel file .pipe.yaml. Il
 
 ## Esempi
 
+Nel programma: **File → Apri esempio…** (Ctrl+Maiusc+E, anche nell'editor nel browser) li elenca per gruppo e li copia in `~/DataPipe/examples` (o `DATAPIPE_EXAMPLES`) prima di aprirli: i file già copiati restano, quindi le modifiche non si perdono, salvo con *Ripristina gli originali*. Da riga di comando: `datapipe examples` li elenca, `datapipe examples install [--force]` li copia tutti, `datapipe examples path NOME` li copia e stampa il percorso di uno.
+
 Gli stessi esempi sono in `examples/it` (nomi e testi in italiano) e in `examples/en` (in inglese):
 
 - `accessi-falliti.pipe.yaml` / `failed-logins.pipe.yaml`: tentativi SSH falliti per IP, con script python, variabile con cursore, condizione e Output.
@@ -213,7 +222,7 @@ Facoltativi: `bubblewrap` (sandbox dell'anteprima), `podman` o `docker` (nodi in
 ## Note Windows e macOS
 
 - **Windows**: `datapipe.exe` apre la GUI e offre la CLI dalla console; `datapipe-gui.exe` apre solo la finestra. Gli script bash richiedono Git Bash o WSL. Ogni nodo gira in un job object: alla fine del nodo terminano anche i processi figli rimasti attivi.
-- **macOS**: l'app e il `.dmg` si compilano su un Mac con la GitHub Action `.github/workflows/release.yml` (`packaging/macos/make-app.sh`), che li allega a ogni release pubblicata. Il pacchetto `datapipe-macos.zip` compilato su Linux include solo CLI ed editor nel browser. L'app ha una firma ad hoc ma non è notarizzata: al primo avvio usa clic destro → Apri. Avviato dal Finder, DataPipe legge il PATH della shell di login, quindi trova i programmi installati con Homebrew.
+- **macOS**: l'app, l'installer `.pkg` e il `.dmg` si compilano su un Mac con la GitHub Action `.github/workflows/release.yml` (`packaging/macos/make-app.sh`, `packaging/macos/distribution.xml`), che li allega a ogni release pubblicata. Il pacchetto `datapipe-macos.zip` compilato su Linux include solo CLI ed editor nel browser. L'app ha una firma ad hoc ma non è notarizzata: al primo avvio usa clic destro → Apri. Avviato dal Finder, DataPipe legge il PATH della shell di login, quindi trova i programmi installati con Homebrew.
 
 ## Compilazione
 

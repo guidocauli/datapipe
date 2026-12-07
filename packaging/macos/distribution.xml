@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DataPipe — Guido Cauli: installer macOS (productbuild).
+     Installa DataPipe.app in Applications e documentazione ed esempi in
+     Library/DataPipe, per tutti gli utenti o solo per l'utente attuale. -->
+<installer-gui-script minSpecVersion="2">
+    <title>DataPipe @VERSION@</title>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <license file="LICENSE.txt"/>
+    <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="true"/>
+    <options customize="never" require-scripts="false" hostArchitectures="x86_64,arm64"/>
+    <choices-outline>
+        <line choice="default"/>
+    </choices-outline>
+    <choice id="default" title="DataPipe">
+        <pkg-ref id="it.guidocauli.datapipe"/>
+    </choice>
+    <pkg-ref id="it.guidocauli.datapipe" version="@VERSION@" onConclusion="none">datapipe.pkg</pkg-ref>
+</installer-gui-script>

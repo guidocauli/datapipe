@@ -396,6 +396,7 @@ func (a *App) updateUndoButtons() {
 	} else {
 		a.redoBtn.Disable()
 	}
+	a.syncMenu()
 }
 
 // ------------------------------------------------------------------ salvataggio automatico
@@ -611,6 +612,7 @@ func (a *App) startProgress() {
 				} else {
 					a.stopBtn.Disable()
 				}
+				a.syncMenu()
 				if !running || a.runStart.IsZero() {
 					return
 				}

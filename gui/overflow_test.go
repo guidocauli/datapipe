@@ -179,7 +179,7 @@ func TestNoTextOverflow(t *testing.T) {
 				func() { a.nodeWizard("input") }, func() { w := a.nodeWizard("logic"); w.next() }, func() { w := a.nodeWizard("input"); w.node.Source = "command"; w.next() },
 				func() {
 					a.regexTester(regexTest{pattern: "ERROR|error", flavor: flavorRE2, apply: func(string, bool) {}})
-				}, a.profileDialog, a.compareDialog, func() { a.moduleDialog(func(string) {}) }, a.publishDialog, a.gitDialog,
+				}, a.profileDialog, a.compareDialog, func() { a.moduleDialog(func(string) {}) }, a.publishDialog, a.gitDialog, a.examplesDialog, a.aboutDialog,
 				func() { a.varProps(&a.p.Vars[0]) }, func() {
 					old := *a.p
 					old.Nodes = old.Nodes[1:]
