@@ -307,7 +307,7 @@ func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.fixDir(req.Pipeline)
-	if req.Format != "" && req.Format != "bash" {
+	if req.Format != "" && req.Format != "bash" && req.Format != engine.FormatPython {
 		// formati a cartella (make, Snakemake, DAGMan, Nextflow, CWL): zip in base64
 		files, err := engine.ExportFiles(req.Pipeline, version, req.Format)
 		if err != nil {
@@ -351,7 +351,11 @@ func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
 			"zip_name": base + ".zip", "files": strings.Join(names, ", ")})
 		return
 	}
-	sh, err := engine.ExportBash(req.Pipeline, version)
+	gen := engine.ExportBash
+	if req.Format == engine.FormatPython {
+		gen = engine.ExportPython
+	}
+	sh, err := gen(req.Pipeline, version)
 	if err != nil {
 		jsonErr(w, http.StatusBadRequest, err.Error())
 		return

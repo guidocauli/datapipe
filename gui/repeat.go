@@ -93,12 +93,11 @@ func (a *App) repeatCondition(box *fyne.Container, n *engine.Node, header bool, 
 	maxFail.SetChecked(n.MaxFail)
 	maxFail.OnChanged = func(on bool) { n.MaxFail = on; a.onEdit(true) }
 	box.Add(neg)
-	box.Add(row(
-		field(i18n.T("gui.repeat.max_iter"), numEntry(float64(n.MaxIter), strconv.Itoa(engine.DefaultMaxIter), func(v float64, _ bool) {
-			n.MaxIter = clampInt(int(v), 0, engine.MaxIterLimit)
-			a.onEdit(true)
-		}), i18n.T("gui.repeat.max_iter_help", engine.PreviewIters)),
-		container.NewVBox(fieldLabel(" "), maxFail)))
+	box.Add(field(i18n.T("gui.repeat.max_iter"), numEntry(float64(n.MaxIter), strconv.Itoa(engine.DefaultMaxIter), func(v float64, _ bool) {
+		n.MaxIter = clampInt(int(v), 0, engine.MaxIterLimit)
+		a.onEdit(true)
+	}), i18n.T("gui.repeat.max_iter_help", engine.PreviewIters)))
+	box.Add(maxFail)
 	box.Add(help(engine.RepeatSummary(n)))
 }
 

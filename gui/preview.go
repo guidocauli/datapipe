@@ -161,6 +161,12 @@ func (p *preview) update() {
 	if r.Resumed {
 		p.chips.Add(chip(i18n.T("gui.chip.resumed"), colMuted))
 	}
+	if r.Iterations > 0 {
+		p.chips.Add(chip(i18n.T("gui.chip.iterations", r.Iterations), colMuted))
+	}
+	if r.Attempt > 1 {
+		p.chips.Add(chip(i18n.T("gui.chip.attempt", r.Attempt), colWarn))
+	}
 	if r.Job != "" {
 		p.chips.Add(chip(r.Job, colRun))
 	}

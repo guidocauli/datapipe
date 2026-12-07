@@ -454,7 +454,7 @@ func cmdCheck(args []string) (int, error) {
 func cmdExport(args []string) error {
 	fs := flag.NewFlagSet("export", flag.ExitOnError)
 	out := fs.String("o", "", i18n.T("cli.flag.export_out"))
-	format := fs.String("format", "bash", "bash | makefile | snakemake | dagman | nextflow | cwl | galaxy")
+	format := fs.String("format", "bash", "bash | python | makefile | snakemake | dagman | nextflow | cwl | galaxy")
 	gxURL := fs.String("galaxy-url", engine.DefaultGalaxyURL, i18n.T("cli.flag.galaxy_url"))
 	gxWrappers := fs.Bool("wrappers", false, i18n.T("cli.flag.galaxy_wrappers"))
 	gxOffline := fs.Bool("offline", false, i18n.T("cli.flag.galaxy_offline"))
@@ -488,8 +488,12 @@ func cmdExport(args []string) error {
 		fmt.Fprintf(os.Stderr, i18n.T("cli.export.written"), *format, *out, len(res.Files))
 		return nil
 	}
-	if *format == "bash" {
-		sh, err := engine.ExportBash(p, version)
+	if *format == "bash" || *format == engine.FormatPython {
+		gen := engine.ExportBash
+		if *format == engine.FormatPython {
+			gen = engine.ExportPython
+		}
+		sh, err := gen(p, version)
 		if err != nil {
 			return err
 		}

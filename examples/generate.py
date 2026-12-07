@@ -591,13 +591,19 @@ path traversal, SQL injection and XSS. Synthetic data."""),
   {"id": "req", "type": "input", "label": tr("Richieste (path e query)", "Requests (path and query)"), "pos": [40, 160], "source": "file", "path": "../data/encoded-requests.txt"},
   {"id": "dec", "type": "repeat", "label": tr("Decodifica fino alla convergenza", "Decode until convergence"), "pos": [320, 160],
    "body": "script", "lang": "python", "test": "converged", "max_iter": 8,
-   "code": """import sys
+   "code": tr("""import sys
 from urllib.parse import unquote
 
 # un livello di percent-encoding per giro
 for line in sys.stdin:
     sys.stdout.write(unquote(line))
-"""},
+""", """import sys
+from urllib.parse import unquote
+
+# one level of percent-encoding per iteration
+for line in sys.stdin:
+    sys.stdout.write(unquote(line))
+""")},
   {"id": "attacks", "type": "command", "label": tr("Richieste sospette", "Suspicious requests"), "pos": [600, 160], "program": "grep",
    "args": ["-E", "-i", "\\.\\.[/\\\\]|' or |;drop |<script"], "ok_codes": [0, 1]},
   {"id": "count", "type": "command", "label": tr("Conteggio per tipo", "Count per type"), "pos": [880, 160], "program": "awk",

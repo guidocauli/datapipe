@@ -64,6 +64,11 @@
    "after": "## Esempi",
    "image": "examples",
    "caption": "*File → Apri esempio…*: gli esempi divisi per gruppo, con la descrizione e la cartella in cui si copiano."
+  },
+  {
+   "after": "### Nodo Ripeti",
+   "image": "repeat",
+   "caption": "Un nodo Ripeti che decodifica le richieste fino alla convergenza (esempio *Decodifica ripetuta degli URL*): condizione «dati invariati» e anteprima dopo l'ultimo giro."
   }
  ],
  "en": [
@@ -131,6 +136,11 @@
    "after": "## Examples",
    "image": "examples",
    "caption": "*File → Open example…*: the examples by group, with the description and the folder they are copied to."
+  },
+  {
+   "after": "### Repeat node",
+   "image": "repeat",
+   "caption": "A Repeat node that decodes the requests until convergence (example *Repeated URL decoding*): \"data unchanged\" condition and preview after the last iteration."
   }
  ]
 }

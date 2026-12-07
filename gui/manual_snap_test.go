@@ -124,6 +124,11 @@ func TestManualScreenshots(t *testing.T) {
 		a.renderInspector()
 		shot("settings")
 
+		// nodo Ripeti (esempio della decodifica ripetuta)
+		open(map[string]string{i18n.Italian: "decodifica-url.pipe.yaml", i18n.English: "url-decoding.pipe.yaml"}[lang])
+		a.selectNode("dec")
+		shot("repeat")
+
 		// Apri esempio…, con un esempio bioinformatico selezionato
 		t.Setenv("PNS_EXAMPLES", "/home/user/PipeNodeStudio/examples") // la finestra non scrive nulla
 		a.examplesDialog()

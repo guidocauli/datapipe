@@ -27,6 +27,7 @@ type exportFormat struct {
 func exportFormats() []exportFormat {
 	return []exportFormat{
 		{key: "bash", label: i18n.T("gui.export.bash"), ext: ".sh", gen: engine.ExportBash},
+		{key: engine.FormatPython, label: i18n.T("gui.export.python"), ext: ".py", gen: engine.ExportPython},
 		stepsFormat(engine.FormatMake, "Makefile (make -j)"),
 		stepsFormat(engine.FormatSnakemake, "Snakemake"),
 		stepsFormat(engine.FormatDAGMan, "HTCondor DAGMan"),
@@ -107,7 +108,7 @@ func (a *App) exportDialogFormat(key string) {
 			path := w.URI().Path()
 			w.Write([]byte(text.Text))
 			w.Close()
-			if cur.ext == ".sh" {
+			if cur.ext == ".sh" || cur.ext == ".py" {
 				os.Chmod(path, 0o755)
 			}
 			a.setStatus(i18n.T("gui.status.export_saved") + path)

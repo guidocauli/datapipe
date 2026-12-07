@@ -70,7 +70,7 @@ All the functions of the native interface are in the menu bar (File, Edit, View,
 - **Retries after an error** per node, limited to given exit codes, with memory limit and timeout multiplied at each attempt; in the exports they become `retries` (Snakemake), `errorStrategy`/`maxRetries` (Nextflow) and `RETRY` (DAGMan).
 - **Run profile**: time, CPU, peak memory and cores of every node, with a Gantt chart (`run --profile`); per-node **memory limit**.
 - **Cluster execution** on **Slurm** or **HTCondor**: command, script and *For each* nodes become jobs, with their state (queued, running, job number) on the canvas.
-- Export to a standalone **bash** script, to a folder of steps for **make**, **Snakemake**, **HTCondor DAGMan** or **Nextflow**, to a **CWL v1.2** workflow, or to a **Galaxy** workflow (usegalaxy.it or custom servers).
+- Export to a standalone **bash** or **Python 3** script (standard library only, also on Windows), to a folder of steps for **make**, **Snakemake**, **HTCondor DAGMan** or **Nextflow**, to a **CWL v1.2** workflow, or to a **Galaxy** workflow (usegalaxy.it or custom servers).
 - Scheduling with systemd timers or cron, folder watching, e-mail notifications.
 
 **Reproducibility**
@@ -96,7 +96,7 @@ All the functions of the native interface are in the menu bar (File, Edit, View,
 pipenode run      file.pipe.yaml [-i input] [--set var=value]... [--sample] [--stream] [--jobs N] [--cache] [--until id]
                   [--resume] [--no-checkpoint] [--profile] [--cluster slurm|htcondor|none] [-q] [notifications]
 pipenode check    file.pipe.yaml
-pipenode export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|nextflow|cwl|galaxy] [-o destination]
+pipenode export   file.pipe.yaml [--format bash|python|makefile|snakemake|dagman|nextflow|cwl|galaxy] [-o destination]
 pipenode galaxy   servers | add URL [name] | remove URL | key URL | tools URL
 pipenode import   'cat log | grep -i error | sort | uniq -c' [-o new.pipe.yaml]
 pipenode sweep    file.pipe.yaml --var threshold --values 5,10,20|1:50:5 [--node id] [--full] [--jobs N] [--cache]

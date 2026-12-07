@@ -250,6 +250,7 @@ Il messaggio del nodo riporta il tentativo con cui è terminato; lo storico lo r
 | Export | Nodo Ripeti | Tentativi |
 | --- | --- | --- |
 | Script bash, Makefile | ciclo `while` nel passo del nodo | ciclo dei tentativi nel passo, con timeout e fattore |
+| Script Python | ciclo nel motore dello script | tentativi nel motore dello script, con timeout, limite di memoria (Linux) e fattore |
 | Snakemake | ciclo nel passo del nodo | `retries` e risorse (`mem_mb`, `runtime`) in funzione del tentativo; Snakemake ripete dopo qualsiasi errore |
 | Nextflow | ciclo nel passo del nodo | `errorStrategy` con i codici indicati, `maxRetries`, `memory` e `time` in funzione di `task.attempt` |
 | HTCondor DAGMan | ciclo nel passo del nodo | `RETRY`, `request_memory` in funzione di `$(RETRY)`; con i codici indicati, uno script POST decide se ripetere |
@@ -455,6 +456,7 @@ Per un nodo lento o remoto, **Congela output** salva l'output corrente in `.pipe
 **Export** produce:
 
 - **Script bash**: uno script autonomo equivalente al run completo, compresi i timeout dei nodi (con il comando `timeout` di coreutils, o `gtimeout` su macOS);
+- **Script Python 3**: uno script autonomo equivalente al run completo, che utilizza solo la libreria standard (Python 3.8 o successivo) e non richiede awk, sed o coreutils; funziona quindi anche su Windows. Contiene la descrizione della pipeline (`PIPELINE`) e il motore che la esegue: tutti i tipi di nodo, ambienti conda, nodi SSH e in container, timeout e limite di memoria (su Linux), tentativi e nodi Ripeti. Opzioni: `--set NOME=VALORE` per le variabili, `--dir` per la cartella della pipeline, `--jobs N` per eseguire in parallelo i nodi indipendenti. Le sotto-pipeline richiedono `pipenode` nel PATH, come nello script bash;
 - **Makefile**, **Snakemake**, **HTCondor DAGMan** o **Nextflow**: una cartella con uno script per nodo in `steps/` e il file di orchestrazione. Condizioni e unioni sono realizzate tramite file di stato nella cartella di lavoro (`work/`, per Nextflow `work-pipenode/`). DAGMan richiede un filesystem condiviso. L'export Nextflow (DSL2) prevede un processo per nodo, il file `main.nf` e un `nextflow.config` con i profili `standard`, `slurm` e `htcondor` (`nextflow run main.nf -profile slurm`); core e memoria dei nodi vengono tradotti in `cpus` e `memory` dei processi;
 - **CWL v1.2**: `workflow.cwl` (un `CommandLineTool` per nodo, in forma *packed*), `inputs.yml` con file e variabili, e `README.txt` con le note sui nodi tradotti in modo approssimato. Il workflow si esegue con `cwltool workflow.cwl inputs.yml` oppure con Toil, Arvados e gli altri motori CWL. Le condizioni diventano passi con `when`, i *Per ogni* uno `scatter`, le sotto-pipeline un workflow annidato; l'ambiente conda del nodo diventa un `SoftwareRequirement` (`cwltool --beta-conda-dependencies`), il container un `DockerRequirement`, core e memoria un `ResourceRequirement`;
 - **Workflow Galaxy**: si veda *Export verso Galaxy*.
@@ -524,7 +526,7 @@ Su Linux, con bubblewrap installato, l'impostazione **Sandbox** esegue i comandi
 pipenode run      file.pipe.yaml [-i input] [--set var=valore]... [--sample] [--stream] [--jobs N] [--cache] [--until id]
                   [--resume] [--no-checkpoint] [--profile] [--cluster slurm|htcondor|none] [-q]
 pipenode check    file.pipe.yaml
-pipenode export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|nextflow|cwl|galaxy] [-o destinazione]
+pipenode export   file.pipe.yaml [--format bash|python|makefile|snakemake|dagman|nextflow|cwl|galaxy] [-o destinazione]
 pipenode galaxy   servers | add URL [nome] | remove URL | key URL | tools URL
 pipenode import   'cmd | cmd ...' [-o nuova.pipe.yaml]
 pipenode sweep    file.pipe.yaml --var nome --values 5,10,20|min:max:passo [--node id] [--full]
@@ -569,7 +571,7 @@ Verifica, senza eseguire alcun programma, l'esistenza di programmi, interpreti, 
 
 ### export
 
-Genera uno script bash (`--format bash`, il default), una cartella di passi per make, Snakemake, HTCondor DAGMan o Nextflow, un workflow CWL (`--format cwl`) oppure un workflow Galaxy. `-o` indica il file o la cartella di destinazione.
+Genera uno script bash (`--format bash`, il default) o Python 3 (`--format python`), una cartella di passi per make, Snakemake, HTCondor DAGMan o Nextflow, un workflow CWL (`--format cwl`) oppure un workflow Galaxy. `-o` indica il file o la cartella di destinazione.
 
 ### import
 

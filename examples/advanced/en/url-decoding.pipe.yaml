@@ -23,7 +23,7 @@ nodes:
       import sys
       from urllib.parse import unquote
 
-      # un livello di percent-encoding per giro
+      # one level of percent-encoding per iteration
       for line in sys.stdin:
           sys.stdout.write(unquote(line))
   - id: attacks

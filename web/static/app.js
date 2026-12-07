@@ -1616,6 +1616,7 @@ function downloadBlob(blob, name) {
 async function exportDialog() {
   const fmt = el('select', {},
     el('option', { value: 'bash', text: t('gui.export.bash') }),
+    el('option', { value: 'python', text: t('gui.export.python') }),
     el('option', { value: 'makefile', text: 'Makefile (make -j)' }),
     el('option', { value: 'snakemake', text: 'Snakemake' }),
     el('option', { value: 'dagman', text: 'HTCondor DAGMan' }),
@@ -1648,7 +1649,7 @@ async function exportDialog() {
     cur = null;
     const galaxy = fmt.value === 'galaxy';
     gxRow.hidden = !galaxy;
-    desc.textContent = galaxy ? t('web.galaxy.desc') : fmt.value === 'bash' ? t('web.export.desc') : t('web.export.desc_dir');
+    desc.textContent = galaxy ? t('web.galaxy.desc') : fmt.value === 'bash' ? t('web.export.desc') : fmt.value === 'python' ? t('web.export.desc_python') : t('web.export.desc_dir');
     ta.value = t('web.galaxy.working');
     try {
       if (galaxy) {
@@ -1705,7 +1706,8 @@ async function exportDialog() {
       const bin = Uint8Array.from(atob(cur.zip), (c) => c.charCodeAt(0));
       downloadBlob(new Blob([bin], { type: 'application/zip' }), cur.zip_name);
     } else {
-      downloadBlob(new Blob([cur.script], { type: 'text/x-shellscript' }), base + '.sh');
+      const py = fmt.value === 'python';
+      downloadBlob(new Blob([cur.script], { type: py ? 'text/x-python' : 'text/x-shellscript' }), base + (py ? '.py' : '.sh'));
     }
   } else if (v === 'send') {
     if (!galaxy) { alertModal(t('gui.galaxy.send'), t('web.galaxy.only_galaxy')); return; }

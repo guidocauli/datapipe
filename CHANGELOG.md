@@ -11,6 +11,7 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 - **Retries after an error** for Command, Script, For each and Repeat nodes, in the full run: `retries`, `retry_codes` (memory limit and timeout always trigger a retry) and `retry_factor`, which multiplies memory limit and timeout at each attempt.
 - Exports: loops and retries run in the steps of bash and make; Snakemake (`retries`, resources by attempt), Nextflow (`errorStrategy`, `maxRetries`, `memory` and `time` by attempt) and HTCondor DAGMan (`RETRY`, `$(RETRY)`, POST script for the retry codes) retry natively; CWL and Galaxy, which have no loops, get the Repeat node unrolled up to `max_iter` with `when` gates.
 - Examples: *Repeated URL decoding* (advanced) and *GC baseline* with iterative sigma clipping (bioinformatics).
+- **Python 3 export** (`export --format python`, also in the interface and in the browser editor): a standalone script that uses the standard library only and needs neither awk, sed nor coreutils, so it also runs on Windows. It contains the pipeline description and an engine with all node types, conda environments, SSH (including file transfer) and container nodes, timeouts, memory limit on Linux, retries and Repeat nodes; options `--set`, `--dir` and `--jobs` for independent nodes in parallel. Its results match the full run on all the examples.
 
 ### Changed
 - File format 3, used only by pipelines with Repeat nodes or retries.

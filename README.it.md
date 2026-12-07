@@ -70,7 +70,7 @@ Tutte le funzioni dell'interfaccia nativa sono nella barra dei menu (File, Modif
 - **Tentativi in caso di errore** per nodo, limitati a codici di uscita indicati, con limite di memoria e timeout moltiplicati a ogni tentativo; negli export diventano `retries` (Snakemake), `errorStrategy`/`maxRetries` (Nextflow) e `RETRY` (DAGMan).
 - **Profilo del run**: tempo, CPU, picco di memoria e core di ogni nodo, con diagramma di Gantt (`run --profile`); **limite di memoria** per nodo.
 - **Esecuzione su cluster** **Slurm** o **HTCondor**: i nodi Comando, Script e *Per ogni* vengono sottomessi come job, con il loro stato (in coda, in corso, numero del job) nel canvas.
-- Export come script **bash** autonomo, come cartella di passi per **make**, **Snakemake**, **HTCondor DAGMan** o **Nextflow**, come workflow **CWL v1.2**, o come workflow **Galaxy** (usegalaxy.it o server personalizzati).
+- Export come script **bash** o **Python 3** autonomo (solo libreria standard, anche su Windows), come cartella di passi per **make**, **Snakemake**, **HTCondor DAGMan** o **Nextflow**, come workflow **CWL v1.2**, o come workflow **Galaxy** (usegalaxy.it o server personalizzati).
 - Pianificazione con timer systemd o cron, osservazione di cartelle, notifiche email.
 
 **Riproducibilità**
@@ -96,7 +96,7 @@ Tutte le funzioni dell'interfaccia nativa sono nella barra dei menu (File, Modif
 pipenode run      file.pipe.yaml [-i input] [--set var=valore]... [--sample] [--stream] [--jobs N] [--cache] [--until id]
                   [--resume] [--no-checkpoint] [--profile] [--cluster slurm|htcondor|none] [-q] [notifiche]
 pipenode check    file.pipe.yaml
-pipenode export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|nextflow|cwl|galaxy] [-o destinazione]
+pipenode export   file.pipe.yaml [--format bash|python|makefile|snakemake|dagman|nextflow|cwl|galaxy] [-o destinazione]
 pipenode galaxy   servers | add URL [nome] | remove URL | key URL | tools URL
 pipenode import   'cat log | grep -i error | sort | uniq -c' [-o nuova.pipe.yaml]
 pipenode sweep    file.pipe.yaml --var soglia --values 5,10,20|1:50:5 [--node id] [--full] [--jobs N] [--cache]
