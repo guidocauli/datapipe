@@ -6,6 +6,8 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+## [2026.12.8] — 2026-12-07
+
 ### Changed
 - Python 3 export: the memory limit is applied on all systems — on Linux and macOS by checking the memory of the process group (on macOS through `ps`), on Windows through a job object that also terminates the processes left over.
 - Site: Repeat node, retries and Python export in the presentation, with the *GC baseline* example.
@@ -107,7 +109,8 @@ First public release.
 - Export to bash, make, Snakemake, HTCondor DAGMan and Galaxy (usegalaxy.it or custom servers); scheduling with systemd or cron.
 - Installers for Linux (.deb, .rpm, Arch), Windows and macOS.
 
-[Unreleased]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.7...HEAD
+[Unreleased]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.8...HEAD
+[2026.12.8]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.7...v2026.12.8
 [2026.12.7]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.6...v2026.12.7
 [2026.12.6]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.5...v2026.12.6
 [2026.12.5]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.4...v2026.12.5
