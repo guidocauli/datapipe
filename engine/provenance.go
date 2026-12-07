@@ -56,6 +56,9 @@ type NodeRecord struct {
 	CPUMs   float64 `json:"cpu_ms,omitempty"`
 	MaxRSS  int64   `json:"max_rss,omitempty"`
 	Cores   int     `json:"cores,omitempty"`
+	// Stderr: inizio dello stderr di un nodo non riuscito; Job: job del cluster o task di Nextflow
+	Stderr string `json:"stderr,omitempty"`
+	Job    string `json:"job,omitempty"`
 }
 
 type Digest struct {
@@ -252,6 +255,13 @@ func Record(p *Pipeline, path, mode, version string, start time.Time, outs map[s
 			nr.Cached, nr.Resumed = r.Cached, r.Resumed
 			nr.Attempt, nr.Iterations = r.Attempt, r.Iterations
 			nr.StartMs, nr.CPUMs, nr.MaxRSS, nr.Cores = r.Start, r.CPU, r.MaxRSS, r.Cores
+			nr.Job = r.Job
+			if r.Status == StError && r.Err != nil {
+				nr.Stderr = r.Err.Text
+				if len(nr.Stderr) > maxRecordStderr {
+					nr.Stderr = nr.Stderr[:maxRecordStderr] + "…"
+				}
+			}
 			if r.Status == StError || r.Status == StBlocked {
 				rec.OK = false
 			}
@@ -286,6 +296,9 @@ func Record(p *Pipeline, path, mode, version string, start time.Time, outs map[s
 	}
 	return rec, nil
 }
+
+// maxRecordStderr: byte di stderr conservati nello storico per un nodo non riuscito.
+const maxRecordStderr = 8 << 10
 
 func summaryLine(n *Node) string {
 	if n.Type == TypeSub {

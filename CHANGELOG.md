@@ -13,6 +13,8 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 - **Items per job** for *For each* nodes on Slurm or HTCondor: several items run in sequence in a single job, with separate results per item.
 - Example *Per-sample quality control (samplesheet)* (bioinformatics), with four samples and a summary per condition.
 - File format 4, used only by pipelines with samplesheets, groups, batches or the Nextflow engine.
+- **Resume per item** in *For each* nodes: items already completed are not run again when an interrupted run is resumed, nor in the later attempts of the same run.
+- **HTML run report** (history → *HTML report*, `pipenode run --report file.html`, `pipenode history --report id`): summary, timeline, times and resources per node, errors with stderr, outputs with SHA-256; the history now keeps the start of stderr of failed nodes and the job of each node.
 
 ### Changed
 - **Nextflow export in the nf-core style**: one module per node in `modules/local/`, step scripts in `bin/`, parameters in `nextflow.config` and `nextflow_schema.json` (types, limits, choices), strict syntax checked with `nextflow lint`. Data pass between processes as files, so no shared work folder is needed and `-resume` works per node; results are published to `--outdir` (`--publish_all true` for every node). Requires Nextflow 24.04 or later.

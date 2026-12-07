@@ -294,6 +294,8 @@ A node is resumed only if configuration, variables used and upstream nodes are t
 - In the pipeline settings, **Save results for resuming** turns the checkpoint off (`no_checkpoint: true`): useful when the outputs are huge and disk space matters.
 - From the command line: `pipenode run file --resume`; `pipenode checkpoint file` shows what is saved, `--clear` deletes it.
 
+**Resume per item.** In a *For each* every successful item is saved as well: if the node fails for some items, resuming runs again only those that failed, and the same happens in the later attempts of the same run (*Retries after an error*). An item is reused when the node configuration, the variables used and the data of the item (line, samplesheet fields, file content) are unchanged; the node message states how many items were reused. Nodes marked as nondeterministic always run all their items again.
+
 ### Run profile
 
 **Profile** (toolbar) shows the last run as a Gantt chart: for every node start and duration, CPU time, peak memory (RSS) and granted cores. At the top there are the total duration, the overall CPU and the average busy cores: a value close to 1 on a machine with many cores means that the pipeline is mostly sequential. Light bars are nodes taken from the cache or resumed. A click on the name selects the node.
@@ -526,7 +528,9 @@ pipenode galaxy servers | add URL [name] | remove URL | key URL | tools URL
 
 Every full run is recorded in `.pipenode/runs/<id>/`: the pipeline used, host, user, variables (secret ones masked) and, for each node, status, duration, command, program version, SHA-256 hash and output (up to 16 MB).
 
-**History** lists the runs. For each run it is possible to view the saved outputs, **Verify** the hashes, **Compare** an output with the current preview, **Restore** the pipeline of that run, view the **Profile** with times and resources of the nodes, and export the run as **RO-Crate** or **PROV** (see *Reproducibility*). Recording can be turned off in the pipeline settings.
+**History** lists the runs. For each run it is possible to view the saved outputs, **Verify** the hashes, **Compare** an output with the current preview, **Restore** the pipeline of that run, view the **Profile** with times and resources of the nodes, save the **HTML report** of the run, and export the run as **RO-Crate** or **PROV** (see *Reproducibility*). Recording can be turned off in the pipeline settings.
+
+The **HTML report** of a run is a single file without external resources, readable in a browser and printable: summary (duration, nodes succeeded, failed, reused and retried), execution data and variables, node timeline, a table with time, CPU, peak memory, cores, program and version of every node, errors with exit code and the start of stderr, outputs with size and SHA-256 digest. From the command line: `pipenode run file --report report.html` at the end of the run, or `pipenode history file --report id -o report.html` for a run in the history.
 
 ## Secret variables and security
 
@@ -550,7 +554,8 @@ On Linux with bubblewrap installed, the **Sandbox** setting runs the preview com
 
 ```
 pipenode run      file.pipe.yaml [-i input] [--set var=value]... [--sample] [--stream] [--jobs N] [--cache] [--until id]
-                  [--resume] [--no-checkpoint] [--profile] [--cluster slurm|htcondor|none] [-q]
+                  [--resume] [--no-checkpoint] [--profile] [--cluster slurm|htcondor|none]
+                  [--executor local|nextflow] [--report file.html] [-q]
 pipenode check    file.pipe.yaml
 pipenode export   file.pipe.yaml [--format bash|python|makefile|snakemake|dagman|nextflow|cwl|galaxy] [-o destination]
 pipenode galaxy   servers | add URL [name] | remove URL | key URL | tools URL
@@ -559,6 +564,7 @@ pipenode sweep    file.pipe.yaml --var name --values 5,10,20|min:max:step [--nod
 pipenode watch    file.pipe.yaml --dir folder [--pattern '*.log'] [--interval 10s] [--input-new]
 pipenode schedule file.pipe.yaml --every hourly|daily|weekly|OnCalendar [--install]
 pipenode history  file.pipe.yaml [--show id] [--verify id] [--crate id [-o run.zip]] [--prov id [-o prov.json]]
+                  [--report id [-o report.html]]
 pipenode cache    [--clear] [--prune]
 pipenode checkpoint file.pipe.yaml [--clear]
 pipenode lock     file.pipe.yaml
@@ -585,6 +591,8 @@ Runs the pipeline without an interface and writes to stdout the data of the fina
 - `--resume`: resumes the interrupted full run (see *Long runs*); `--no-checkpoint` does not save the results for resuming.
 - `--cluster slurm|htcondor|none`: queue manager for this run (see *Cluster execution*).
 - `--profile`: at the end prints the run profile (times, CPU, memory, cores and timeline).
+- `--executor local|nextflow`: engine of the current run (see *Nextflow engine*).
+- `--report file.html`: at the end writes the HTML report of the run (see *History*).
 
 ```
 pipenode run examples/en/failed-logins.pipe.yaml --set threshold=5
@@ -617,7 +625,7 @@ Runs the pipeline for several values of a variable and shows the outputs of a no
 
 ### history, cache, lock, manual
 
-`history` lists the recorded runs, `--show id` shows the details of one with its profile, `--verify id` checks the output hashes again, `--crate id` and `--prov id` export the run as RO-Crate or W3C PROV-JSON. `lock` regenerates the lockfiles of the conda environments and pins the container images to their digest. `cache --prune` removes the expired entries and `cache --clear` empties the disk cache. `manual` prints this manual (`--lang it|en`).
+`history` lists the recorded runs, `--show id` shows the details of one with its profile, `--verify id` checks the output hashes again, `--crate id` and `--prov id` export the run as RO-Crate or W3C PROV-JSON, `--report id` writes its HTML report. `lock` regenerates the lockfiles of the conda environments and pins the container images to their digest. `cache --prune` removes the expired entries and `cache --clear` empties the disk cache. `manual` prints this manual (`--lang it|en`).
 
 ## The .pipe.yaml file format
 

@@ -80,6 +80,7 @@ Tutte le funzioni dell'interfaccia nativa sono nella barra dei menu (File, Modif
 - **Cache persistente**: i risultati dei nodi locali lenti vengono conservati tra le sessioni; una **cache condivisa** su un filesystem comune è utilizzabile da un intero gruppo.
 - **Ripresa** di un run completo interrotto: i nodi già completati non si rieseguono (`run --resume`).
 - **Tentativi in caso di errore** per nodo, limitati a codici di uscita indicati, con limite di memoria e timeout moltiplicati a ogni tentativo; negli export diventano `retries` (Snakemake), `errorStrategy`/`maxRetries` (Nextflow) e `RETRY` (DAGMan).
+- **Report HTML del run** con diagramma temporale, risorse, errori e output; **ripresa per elemento** nei *Per ogni*.
 - **Profilo del run**: tempo, CPU, picco di memoria e core di ogni nodo, con diagramma di Gantt (`run --profile`); **limite di memoria** per nodo.
 - **Esecuzione su cluster** **Slurm** o **HTCondor**: i nodi Comando, Script e *Per ogni* vengono sottomessi come job, con il loro stato (in coda, in corso, numero del job) nel canvas; più elementi di un *Per ogni* possono condividere un job.
 - **Motore Nextflow** per il run completo: la pipeline viene esportata ed eseguita con `nextflow run -resume` (cloud, Kubernetes, code di cluster), con stato dei task, anteprime e storico nell'interfaccia.

@@ -137,31 +137,65 @@ func (r *Runner) execForEach(ctx context.Context, n *Node, ip inPkt, sample bool
 		workers = 32
 	}
 	results := make([]itemResult, len(items))
+	// elementi già riusciti (tentativo precedente o run ripreso)
+	var keys []string
+	var todo []int
+	resumed := 0
+	if r.itemResumable(n) {
+		keys = make([]string, len(items))
+		for i, it := range items {
+			keys[i] = r.itemKey(n, it)
+			if ir, ok := r.doneItem(n, keys[i]); ok {
+				results[i] = ir
+				resumed++
+				continue
+			}
+			todo = append(todo, i)
+		}
+	} else {
+		for i := range items {
+			todo = append(todo, i)
+		}
+	}
 	batch := 1
 	if n.Batch > 1 && n.Body != "pipeline" {
 		batch = n.Batch
 	}
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, workers)
-	for i := 0; i < len(items); i += batch {
+	for b := 0; b < len(todo); b += batch {
 		if ctx.Err() != nil {
 			break
 		}
-		j := i + batch
-		if j > len(items) {
-			j = len(items)
+		e := b + batch
+		if e > len(todo) {
+			e = len(todo)
 		}
+		group := todo[b:e]
 		wg.Add(1)
 		sem <- struct{}{}
-		go func(i, j int) {
+		go func(group []int) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			if j-i == 1 {
-				results[i] = r.runItem(ctx, n, items[i], i)
+			done := func(i int, ir itemResult) {
+				results[i] = ir
+				if keys != nil && ctx.Err() == nil {
+					r.saveItem(n, keys[i], ir)
+				}
+			}
+			if len(group) == 1 {
+				done(group[0], r.runItem(ctx, n, items[group[0]], group[0]))
 				return
 			}
-			copy(results[i:j], r.runBatch(ctx, n, items[i:j], i))
-		}(i, j)
+			// gli elementi di un lotto sono consecutivi solo se nessuno è stato ripreso
+			its := make([]item, len(group))
+			for k, i := range group {
+				its[k] = items[i]
+			}
+			for k, ir := range r.runBatchIdx(ctx, n, its, group) {
+				done(group[k], ir)
+			}
+		}(group)
 	}
 	wg.Wait()
 	out := &spoolWriter{}
@@ -190,6 +224,9 @@ func (r *Runner) execForEach(ctx context.Context, n *Node, ip inPkt, sample bool
 	msg := fmt.Sprintf(i18n.T("eng.foreach.items"), len(items))
 	if len(items) == 1 {
 		msg = i18n.T("eng.foreach.one_item")
+	}
+	if resumed > 0 {
+		msg += fmt.Sprintf(i18n.T("eng.foreach.resumed_items"), resumed)
 	}
 	if cut {
 		msg += fmt.Sprintf(i18n.T("eng.foreach.preview_files"), sampleFiles)

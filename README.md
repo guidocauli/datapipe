@@ -80,6 +80,7 @@ All the functions of the native interface are in the menu bar (File, Edit, View,
 - **Persistent cache**: results of slow local nodes survive between sessions; a **shared cache** on a common filesystem serves a whole group.
 - **Resume** of an interrupted full run: the nodes already completed are not rerun (`run --resume`).
 - **Retries after an error** per node, limited to given exit codes, with memory limit and timeout multiplied at each attempt; in the exports they become `retries` (Snakemake), `errorStrategy`/`maxRetries` (Nextflow) and `RETRY` (DAGMan).
+- **HTML run report** with timeline, resources, errors and outputs; **resume per item** in *For each* nodes.
 - **Run profile**: time, CPU, peak memory and cores of every node, with a Gantt chart (`run --profile`); per-node **memory limit**.
 - **Cluster execution** on **Slurm** or **HTCondor**: command, script and *For each* nodes become jobs, with their state (queued, running, job number) on the canvas; several items of a *For each* can share one job.
 - **Nextflow engine** for the full run: the pipeline is exported and executed with `nextflow run -resume` (cloud, Kubernetes, cluster queues), with task state, previews and history in the interface.

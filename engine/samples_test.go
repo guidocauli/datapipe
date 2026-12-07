@@ -4,10 +4,13 @@
 package engine
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCSVFields(t *testing.T) {
@@ -185,5 +188,96 @@ func TestFormat4(t *testing.T) {
 	}
 	if v := RequiredFormat(sheetPipe(SplitLines, &Node{Program: "echo"}, "")); v != 1 {
 		t.Errorf("righe: formato %d", v)
+	}
+}
+
+// Gli elementi riusciti non si rieseguono: nei tentativi dello stesso run e
+// nella ripresa di un run interrotto.
+func TestForEachItemResume(t *testing.T) {
+	dir := t.TempDir()
+	// ogni esecuzione di un elemento lascia un segno; l'elemento c fallisce
+	// finché esiste il file "rompi"
+	body := `echo x >> "$0/ran-$1"; if [ "$1" = c ] && [ -e "$0/rompi" ]; then exit 3; fi; echo "ok $1"`
+	mk := func() *Pipeline {
+		p := sheetPipe(SplitLines, &Node{Program: "sh", Args: []string{"-c", body, dir, "{item}"}, Workers: 2}, "a\nb\nc\nd\n")
+		p.Dir = dir
+		return p
+	}
+	ran := func(item string) int {
+		b, _ := os.ReadFile(filepath.Join(dir, "ran-"+item))
+		return strings.Count(string(b), "x")
+	}
+	os.WriteFile(filepath.Join(dir, "rompi"), nil, 0o644)
+	ck, err := OpenCheckpointDir(filepath.Join(dir, "ck"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 1) run completo con un tentativo: c fallisce due volte, a b d una volta sola
+	p := mk()
+	p.Nodes[1].Retries = 1
+	outs := run(t, p, Options{Mode: ModeFull, Checkpoint: ck})
+	if outs["each"].Result.Status != StError {
+		t.Fatalf("atteso errore: %s", outs["each"].Result.Status)
+	}
+	for item, want := range map[string]int{"a": 1, "b": 1, "c": 2, "d": 1} {
+		if got := ran(item); got != want {
+			t.Errorf("tentativi: %s eseguito %d volte, atteso %d", item, got, want)
+		}
+	}
+	// 2) ripresa dopo la correzione: solo c viene rieseguito
+	os.Remove(filepath.Join(dir, "rompi"))
+	outs = run(t, mk(), Options{Mode: ModeFull, Checkpoint: ck, Resume: true})
+	oc := outs["each"]
+	if oc.Result.Status != StOK || data(oc, "out") != "ok a\nok b\nok c\nok d\n" {
+		t.Fatalf("ripresa: %s %q %s", oc.Result.Status, data(oc, "out"), oc.Result.Message)
+	}
+	if !strings.Contains(oc.Result.Message, "3") {
+		t.Errorf("messaggio senza gli elementi ripresi: %q", oc.Result.Message)
+	}
+	for item, want := range map[string]int{"a": 1, "b": 1, "c": 3, "d": 1} {
+		if got := ran(item); got != want {
+			t.Errorf("ripresa: %s eseguito %d volte, atteso %d", item, got, want)
+		}
+	}
+	// 3) senza ripresa si riesegue tutto; un nodo non deterministico pure
+	run(t, mk(), Options{Mode: ModeFull, Checkpoint: ck})
+	if ran("a") != 2 {
+		t.Errorf("run senza ripresa: a eseguito %d volte", ran("a"))
+	}
+	p = mk()
+	p.Nodes[1].Flags = []string{FlagNondeterministic}
+	run(t, p, Options{Mode: ModeFull, Checkpoint: ck, Resume: true})
+	if ran("a") != 3 {
+		t.Errorf("non deterministico: a eseguito %d volte", ran("a"))
+	}
+}
+
+func TestRunReport(t *testing.T) {
+	dir := t.TempDir()
+	p := sheetPipe(SplitLines, &Node{Program: "sh", Args: []string{"-c", `echo "<b>$0</b>"; [ "$0" != c ] || { echo "segreto-xyz rotto" >&2; exit 3; }`, "{item}"}}, "a\nc\n")
+	p.Dir = dir
+	p.Nodes = append(p.Nodes, &Node{ID: "after", Type: TypeCommand, Program: "cat"})
+	p.Edges = append(p.Edges, Edge{"each.out", "after.in"})
+	outs := run(t, p, Options{Mode: ModeFull})
+	rec, err := Record(p, filepath.Join(dir, "x.pipe.yaml"), ModeFull, "test", time.Now().Add(-time.Second), outs, nil)
+	if err != nil || rec == nil {
+		t.Fatal(err)
+	}
+	if n := rec.Nodes[1]; n.Status != StError || !strings.Contains(n.Stderr, "rotto") {
+		t.Fatalf("stderr non registrato: %+v", n)
+	}
+	h := RunReportHTML(rec)
+	for _, want := range []string{"<!DOCTYPE html>", "<svg class=\"gantt\"", "segreto-xyz rotto", rec.ID} {
+		if !strings.Contains(h, want) {
+			t.Errorf("report senza %q", want)
+		}
+	}
+	if strings.Contains(h, "<b>a</b>") {
+		t.Error("testo non protetto nel report")
+	}
+	// il report si rilegge dallo storico
+	runs, _ := ListRuns(dir)
+	if len(runs) != 1 || RunReportHTML(runs[0]) == "" {
+		t.Errorf("run nello storico: %d", len(runs))
 	}
 }

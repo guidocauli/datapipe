@@ -222,6 +222,7 @@ func cmdRun(args []string) (int, error) {
 	profile := fs.Bool("profile", false, i18n.T("cli.flag.profile"))
 	clusterKind := fs.String("cluster", "", i18n.T("cli.flag.cluster"))
 	executor := fs.String("executor", "", i18n.T("cli.flag.executor"))
+	report := fs.String("report", "", i18n.T("cli.flag.report"))
 	var sets setFlags
 	fs.Var(&sets, "set", i18n.T("cli.flag.set"))
 	fs.Usage = usage
@@ -339,10 +340,23 @@ func cmdRun(args []string) (int, error) {
 	})
 	if mode == engine.ModeFull && outs != nil && *until == "" {
 		abs, _ := filepath.Abs(pos[0])
-		if rec, rerr := engine.Record(p, abs, mode, version, start, outs, err); rerr != nil {
+		rec, rerr := engine.Record(p, abs, mode, version, start, outs, err)
+		if rerr != nil {
 			fmt.Fprintln(os.Stderr, i18n.T("cli.run.history_failed"), rerr)
 		} else if rec != nil && !*quiet {
 			fmt.Fprintln(os.Stderr, i18n.T("cli.run.history"), rec.ID)
+		}
+		if *report != "" {
+			switch {
+			case rec == nil:
+				fmt.Fprintln(os.Stderr, i18n.T("cli.run.report_no_history"))
+			default:
+				if werr := engine.WriteRunReport(rec, *report); werr != nil {
+					fmt.Fprintln(os.Stderr, i18n.T("cli.run.report_failed"), werr)
+				} else if !*quiet {
+					fmt.Fprintln(os.Stderr, i18n.T("cli.history.report_written"), *report)
+				}
+			}
 		}
 	}
 	if *profile && outs != nil {
@@ -787,6 +801,7 @@ func cmdHistory(args []string) (int, error) {
 	verify := fs.String("verify", "", i18n.T("cli.flag.verify"))
 	crate := fs.String("crate", "", i18n.T("cli.flag.crate"))
 	provID := fs.String("prov", "", i18n.T("cli.flag.prov"))
+	reportID := fs.String("report", "", i18n.T("cli.flag.report_id"))
 	out := fs.String("o", "", i18n.T("cli.flag.out"))
 	fs.Usage = usage
 	pos, err := parse(fs, args)
@@ -810,6 +825,20 @@ func cmdHistory(args []string) (int, error) {
 		return nil
 	}
 	switch {
+	case *reportID != "":
+		r := find(*reportID)
+		if r == nil {
+			return 1, fmt.Errorf(i18n.T("cli.err.no_run"), *reportID)
+		}
+		dest := *out
+		if dest == "" {
+			dest = "run-" + r.ID + "-report.html"
+		}
+		if err := engine.WriteRunReport(r, dest); err != nil {
+			return 1, err
+		}
+		fmt.Println(i18n.T("cli.history.report_written"), dest)
+		return 0, nil
 	case *crate != "":
 		r := find(*crate)
 		if r == nil {

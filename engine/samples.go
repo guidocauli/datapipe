@@ -19,6 +19,7 @@ package engine
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -259,11 +260,12 @@ func itemExtra(it item, idx int) map[string]string {
 	return extra
 }
 
-// runBatch esegue più elementi in sequenza. Sul cluster gli elementi
+// runBatchIdx esegue più elementi in sequenza. Sul cluster gli elementi
 // diventano un solo job (uno script che li esegue uno dopo l'altro), con
 // timeout moltiplicato per il numero di elementi; in locale vengono eseguiti
 // uno dopo l'altro come elementi singoli.
-func (r *Runner) runBatch(ctx context.Context, n *Node, its []item, first int) []itemResult {
+// idx sono le posizioni degli elementi nel nodo ({index}).
+func (r *Runner) runBatchIdx(ctx context.Context, n *Node, its []item, idx []int) []itemResult {
 	res := make([]itemResult, len(its))
 	if !r.onCluster(n) {
 		for i := range its {
@@ -271,7 +273,7 @@ func (r *Runner) runBatch(ctx context.Context, n *Node, its []item, first int) [
 				res[i] = itemResult{fail: ctx.Err().Error(), code: -1}
 				continue
 			}
-			res[i] = r.runItem(ctx, n, its[i], first+i)
+			res[i] = r.runItem(ctx, n, its[i], idx[i])
 		}
 		return res
 	}
@@ -290,7 +292,7 @@ func (r *Runner) runBatch(ctx context.Context, n *Node, its []item, first int) [
 	sh.WriteString("#!/bin/sh\n")
 	dirs := make([]string, len(its))
 	for i, it := range its {
-		tmp := filepath.Join(base, fmt.Sprintf("item%d", first+i+1))
+		tmp := filepath.Join(base, fmt.Sprintf("item%d", idx[i]+1))
 		dirs[i] = tmp
 		if err := os.MkdirAll(tmp, 0o755); err != nil {
 			return failAll(err.Error())
@@ -299,7 +301,7 @@ func (r *Runner) runBatch(ctx context.Context, n *Node, its []item, first int) [
 		if err := os.WriteFile(inF, it.text, 0o644); err != nil {
 			return failAll(err.Error())
 		}
-		extra := itemExtra(it, first+i)
+		extra := itemExtra(it, idx[i])
 		extra["tmp"], extra["in"], extra["cpus"] = tmp, inF, strconv.Itoa(maxInt(n.CPUs, 1))
 		if n.Output == "file" {
 			extra["out"] = filepath.Join(tmp, "out")
@@ -467,4 +469,90 @@ END {
 }
 `)
 	return sb.String(), nil
+}
+
+// ------------------------------------------------------------ ripresa per elemento
+//
+// Nel run completo ogni elemento riuscito di un Per ogni viene ricordato con
+// una chiave che dipende dalla configurazione del nodo, dalle variabili che
+// usa e dai dati dell'elemento. Gli elementi già riusciti non si rieseguono:
+// nei tentativi successivi dello stesso run (in memoria) e, con la ripresa di
+// un run interrotto, anche nel run successivo (nel checkpoint). Un nodo
+// marcato come non deterministico riesegue sempre tutti gli elementi.
+
+// itemKey è la chiave di ripresa di un elemento.
+func (r *Runner) itemKey(n *Node, it item) string {
+	cp := *n
+	cp.Pos, cp.Label = [2]float64{}, ""
+	// risorse e parallelismo non cambiano il risultato (i tentativi scalano memoria e timeout)
+	cp.Retries, cp.RetryCodes, cp.RetryFactor, cp.Workers, cp.Batch = 0, nil, 0, 0, 0
+	cp.MemLimit, cp.Timeout, cp.CPUs, cp.Local = 0, 0, 0, false
+	b, _ := json.Marshal(cp)
+	var sb strings.Builder
+	sb.Write(b)
+	names := map[string]bool{}
+	for _, m := range varRe.FindAllStringSubmatch(string(b), -1) {
+		names[m[1]] = true
+	}
+	var vs []string
+	for k := range names {
+		vs = append(vs, k+"="+r.vars[k])
+	}
+	sort.Strings(vs)
+	fmt.Fprintf(&sb, "|vars:%s|item:%s|file:%s|", strings.Join(vs, "\x00"), it.name, it.file)
+	var cols []string
+	for k, v := range it.cols {
+		cols = append(cols, k+"="+v)
+	}
+	sort.Strings(cols)
+	sb.WriteString(strings.Join(cols, "\x00"))
+	sb.WriteString("|data:")
+	sb.Write(it.text)
+	if n.Conda != "" {
+		fmt.Fprintf(&sb, "|conda=%s", r.condaKey(n))
+	}
+	return "item-" + hashString(sb.String())
+}
+
+// itemResumable: solo nel run completo e per i nodi deterministici.
+func (r *Runner) itemResumable(n *Node) bool {
+	return r.opt.Mode == ModeFull && !n.HasFlag(FlagNondeterministic)
+}
+
+// doneItem restituisce il risultato di un elemento già riuscito.
+func (r *Runner) doneItem(n *Node, key string) (itemResult, bool) {
+	if v, ok := r.itemsDone.Load(key); ok {
+		return v.(itemResult), true
+	}
+	if !r.opt.Resume || !r.checkpointable(n) {
+		return itemResult{}, false
+	}
+	oc := r.opt.Checkpoint.store.Get(key)
+	if oc == nil {
+		return itemResult{}, false
+	}
+	ir := itemResult{}
+	if pk := oc.Outputs["out"]; pk != nil {
+		ir.out, _ = pk.Bytes()
+	}
+	if pk := oc.Outputs["err"]; pk != nil {
+		ir.err, _ = pk.Bytes()
+	}
+	r.ckptKeep.Store(key, true)
+	return ir, true
+}
+
+// saveItem ricorda un elemento riuscito (in memoria e nel checkpoint).
+func (r *Runner) saveItem(n *Node, key string, ir itemResult) {
+	if ir.fail != "" {
+		return
+	}
+	r.itemsDone.Store(key, ir)
+	if r.checkpointable(n) {
+		oc := &Outcome{Result: Result{Node: n.ID, Status: StOK}, Outputs: map[string]*Packet{
+			"out": {Data: ir.out}, "err": {Data: ir.err}}}
+		if r.opt.Checkpoint.store.Put(key, oc) == nil {
+			r.ckptKeep.Store(key, true)
+		}
+	}
 }

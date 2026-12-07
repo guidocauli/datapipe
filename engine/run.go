@@ -152,6 +152,8 @@ type Runner struct {
 	stats    sync.Map // id nodo -> *nodeStats
 	rkeys    sync.Map // id nodo -> chiave di ripresa
 	ckptKeep sync.Map // chiavi del checkpoint usate o scritte in questo run
+	// itemsDone: elementi dei Per ogni riusciti in questo run (chiave → itemResult)
+	itemsDone sync.Map
 }
 
 // Run esegue la pipeline. cb riceve ogni risultato appena pronto (anche "running").

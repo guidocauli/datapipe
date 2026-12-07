@@ -291,6 +291,8 @@ Un nodo viene ripreso solo se la configurazione, le variabili utilizzate e i nod
 - Nelle impostazioni della pipeline, l'opzione **Salva i risultati per la ripresa** consente di disattivare il checkpoint (`no_checkpoint: true`), ad esempio quando gli output sono di grandi dimensioni e lo spazio su disco è limitato.
 - Da riga di comando: `pipenode run file --resume`; `pipenode checkpoint file` mostra il contenuto salvato, `--clear` lo elimina.
 
+**Ripresa per elemento.** In un *Per ogni* anche ciascun elemento riuscito viene salvato: se il nodo fallisce per alcuni elementi, la ripresa riesegue solo quelli non riusciti, e lo stesso avviene nei tentativi successivi di uno stesso run (*Tentativi in caso di errore*). Un elemento viene riusato se configurazione del nodo, variabili utilizzate e dati dell'elemento (riga, campi del samplesheet, contenuto del file) sono invariati; il messaggio del nodo indica quanti elementi sono stati riusati. I nodi marcati come non deterministici rieseguono sempre tutti gli elementi.
+
 ### Profilo del run
 
 **Profilo** (barra degli strumenti) rappresenta l'ultimo run come diagramma di Gantt: per ciascun nodo sono indicati inizio e durata, tempo di CPU, picco di memoria (RSS) e core assegnati. In testa sono riportati la durata complessiva, il tempo di CPU totale e il numero medio di core occupati: un valore prossimo a 1 su una macchina con molti core indica che la pipeline è in prevalenza sequenziale. Le barre chiare indicano nodi provenienti dalla cache o ripresi. Un clic sul nome seleziona il nodo.
@@ -523,7 +525,9 @@ L'opzione `--offline` utilizza l'elenco dei tool di usegalaxy.it senza contattar
 
 Ogni run completo viene registrato in `.pipenode/runs/<id>/`, con la pipeline utilizzata, host, utente, variabili (quelle segrete oscurate) e, per ciascun nodo, stato, durata, comando, versione del programma, hash SHA-256 e output (fino a 16 MB).
 
-**Storico** elenca i run registrati. Per ciascun run sono disponibili gli output salvati; **Verifica** ricontrolla gli hash, **Confronta** confronta un output con l'anteprima corrente, **Ripristina** apre la pipeline del run, **Profilo** mostra tempi e risorse dei nodi, **RO-Crate** e **PROV** esportano il run (si veda *Riproducibilità*). La registrazione può essere disattivata nelle impostazioni della pipeline.
+**Storico** elenca i run registrati. Per ciascun run sono disponibili gli output salvati; **Verifica** ricontrolla gli hash, **Confronta** confronta un output con l'anteprima corrente, **Ripristina** apre la pipeline del run, **Profilo** mostra tempi e risorse dei nodi, **Report HTML** salva il report del run, **RO-Crate** e **PROV** esportano il run (si veda *Riproducibilità*). La registrazione può essere disattivata nelle impostazioni della pipeline.
+
+Il **report HTML** del run è un file unico, senza risorse esterne, leggibile nel browser e stampabile: riepilogo (durata, nodi riusciti, non riusciti, riusati e ritentati), dati dell'esecuzione e variabili, diagramma temporale dei nodi, tabella con tempo, CPU, memoria massima, core, programma e versione di ciascun nodo, errori con codice di uscita e inizio dello stderr, output con dimensione e impronta SHA-256. Da riga di comando: `pipenode run file --report report.html` al termine del run, oppure `pipenode history file --report id -o report.html` per un run dello storico.
 
 ## Variabili segrete e sicurezza
 
@@ -547,7 +551,8 @@ Su Linux, con bubblewrap installato, l'impostazione **Sandbox** esegue i comandi
 
 ```
 pipenode run      file.pipe.yaml [-i input] [--set var=valore]... [--sample] [--stream] [--jobs N] [--cache] [--until id]
-                  [--resume] [--no-checkpoint] [--profile] [--cluster slurm|htcondor|none] [-q]
+                  [--resume] [--no-checkpoint] [--profile] [--cluster slurm|htcondor|none]
+                  [--executor local|nextflow] [--report file.html] [-q]
 pipenode check    file.pipe.yaml
 pipenode export   file.pipe.yaml [--format bash|python|makefile|snakemake|dagman|nextflow|cwl|galaxy] [-o destinazione]
 pipenode galaxy   servers | add URL [nome] | remove URL | key URL | tools URL
@@ -556,6 +561,7 @@ pipenode sweep    file.pipe.yaml --var nome --values 5,10,20|min:max:passo [--no
 pipenode watch    file.pipe.yaml --dir cartella [--pattern '*.log'] [--interval 10s] [--input-new]
 pipenode schedule file.pipe.yaml --every hourly|daily|weekly|OnCalendar [--install]
 pipenode history  file.pipe.yaml [--show id] [--verify id] [--crate id [-o run.zip]] [--prov id [-o prov.json]]
+                  [--report id [-o report.html]]
 pipenode cache    [--clear] [--prune]
 pipenode checkpoint file.pipe.yaml [--clear]
 pipenode lock     file.pipe.yaml
@@ -582,6 +588,8 @@ Esegue la pipeline senza interfaccia grafica e scrive su stdout i dati dei nodi 
 - `--resume`: riprende il run completo interrotto (si veda *Run lunghi*); `--no-checkpoint` disattiva il salvataggio dei risultati per la ripresa.
 - `--cluster slurm|htcondor|none`: gestore di code per il run corrente (si veda *Esecuzione su cluster*).
 - `--profile`: al termine stampa il profilo del run (tempi, CPU, memoria, core e sequenza temporale).
+- `--executor local|nextflow`: motore del run corrente (si veda *Motore Nextflow*).
+- `--report file.html`: al termine scrive il report HTML del run (si veda *Storico*).
 
 ```
 pipenode run examples/it/accessi-falliti.pipe.yaml --set soglia=5
@@ -614,7 +622,7 @@ Esegue la pipeline per più valori di una variabile e presenta affiancati gli ou
 
 ### history, cache, lock, manual
 
-`history` elenca i run registrati; `--show id` ne mostra i dettagli con il profilo, `--verify id` ricontrolla gli hash degli output, `--crate id` e `--prov id` esportano il run in formato RO-Crate o W3C PROV-JSON. `lock` rigenera i lockfile degli ambienti conda e fissa le immagini dei container tramite digest. `cache --prune` rimuove le voci scadute e `cache --clear` svuota la cache su disco. `manual` stampa il presente manuale (`--lang it|en`).
+`history` elenca i run registrati; `--show id` ne mostra i dettagli con il profilo, `--verify id` ricontrolla gli hash degli output, `--crate id` e `--prov id` esportano il run in formato RO-Crate o W3C PROV-JSON, `--report id` ne scrive il report HTML. `lock` rigenera i lockfile degli ambienti conda e fissa le immagini dei container tramite digest. `cache --prune` rimuove le voci scadute e `cache --clear` svuota la cache su disco. `manual` stampa il presente manuale (`--lang it|en`).
 
 ## Formato del file .pipe.yaml
 

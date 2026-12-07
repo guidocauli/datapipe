@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -63,6 +64,7 @@ type nfTask struct {
 	id, status, workdir string
 	exit, attempt       int
 	realtime            float64
+	start               int64 // epoca in ms
 	peakRSS             int64
 	seq                 int
 }
@@ -88,6 +90,7 @@ func runNextflow(ctx context.Context, p *Pipeline, opt Options, cb func(Result))
 	// di comando Nextflow convertirebbe "07" o "2.50" in numeri
 	vals := map[string]interface{}{"dir": p.Dir, "outdir": filepath.Join(base, "results"), "publish_all": false}
 	env := os.Environ()
+	var secrets []string
 	for _, v := range p.Vars {
 		val := v.Value
 		if v.Secret {
@@ -99,6 +102,9 @@ func runNextflow(ctx context.Context, p *Pipeline, opt Options, cb func(Result))
 				val = s
 			}
 			env = append(env, v.Name+"="+val)
+			if len(val) >= 4 {
+				secrets = append(secrets, val)
+			}
 			continue
 		}
 		if nfParamRe.MatchString(v.Name) && !nfReserved[v.Name] {
@@ -110,7 +116,7 @@ func runNextflow(ctx context.Context, p *Pipeline, opt Options, cb func(Result))
 	trace := filepath.Join(base, "trace.tsv")
 	cfg := filepath.Join(base, "pipenode.config")
 	os.Remove(trace)
-	cfgText := fmt.Sprintf("trace {\n    enabled = true\n    file = %s\n    overwrite = true\n    raw = true\n    fields = 'task_id,name,status,exit,attempt,workdir,realtime,peak_rss'\n}\n", groovyStr(trace))
+	cfgText := fmt.Sprintf("trace {\n    enabled = true\n    file = %s\n    overwrite = true\n    raw = true\n    fields = 'task_id,name,status,exit,attempt,workdir,start,realtime,peak_rss'\n}\n", groovyStr(trace))
 	if err := os.WriteFile(paramsFile, pj, 0o644); err != nil {
 		return nil, err
 	}
@@ -133,6 +139,23 @@ func runNextflow(ctx context.Context, p *Pipeline, opt Options, cb func(Result))
 		"-profile", profile, "-work-dir", work, "-c", cfg, "-params-file", paramsFile}
 	if p.Settings != nil {
 		args = append(args, p.Settings.NextflowArgs...)
+	}
+	t0 := time.Now()
+	hide := func(res *Result) {
+		for _, sec := range secrets {
+			res.Message = strings.ReplaceAll(res.Message, sec, "••••••")
+			for _, pv := range []*Preview{res.Out, res.Err} {
+				if pv != nil {
+					pv.Text = strings.ReplaceAll(pv.Text, sec, "••••••")
+				}
+			}
+		}
+	}
+	startOf := func(t *nfTask) float64 {
+		if t.start <= 0 {
+			return 0
+		}
+		return math.Max(0, float64(t.start-t0.UnixMilli()))
 	}
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = base
@@ -190,6 +213,12 @@ func runNextflow(ctx context.Context, p *Pipeline, opt Options, cb func(Result))
 			}
 			if t.status == "COMPLETED" || t.status == "CACHED" {
 				oc := nfOutcome(p, t, outs)
+				oc.Result.Start = startOf(t)
+				if t.status == "CACHED" { // ripreso dalla cache: in questo run non ha lavorato
+					oc.Result.Start = float64(time.Since(t0).Milliseconds())
+					oc.Result.Duration, oc.Result.MaxRSS = 0, 0
+				}
+				hide(&oc.Result)
 				outs[t.id] = oc
 				final[t.id] = true
 				send(oc.Result)
@@ -242,6 +271,8 @@ loop:
 			continue
 		}
 		oc := nfFailed(p, t, cancelled)
+		oc.Result.Start = startOf(t)
+		hide(&oc.Result)
 		outs[id] = oc
 		final[id] = true
 		if oc.Result.Status == StError && failedAt == "" {
@@ -315,6 +346,7 @@ func readTrace(path string, byProc map[string]string) []*nfTask {
 		t.exit, _ = strconv.Atoi(get(f, "exit"))
 		t.attempt, _ = strconv.Atoi(get(f, "attempt"))
 		t.realtime, _ = strconv.ParseFloat(get(f, "realtime"), 64)
+		t.start, _ = strconv.ParseInt(get(f, "start"), 10, 64)
 		t.peakRSS, _ = strconv.ParseInt(get(f, "peak_rss"), 10, 64)
 		out = append(out, t)
 	}

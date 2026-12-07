@@ -287,7 +287,14 @@ func (a *App) historyDialog() {
 			return os.WriteFile(path, append(b, '\n'), 0o644)
 		})
 	})
-	right := container.NewBorder(container.NewVBox(header, header2, header3, container.NewHBox(verify, compare, restore, profile, crate, prov)), nil, nil, nil,
+	report := tipButton(i18n.T("gui.history.report"), i18n.T("gui.tip.report"), func() {
+		if cur == nil {
+			return
+		}
+		r := cur
+		saveRun("run-"+r.ID+"-report.html", func(path string) error { return engine.WriteRunReport(r, path) })
+	})
+	right := container.NewBorder(container.NewVBox(header, header2, header3, container.NewHBox(verify, compare, restore, profile, report, crate, prov)), nil, nil, nil,
 		func() fyne.CanvasObject {
 			s := container.NewVSplit(nodes, outText)
 			s.Offset = 0.5
