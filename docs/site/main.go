@@ -70,6 +70,7 @@ type page struct {
 	Next      *chapter
 	Version   string
 	IsManual  bool
+	IsHome    bool
 	SearchURL string
 }
 
@@ -257,7 +258,8 @@ func build(outDir, rootDir, ver string) {
 		home := base
 		home.Title, home.Root, home.Current = "DataPipe", "../", -1
 		home.OtherURL = "../" + other.Code + "/index.html"
-		home.Body = readmeHTML(filepath.Join(*root, L.Readme))
+		home.Body = homeHTML(L, chs, images[L.Code], string(readmeHTML(filepath.Join(*root, L.Readme))))
+		home.IsHome = true
 		write(L.Code+"/index.html", &home)
 		// indice del manuale
 		toc := base
@@ -327,7 +329,7 @@ const pageTpl = `<!doctype html>
     <a class="lang" href="{{.OtherURL}}">{{.Other.Name}}</a>
   </nav>
 </header>
-<div class="wrap{{if .IsManual}} manual{{end}}">
+<div class="wrap{{if .IsManual}} manual{{end}}{{if .IsHome}} home{{end}}">
 {{if .IsManual}}
 <aside>
   <input id="q" type="search" placeholder="{{.L.Search}}" autocomplete="off" data-none="{{.L.NoResults}}">
@@ -439,6 +441,22 @@ ol.toc > li { margin: 6px 0; font-weight: 600; }
 ol.toc ul { font-weight: 400; font-size: 15px; }
 .pn { display: flex; justify-content: space-between; gap: 16px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--border); }
 footer { text-align: center; color: var(--muted); font-size: 13px; padding: 30px 0; }
+.wrap.home { max-width: 1080px; }
+.hero h1 { font-size: 40px; margin-bottom: 4px; }
+.hero .tagline { font-size: 21px; color: var(--muted); margin-top: 0; }
+.cta { display: flex; gap: 10px; flex-wrap: wrap; margin: 20px 0; }
+.btn { display: inline-block; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-weight: 600; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.btn:hover { text-decoration: none; border-color: var(--accent); }
+.shot img { box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin: 18px 0; }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.card h3 { margin: 0 0 6px; font-size: 17px; }
+.card p { margin: 6px 0; font-size: 15px; }
+.card .links a { display: block; font-size: 14px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
+.gallery figure { margin: 0; }
+.readme h2.big { font-size: 26px; }
 @media (max-width: 860px) {
   .wrap.manual { display: block; }
   aside { position: static; max-height: none; margin-bottom: 20px; }
