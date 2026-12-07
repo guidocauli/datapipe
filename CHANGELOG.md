@@ -31,6 +31,7 @@ All notable changes to DataPipe are listed here, newest first. The format follow
 - **Menu bar** in the native interface: File, Edit, View, Pipeline, Run, Versions and Help, with icons, keyboard shortcuts (new: Ctrl+N, Ctrl+Shift+S, Ctrl+E, Ctrl+Q) and items enabled according to the state; Add node submenu, pipeline settings, About dialog. In text fields copy, paste, undo and select all act on the text.
 - **Open example…** (GUI, browser editor, Ctrl+Shift+E) and `datapipe examples [list|install|path]`: the examples are built into the program, grouped (basic, advanced, bioinformatics) and copied to `~/DataPipe/examples` (or `DATAPIPE_EXAMPLES`), where they run and changes are saved; files already copied are kept unless restored.
 - **macOS installer** `datapipe-macos.pkg`: the app in Applications, examples and manuals in `Library/DataPipe`, for all users or only the current one; the `.dmg` also contains the installer and the `Examples` folder, and the app carries the examples in its resources. Windows: Start menu shortcut to the examples.
+- **Screenshots** of the manual and of the site updated with the menu bar; new ones of the File menu and of *Open example…*.
 - **Build and release workflows**: every push to `main` builds all the packages as downloadable artifacts; *prepare-release* makes a release in one click (version, changelog, notes, tag, packages).
 
 ### Changed
@@ -39,6 +40,7 @@ All notable changes to DataPipe are listed here, newest first. The format follow
 - The browser editor can pass variables to sub-pipelines (it could not before).
 
 ### Fixed
+- The buttons and texts of the toolkit's own dialogs (Yes/No of confirmations, Open/Save/Cancel and folders of the file dialogs) were always in English or in the system language: they now follow the interface language.
 - A file with an empty item in `nodes:` crashed DataPipe; it is now reported as an error.
 - Text values starting with an empty line or a space lost them when the pipeline was saved.
 - A long pipeline path widened the inspector and cut off the fields on the right.

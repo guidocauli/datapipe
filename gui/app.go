@@ -146,6 +146,7 @@ func newApp(fa fyne.App, version string) *App {
 	a.app = fa
 	fa.SetIcon(AppIcon)
 	applyLangPref(fa)
+	syncFyneLang()         // Sì/No, Apri/Salva… di Fyne nella lingua dell'interfaccia
 	a.applyAccessibility() // dimensione e contrasto, prima di costruire l'interfaccia
 	a.openDiskCache()
 	a.win = a.app.NewWindow("DataPipe")

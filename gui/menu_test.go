@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/lang"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
@@ -230,5 +231,20 @@ func TestOpenExample(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(want); !strings.Contains(string(b), "modificato") {
 		t.Fatal("modifica dell'utente persa")
+	}
+}
+
+// I testi interni di Fyne seguono la lingua dell'interfaccia.
+func TestFyneLang(t *testing.T) {
+	defer func() { i18n.SetLang(i18n.Italian); syncFyneLang() }()
+	i18n.SetLang(i18n.Italian)
+	syncFyneLang()
+	if lang.L("Yes") != "Sì" || lang.L("Cancel") != "Annulla" || lang.L("Create Folder") != "Crea cartella" {
+		t.Fatalf("italiano: %q %q", lang.L("Yes"), lang.L("Cancel"))
+	}
+	i18n.SetLang(i18n.English)
+	syncFyneLang()
+	if lang.L("Yes") != "Yes" || lang.L("Save") != "Save" {
+		t.Fatalf("inglese: %q", lang.L("Yes"))
 	}
 }

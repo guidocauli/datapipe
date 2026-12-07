@@ -54,6 +54,16 @@
    "after": "### Confronto delle varianti",
    "image": "bio",
    "caption": "Il confronto delle varianti: la porta logica delle varianti comuni e la tabella nell'anteprima."
+  },
+  {
+   "after": "## Primi passi",
+   "image": "menu",
+   "caption": "La barra dei menu con il menu *File* aperto: ogni voce ha la sua icona e la scorciatoia da tastiera."
+  },
+  {
+   "after": "## Esempi",
+   "image": "examples",
+   "caption": "*File → Apri esempio…*: gli esempi divisi per gruppo, con la descrizione e la cartella in cui si copiano."
   }
  ],
  "en": [
@@ -111,6 +121,16 @@
    "after": "### Variant comparison",
    "image": "bio",
    "caption": "The variant comparison: the logic gate of the shared variants and the table in the preview."
+  },
+  {
+   "after": "## First steps",
+   "image": "menu",
+   "caption": "The menu bar with the *File* menu open: every item has its icon and keyboard shortcut."
+  },
+  {
+   "after": "## Examples",
+   "image": "examples",
+   "caption": "*File → Open example…*: the examples by group, with the description and the folder they are copied to."
   }
  ]
 }

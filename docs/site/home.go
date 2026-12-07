@@ -30,7 +30,7 @@ type homeText struct {
 }
 
 // immagini della galleria (docs/manual/img/<lingua>-<nome>.png), didascalie da images.json
-var gallery = []string{"bio", "logic", "history", "galaxy", "wizard", "json"}
+var gallery = []string{"menu", "examples", "bio", "logic", "wizard", "json", "history", "galaxy", "export"}
 
 var homes = map[string]homeText{
 	"en": {
@@ -40,7 +40,7 @@ var homes = map[string]homeText{
 		Download: "Download",
 		BioLink:  "Use in biology",
 		BioTitle: "Use in biology",
-		BioIntro: "DataPipe contains no bioinformatics tools of its own: every node runs the programs you already use, taken from a **conda** environment (bioconda, conda-forge) created and pinned by DataPipe, or from a container image. The live preview on a sample of the reads, variants or spectra makes it quick to try filters and parameters before the full run. The examples in `examples/bio` use synthetic data and run as they are.",
+		BioIntro: "DataPipe contains no bioinformatics tools of its own: every node runs the programs you already use, taken from a **conda** environment (bioconda, conda-forge) created and pinned by DataPipe, or from a container image. The live preview on a sample of the reads, variants or spectra makes it quick to try filters and parameters before the full run. The examples in `examples/bio` use synthetic data, are installed with the program and open with *File → Open example…*, ready to run.",
 		BioOutro: "The same approach works for any tool available on bioconda or as a container image: alignment, RNA-seq quantification, metagenomic classification, phylogenetics. A *For each* node repeats a step for every sample, and sub-pipelines can be shared as versioned modules within a group.",
 		Fields: []field{
 			{"Sequencing quality control", "FASTQ filtering by quality and length, share of reads kept, GC content histogram (seqkit).", "fastq-qc.pipe.yaml", "FASTQ quality control", ""},
@@ -63,7 +63,7 @@ var homes = map[string]homeText{
 		Download: "Download",
 		BioLink:  "Ambiti biologici",
 		BioTitle: "Ambiti biologici",
-		BioIntro: "DataPipe non contiene strumenti di bioinformatica propri: ogni nodo esegue i programmi che si usano già, presi da un ambiente **conda** (bioconda, conda-forge) che DataPipe crea e fissa con un lockfile, o da un'immagine container. L'anteprima dal vivo su un campione di read, varianti o spettri permette di provare filtri e parametri prima del run completo. Gli esempi in `examples/bio` usano dati sintetici e si eseguono così come sono.",
+		BioIntro: "DataPipe non contiene strumenti di bioinformatica propri: ogni nodo esegue i programmi che si usano già, presi da un ambiente **conda** (bioconda, conda-forge) che DataPipe crea e fissa con un lockfile, o da un'immagine container. L'anteprima dal vivo su un campione di read, varianti o spettri permette di provare filtri e parametri prima del run completo. Gli esempi in `examples/bio` usano dati sintetici, si installano con il programma e si aprono con *File → Apri esempio…*, pronti da eseguire.",
 		BioOutro: "Lo stesso vale per qualunque strumento disponibile su bioconda o come immagine container: allineamento, quantificazione RNA-seq, classificazione metagenomica, filogenesi. Un nodo *Per ogni* ripete un passo per ogni campione, e le sotto-pipeline si condividono nel gruppo come moduli con versione.",
 		Fields: []field{
 			{"Controllo qualità del sequenziamento", "Filtro dei FASTQ per qualità e lunghezza, quota di read conservate, istogramma del contenuto GC (seqkit).", "qc-fastq.pipe.yaml", "Controllo qualità FASTQ", ""},

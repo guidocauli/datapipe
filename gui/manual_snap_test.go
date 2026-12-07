@@ -12,9 +12,14 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
 
 	"github.com/guidocauli/datapipe/engine"
+	"github.com/guidocauli/datapipe/examples"
 	"github.com/guidocauli/datapipe/i18n"
 )
 
@@ -47,6 +52,7 @@ func TestManualScreenshots(t *testing.T) {
 		a := newApp(fyne.CurrentApp(), "test")
 		t.Cleanup(a.shutdown)
 		a.win.Resize(fyne.NewSize(1480, 900))
+		bar := snapMenuBar(a)
 		shot := func(name string) {
 			t.Helper()
 			f, err := os.Create(filepath.Join(out, lang+"-"+name+".png"))
@@ -78,6 +84,10 @@ func TestManualScreenshots(t *testing.T) {
 		open(fl[0])
 		a.selectNode("many")
 		shot("main")
+		// menu File aperto, come nella barra vera
+		snapOpenMenu(a, bar, 0)
+		shot("menu")
+		clear()
 		a.selectNode("hourly")
 		shot("script")
 		a.exportDialogFormat("galaxy")
@@ -114,6 +124,13 @@ func TestManualScreenshots(t *testing.T) {
 		a.renderInspector()
 		shot("settings")
 
+		// Apri esempio…, con un esempio bioinformatico selezionato
+		t.Setenv("DATAPIPE_EXAMPLES", "/home/user/DataPipe/examples") // la finestra non scrive nulla
+		a.examplesDialog()
+		snapSelectExample(t, a, examples.GroupBio, 1)
+		shot("examples")
+		clear()
+
 		// esempio bioinformatico, se c'è l'ambiente micromamba
 		if bioEnvReady() {
 			bio := map[string]string{i18n.Italian: "confronto-varianti.pipe.yaml", i18n.English: "variant-comparison.pipe.yaml"}[lang]
@@ -131,6 +148,82 @@ func TestManualScreenshots(t *testing.T) {
 			a.selectNode("fa")
 			shot("conda")
 		}
+	}
+}
+
+// snapMenuBar disegna sopra la finestra la barra dei menu: il driver dei test
+// non la mostra (nel programma la disegna il driver della finestra).
+func snapMenuBar(a *App) *fyne.Container {
+	const h, pad = 26, 10
+	size := theme.TextSize()
+	var objs []fyne.CanvasObject
+	x := float32(pad / 2)
+	for _, m := range a.win.MainMenu().Items {
+		txt := canvas.NewText(m.Label, theme.Color(theme.ColorNameForeground))
+		txt.TextSize = size
+		ms := txt.MinSize()
+		txt.Move(fyne.NewPos(x+pad/2, (h-ms.Height)/2))
+		txt.Resize(ms)
+		objs = append(objs, txt)
+		x += ms.Width + pad
+	}
+	labels := container.NewWithoutLayout(objs...)
+	bg := canvas.NewRectangle(theme.Color(theme.ColorNameHeaderBackground))
+	bg.SetMinSize(fyne.NewSize(x, h))
+	head := container.NewStack(bg, labels)
+	a.win.SetContent(container.NewBorder(head, nil, nil, nil, a.win.Content()))
+	return head
+}
+
+// snapOpenMenu apre il menu i-esimo sotto la sua etichetta, come un menu a tendina.
+func snapOpenMenu(a *App, bar *fyne.Container, i int) {
+	labels := bar.Objects[1].(*fyne.Container).Objects
+	m := widget.NewMenu(a.win.MainMenu().Items[i])
+	pos := fyne.NewPos(labels[i].Position().X-5, bar.Size().Height)
+	m.Resize(m.MinSize())
+	m.Move(pos)
+	a.win.Canvas().Overlays().Add(container.NewWithoutLayout(m))
+}
+
+// snapSelectExample seleziona l'esempio n (da 0) di un gruppo nella finestra degli esempi.
+func snapSelectExample(t *testing.T, a *App, group string, n int) {
+	t.Helper()
+	var lst *widget.List
+	var walk func(o fyne.CanvasObject)
+	walk = func(o fyne.CanvasObject) {
+		if l, ok := o.(*widget.List); ok {
+			lst = l
+		}
+		if c, ok := o.(*fyne.Container); ok {
+			for _, ch := range c.Objects {
+				walk(ch)
+			}
+		}
+		if wr, ok := o.(fyne.Widget); ok {
+			for _, ch := range test.WidgetRenderer(wr).Objects() {
+				walk(ch)
+			}
+		}
+	}
+	walk(a.win.Canvas().Overlays().Top())
+	if lst == nil {
+		t.Fatal("elenco degli esempi non trovato")
+	}
+	row, last := 0, ""
+	for _, ex := range examples.List(i18n.Lang()) {
+		if ex.Group != last {
+			last = ex.Group
+			row++
+		}
+		if ex.Group == group {
+			if n == 0 {
+				lst.Select(row)
+				lst.ScrollToBottom()
+				return
+			}
+			n--
+		}
+		row++
 	}
 }
 
