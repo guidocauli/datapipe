@@ -6,6 +6,8 @@ All notable changes to DataPipe are listed here, newest first. The format follow
 
 ## [Unreleased]
 
+## [2026.12.5] — 2026-12-07
+
 ### Added
 - **Resume of interrupted runs**: the full run saves the result of every node (checkpoint); `run --resume` (or **Resume** in the interface) reruns only what did not complete. `datapipe checkpoint` shows or clears what is saved.
 - **Run profile**: time, CPU, peak memory and cores of every node with a Gantt chart (`run --profile`, **Profile** in the interface and in the history).
@@ -81,7 +83,8 @@ First public release.
 - Export to bash, make, Snakemake, HTCondor DAGMan and Galaxy (usegalaxy.it or custom servers); scheduling with systemd or cron.
 - Installers for Linux (.deb, .rpm, Arch), Windows and macOS.
 
-[Unreleased]: https://github.com/guidocauli/datapipe/compare/v2026.12.4...HEAD
+[Unreleased]: https://github.com/guidocauli/datapipe/compare/v2026.12.5...HEAD
+[2026.12.5]: https://github.com/guidocauli/datapipe/compare/v2026.12.4...v2026.12.5
 [2026.12.4]: https://github.com/guidocauli/datapipe/releases/tag/v2026.12.4
 [2026.12.3]: https://github.com/guidocauli/datapipe/releases/tag/v2026.12.3
 [2026.12.2]: https://github.com/guidocauli/datapipe/releases/tag/v2026.12.2

@@ -1,6 +1,6 @@
 # DataPipe
 
-**DataPipe 2026.12.4 — Guido Cauli <guido.cauli@gmail.com>**
+**DataPipe 2026.12.5 — Guido Cauli <guido.cauli@gmail.com>**
 
 *[Leggi in italiano](README.it.md)* · [Documentation](https://guidocauli.github.io/datapipe/en/manual/) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
@@ -14,9 +14,9 @@ The interface is available in **English** and **Italian**, with a user manual bu
 
 | System | File | How |
 | --- | --- | --- |
-| Debian, Ubuntu | `datapipe_2026.12.4-1_amd64.deb` (or `arm64`) | `sudo apt install ./datapipe_2026.12.4-1_amd64.deb` |
-| RHEL, AlmaLinux, Fedora | `datapipe-2026.12.4-1.x86_64.rpm` (or `aarch64`) | `sudo dnf install ./datapipe-2026.12.4-1.x86_64.rpm` |
-| Arch Linux | `datapipe-2026.12.4-1-x86_64.pkg.tar.zst` (or `aarch64`) | `sudo pacman -U datapipe-2026.12.4-1-x86_64.pkg.tar.zst` |
+| Debian, Ubuntu | `datapipe_2026.12.5-1_amd64.deb` (or `arm64`) | `sudo apt install ./datapipe_2026.12.5-1_amd64.deb` |
+| RHEL, AlmaLinux, Fedora | `datapipe-2026.12.5-1.x86_64.rpm` (or `aarch64`) | `sudo dnf install ./datapipe-2026.12.5-1.x86_64.rpm` |
+| Arch Linux | `datapipe-2026.12.5-1-x86_64.pkg.tar.zst` (or `aarch64`) | `sudo pacman -U datapipe-2026.12.5-1-x86_64.pkg.tar.zst` |
 | Any Linux | `datapipe-linux.tar.gz` | unpack, then `./install.sh` (for the user, in `~/.local`) or `sudo ./install.sh --system` (in `/usr/local`); `--uninstall` removes it |
 | Windows | `datapipe-windows-setup.exe` | run it; optional desktop shortcut, PATH entry and "Open with" for `.yaml` files; uninstall from Settings → Apps |
 | macOS | `datapipe-macos.pkg` | run it: it installs DataPipe in Applications and examples and manuals in `Library/DataPipe`, for all users or only for you (`~/Applications`, `~/Library/DataPipe`); the first time, right click → Open (not notarised) |
@@ -26,7 +26,7 @@ Every installer adds DataPipe to the applications menu with its icon.
 
 The examples are installed with every package (`/usr/share/doc/datapipe/examples` on Linux, `C:\Program Files\DataPipe\examples` on Windows with a Start menu shortcut, `Library/DataPipe/examples` and inside the app on macOS) and are also built into the program: **File → Open example…** (or `datapipe examples`) copies them to `~/DataPipe/examples`, where they run and your changes are saved. On Linux the `.desktop` entry also registers `.pipe.yaml` files, so they open in DataPipe with a double click.
 
-Portable packages, to run without installing: `datapipe-linux.tar.gz`, `datapipe-windows.zip`, `datapipe-macos.zip` (CLI and browser editor) and `datapipe-macos-app.zip` (the app), one folder per architecture. `datapipe-2026.12.4-bin.tar.gz` contains all the packages, `datapipe-2026.12.4-src.tar.gz` the source code.
+Portable packages, to run without installing: `datapipe-linux.tar.gz`, `datapipe-windows.zip`, `datapipe-macos.zip` (CLI and browser editor) and `datapipe-macos-app.zip` (the app), one folder per architecture. `datapipe-2026.12.5-bin.tar.gz` contains all the packages, `datapipe-2026.12.5-src.tar.gz` the source code.
 
 ## Getting started
 
@@ -248,7 +248,7 @@ Two more workflows use it:
 By hand, without the workflows:
 
 ```sh
-git tag v2026.12.4 && git push origin v2026.12.4
+git tag v2026.12.5 && git push origin v2026.12.5
 ```
 
 ## Known limitations
