@@ -84,6 +84,12 @@ func main() {
 		err = cmdCheckpoint(args)
 	case "lock":
 		code, err = cmdLock(args)
+	case "diff":
+		code, err = cmdDiff(args)
+	case "module":
+		code, err = cmdModule(args)
+	case "git":
+		code, err = cmdGit(args)
 	case "manual":
 		err = cmdManual(args)
 	case "galaxy":
@@ -141,6 +147,15 @@ func cmdServe(args []string) error {
 func loadArg(pos []string) (*engine.Pipeline, error) {
 	if len(pos) != 1 {
 		return nil, errors.New(i18n.T("cli.err.need_file"))
+	}
+	// "module:nome[@vincolo]" o "file.pipe.yaml@vincolo": risolti come nei nodi
+	if r := engine.ParseSubRef(pos[0]); r.Module || r.Constraint != "" {
+		cwd, _ := os.Getwd()
+		path, err := engine.ResolveSub(pos[0], cwd)
+		if err != nil {
+			return nil, err
+		}
+		return engine.Load(path)
 	}
 	return engine.Load(pos[0])
 }
@@ -220,14 +235,8 @@ func cmdRun(args []string) (int, error) {
 		if !ok {
 			return 2, fmt.Errorf(i18n.T("cli.err.set"), s)
 		}
-		found := false
-		for i := range p.Vars {
-			if p.Vars[i].Name == k {
-				p.Vars[i].Value, found = v, true
-			}
-		}
-		if !found {
-			p.Vars = append(p.Vars, engine.Var{Name: k, Value: v})
+		if err := p.SetVar(k, v); err != nil {
+			return 2, err
 		}
 	}
 	order, err := p.Validate()

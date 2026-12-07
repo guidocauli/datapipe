@@ -257,9 +257,9 @@ func (r *Runner) execSub(ctx context.Context, n *Node, in *Packet, extra map[str
 	if r.opt.depth >= maxDepth {
 		return fail(fmt.Sprintf(i18n.T("eng.err.too_deep"), maxDepth))
 	}
-	path := r.resolvePath(r.subst(n.Pipeline, extra))
-	if path == "" {
-		return fail(i18n.T("eng.err.no_pipeline"))
+	path, err := r.subPath(n, extra)
+	if err != nil {
+		return fail(err.Error())
 	}
 	sub, err := Load(path)
 	if err != nil {
@@ -269,18 +269,13 @@ func (r *Runner) execSub(ctx context.Context, n *Node, in *Packet, extra map[str
 	if err != nil {
 		return fail(err.Error())
 	}
-	// Variabili passate dal nodo padre.
+	// Variabili passate dal nodo padre, controllate sui parametri della figlia.
+	set := map[string]string{}
 	for k, v := range n.SetVars {
-		val := r.subst(v, extra)
-		found := false
-		for i := range sub.Vars {
-			if sub.Vars[i].Name == k {
-				sub.Vars[i].Value, found = val, true
-			}
-		}
-		if !found {
-			sub.Vars = append(sub.Vars, Var{Name: k, Value: val})
-		}
+		set[k] = r.subst(v, extra)
+	}
+	if err := sub.ApplySetVars(set, r.p.Dir); err != nil {
+		return fail(err.Error())
 	}
 	fed := false
 	for _, sn := range order {

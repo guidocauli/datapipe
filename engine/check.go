@@ -21,6 +21,7 @@ func checkAt(p *Pipeline, depth int) []string {
 	for _, v := range p.Vars {
 		r.vars[v.Name] = v.Value
 	}
+	probs = append(probs, p.ParamProblems()...)
 	if depth == 0 && p.Settings != nil && p.Settings.Cluster != "" {
 		probs = append(probs, checkCluster(r)...)
 	}
@@ -98,12 +99,22 @@ func (r *Runner) checkSub(n *Node) []string {
 	if r.opt.depth >= maxDepth {
 		return []string{fmt.Sprintf(i18n.T("eng.check.too_deep"), n.Name())}
 	}
-	path := r.resolvePath(r.subst(n.Pipeline, nil))
+	path, err := r.subPath(n, nil)
+	if err != nil {
+		return []string{fmt.Sprintf("%s: %v", n.Name(), err)}
+	}
 	sub, err := Load(path)
 	if err != nil {
 		return []string{fmt.Sprintf("%s: %v", n.Name(), err)}
 	}
 	var out []string
+	set := map[string]string{}
+	for k, v := range n.SetVars {
+		set[k] = r.subst(v, nil)
+	}
+	if err := sub.ApplySetVars(set, r.p.Dir); err != nil {
+		return []string{fmt.Sprintf("%s: %v", n.Name(), err)}
+	}
 	for _, pr := range checkAt(sub, r.opt.depth+1) {
 		out = append(out, fmt.Sprintf("%s → %s", n.Name(), pr))
 	}

@@ -57,12 +57,15 @@ const (
 )
 
 type Pipeline struct {
-	Version  int       `yaml:"datapipe" json:"datapipe"`
-	Name     string    `yaml:"name" json:"name"`
-	Settings *Settings `yaml:"settings,omitempty" json:"settings,omitempty"`
-	Vars     []Var     `yaml:"vars,omitempty" json:"vars"`
-	Nodes    []*Node   `yaml:"nodes" json:"nodes"`
-	Edges    []Edge    `yaml:"edges" json:"edges"`
+	Version int    `yaml:"datapipe" json:"datapipe"`
+	Name    string `yaml:"name" json:"name"`
+	// Versione (semver) e descrizione della pipeline, per l'uso come modulo.
+	ModVersion  string    `yaml:"version,omitempty" json:"version,omitempty"`
+	Description string    `yaml:"description,omitempty" json:"description,omitempty"`
+	Settings    *Settings `yaml:"settings,omitempty" json:"settings,omitempty"`
+	Vars        []Var     `yaml:"vars,omitempty" json:"vars"`
+	Nodes       []*Node   `yaml:"nodes" json:"nodes"`
+	Edges       []Edge    `yaml:"edges" json:"edges"`
 	// Dir è la cartella di riferimento ({dir}, percorsi relativi). Non salvata.
 	Dir string `yaml:"-" json:"dir"`
 }
@@ -99,6 +102,13 @@ type Var struct {
 	// Secret: il valore non si salva nel file; si legge dal portachiavi di sistema
 	// o dalla variabile d'ambiente DATAPIPE_SECRET_<NOME>.
 	Secret bool `yaml:"secret,omitempty" json:"secret,omitempty"`
+	// Parametro tipizzato (vedi params.go): string (default), int, float, bool,
+	// choice, file, dir. Desc e Required valgono per chi usa la pipeline come
+	// sotto-pipeline o modulo.
+	Type     string   `yaml:"type,omitempty" json:"type,omitempty"`
+	Choices  []string `yaml:"choices,omitempty" json:"choices,omitempty"`
+	Desc     string   `yaml:"desc,omitempty" json:"desc,omitempty"`
+	Required bool     `yaml:"required,omitempty" json:"required,omitempty"`
 }
 
 type Node struct {
@@ -368,6 +378,9 @@ func (p *Pipeline) Validate() ([]*Node, error) {
 		if !validVar.MatchString(v.Name) {
 			return nil, fmt.Errorf(i18n.T("eng.model.bad_var"), v.Name)
 		}
+	}
+	if err := p.checkVarDefs(); err != nil {
+		return nil, err
 	}
 	taken := map[string]bool{}
 	for _, e := range p.Edges {

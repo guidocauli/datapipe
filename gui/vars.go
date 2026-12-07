@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -67,9 +68,62 @@ func (a *App) varCard(i int) fyne.CanvasObject {
 	}
 	sweep := tipButton(i18n.T("gui.vars.sweep"), i18n.T("gui.tip.sweep"), func() { a.sweepDialog(v) })
 	sweep.Importance = widget.LowImportance
-	items := []fyne.CanvasObject{container.NewBorder(nil, nil, nil, container.NewHBox(sweep, del), name), val, a.secretControls(v, val)}
+	props := tipButton("⚙", i18n.T("gui.tip.var_props"), func() { a.varProps(v) })
+	props.Importance = widget.LowImportance
+	head := container.NewBorder(nil, nil, nil, container.NewHBox(props, sweep, del), name)
+	items := []fyne.CanvasObject{head}
+	if info := varInfo(v); info != "" {
+		l := widget.NewLabel(info)
+		l.Wrapping = fyne.TextWrapWord
+		l.Importance = widget.LowImportance
+		items = append(items, l)
+	}
+	// valore: casella per bool, scelta per choice, campo di testo negli altri casi
+	bad := widget.NewLabel("")
+	bad.Importance = widget.DangerImportance
+	bad.Wrapping = fyne.TextWrapWord
+	showBad := func() {
+		if err := v.CheckValue(v.Value); err != nil && !v.Secret {
+			bad.SetText(err.Error())
+			bad.Show()
+		} else {
+			bad.Hide()
+		}
+	}
+	switch {
+	case !v.Secret && v.Kind() == engine.VarBool:
+		on, _ := engine.ParseBool(v.Value)
+		chk := widget.NewCheck(i18n.T("gui.vars.true"), func(b bool) {
+			v.Value = strconv.FormatBool(b)
+			showBad()
+			a.markDirty()
+			a.graph.Refresh()
+			a.scheduleRun(150 * time.Millisecond)
+		})
+		chk.SetChecked(on)
+		if v.Value == "" {
+			v.Value = "false"
+		}
+		items = append(items, chk)
+	case !v.Secret && v.Kind() == engine.VarChoice:
+		sel := widget.NewSelect(v.Choices, nil)
+		sel.SetSelected(v.Value)
+		sel.OnChanged = func(c string) {
+			v.Value = c
+			showBad()
+			a.markDirty()
+			a.graph.Refresh()
+			a.scheduleRun(150 * time.Millisecond)
+		}
+		items = append(items, sel)
+	default:
+		items = append(items, val)
+	}
+	items = append(items, bad, a.secretControls(v, val))
+	showBad()
 	var slider *widget.Slider
-	if v.Min != nil && v.Max != nil && *v.Max > *v.Min {
+	numeric := v.Kind() == engine.VarString || v.Kind() == engine.VarInt || v.Kind() == engine.VarFloat
+	if numeric && v.Min != nil && v.Max != nil && *v.Max > *v.Min {
 		slider = widget.NewSlider(*v.Min, *v.Max)
 		if v.Step != nil && *v.Step > 0 {
 			slider.Step = *v.Step
@@ -94,7 +148,7 @@ func (a *App) varCard(i int) fyne.CanvasObject {
 		}
 		items = append(items, slider)
 	}
-	val.OnChanged = a.varValueChanged(v, slider)
+	val.OnChanged = func(t string) { a.varValueChanged(v, slider)(t); showBad() }
 	limit := func(p **float64, ph string) *widget.Entry {
 		txt := ""
 		if *p != nil {
@@ -117,8 +171,10 @@ func (a *App) varCard(i int) fyne.CanvasObject {
 	apply := tipButton("↻", i18n.T("gui.tip.apply_limits"), func() { a.renderVars() })
 	apply.Importance = widget.LowImportance
 
-	items = append(items, container.NewBorder(nil, nil, nil, apply,
-		container.NewGridWithColumns(3, limit(&v.Min, "min"), limit(&v.Max, "max"), limit(&v.Step, i18n.T("gui.vars.step")))))
+	if numeric {
+		items = append(items, container.NewBorder(nil, nil, nil, apply,
+			container.NewGridWithColumns(3, limit(&v.Min, "min"), limit(&v.Max, "max"), limit(&v.Step, i18n.T("gui.vars.step")))))
+	}
 	bg := canvas.NewRectangle(colPanel2)
 	bg.CornerRadius = 8
 	bg.StrokeColor = colBorder
@@ -177,4 +233,104 @@ func (a *App) addVar() {
 		a.markDirty()
 		a.renderVars()
 	}, a.win)
+}
+
+// varInfo riassume tipo, obbligatorietà e descrizione di un parametro.
+func varInfo(v *engine.Var) string {
+	var parts []string
+	if v.Type != "" && v.Type != engine.VarString {
+		parts = append(parts, i18n.T("gui.vars.type."+v.Kind()))
+	}
+	if v.Required {
+		parts = append(parts, i18n.T("gui.vars.required_short"))
+	}
+	s := strings.Join(parts, " · ")
+	if v.Desc != "" {
+		if s != "" {
+			s += " — "
+		}
+		s += v.Desc
+	}
+	return s
+}
+
+// varProps modifica tipo, scelte, descrizione e obbligatorietà di un parametro.
+func (a *App) varProps(v *engine.Var) {
+	labels := make([]string, len(engine.VarTypes))
+	for i, t := range engine.VarTypes {
+		labels[i] = i18n.T("gui.vars.type." + t)
+	}
+	typ := widget.NewSelect(labels, nil)
+	typ.SetSelectedIndex(indexOf(engine.VarTypes, v.Kind()))
+	choices := widget.NewEntry()
+	choices.SetText(strings.Join(v.Choices, ", "))
+	choices.SetPlaceHolder(i18n.T("gui.vars.choices_ph"))
+	desc := widget.NewEntry()
+	desc.SetText(v.Desc)
+	desc.SetPlaceHolder(i18n.T("gui.vars.desc_ph"))
+	req := widget.NewCheck(i18n.T("gui.vars.required"), nil)
+	req.SetChecked(v.Required)
+	help := widget.NewLabel(i18n.T("gui.vars.props_help"))
+	help.Wrapping = fyne.TextWrapWord
+	help.Importance = widget.LowImportance
+	syncChoices := func() {
+		if engine.VarTypes[max(typ.SelectedIndex(), 0)] == engine.VarChoice {
+			choices.Enable()
+		} else {
+			choices.Disable()
+		}
+	}
+	typ.OnChanged = func(string) { syncChoices() }
+	syncChoices()
+	d := dialog.NewForm(i18n.T("gui.vars.props_title")+" {var:"+v.Name+"}", i18n.T("common.ok"), i18n.T("common.cancel"), []*widget.FormItem{
+		widget.NewFormItem(i18n.T("gui.vars.type"), typ),
+		widget.NewFormItem(i18n.T("gui.vars.choices"), choices),
+		widget.NewFormItem(i18n.T("gui.vars.desc"), desc),
+		widget.NewFormItem("", req),
+		widget.NewFormItem("", help),
+	}, func(ok bool) {
+		if !ok {
+			return
+		}
+		t := engine.VarTypes[max(typ.SelectedIndex(), 0)]
+		var cs []string
+		for _, c := range strings.Split(choices.Text, ",") {
+			if c = strings.TrimSpace(c); c != "" {
+				cs = append(cs, c)
+			}
+		}
+		if t == engine.VarChoice && len(cs) == 0 {
+			dialog.ShowInformation(i18n.T("gui.vars.props_title"), fmt.Sprintf(i18n.T("eng.param.no_choices"), v.Name), a.win)
+			return
+		}
+		if t == engine.VarString {
+			t = ""
+		}
+		v.Type, v.Desc, v.Required = t, strings.TrimSpace(desc.Text), req.Checked
+		v.Choices = nil
+		if v.Kind() == engine.VarChoice {
+			v.Choices = cs
+			if !contains(cs, v.Value) {
+				v.Value = cs[0]
+			}
+		}
+		if v.Kind() == engine.VarBool {
+			b, _ := engine.ParseBool(v.Value)
+			v.Value = strconv.FormatBool(b)
+		}
+		a.markDirty()
+		a.renderVars()
+		a.scheduleRun(0)
+	}, a.win)
+	d.Resize(fyne.NewSize(480, 0))
+	d.Show()
+}
+
+func indexOf(list []string, s string) int {
+	for i, x := range list {
+		if x == s {
+			return i
+		}
+	}
+	return -1
 }

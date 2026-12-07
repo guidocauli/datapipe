@@ -174,7 +174,9 @@ func (r *Runner) resumeFiles(n *Node) []string {
 		}
 	case TypeSub, TypeForEach:
 		if n.Pipeline != "" {
-			out = append(out, r.resolvePath(r.subst(n.Pipeline, nil)))
+			if sp, err := r.subPath(n, nil); err == nil {
+				out = append(out, sp)
+			}
 		}
 		if n.Type == TypeForEach && n.Split == "files" {
 			files, _ := r.globFiles(n)

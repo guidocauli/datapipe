@@ -67,7 +67,7 @@ func loadExample(t *testing.T, name string) (*App, string) {
 		os.WriteFile(filepath.Join(dir, f), b, 0o644)
 	}
 	a := newApp(fyne.CurrentApp(), "test")
-	t.Cleanup(a.bg.Wait) // lo storico scrive nella cartella del test
+	t.Cleanup(a.shutdown) // lo storico scrive nella cartella del test
 	a.win.Resize(fyne.NewSize(1480, 900))
 	p, err := engine.Load(filepath.Join(dir, name))
 	if err != nil {

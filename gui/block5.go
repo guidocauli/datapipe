@@ -55,19 +55,19 @@ func (a *App) securityInspector(box *fyne.Container) {
 // recordRun registra un run completo nello storico (in background).
 func (a *App) recordRun(p *engine.Pipeline, start time.Time, outs map[string]*engine.Outcome, err error) {
 	path := a.path
-	a.bg.Add(1)
-	go func() {
-		defer a.bg.Done()
-		rec, rerr := engine.Record(p, path, engine.ModeFull, a.Version, start, outs, err)
-		fyne.Do(func() {
-			switch {
-			case rerr != nil:
-				a.setStatus(a.status.Text + i18n.T("gui.status.history_failed") + rerr.Error())
-			case rec != nil:
-				a.setStatus(a.status.Text + i18n.T("gui.status.history_id") + rec.ID)
-			}
-		})
-	}()
+	var rec *engine.RunRecord
+	var rerr error
+	// nei test (syncUI) gira subito: lo storico è scritto prima della fine del run
+	a.background(func() {
+		rec, rerr = engine.Record(p, path, engine.ModeFull, a.Version, start, outs, err)
+	}, func() {
+		switch {
+		case rerr != nil:
+			a.setStatus(a.status.Text + i18n.T("gui.status.history_failed") + rerr.Error())
+		case rec != nil:
+			a.setStatus(a.status.Text + i18n.T("gui.status.history_id") + rec.ID)
+		}
+	})
 }
 
 // ------------------------------------------------------------------ storico

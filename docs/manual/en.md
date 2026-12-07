@@ -131,6 +131,8 @@ Placeholders can be used in arguments, paths and environment variables:
 
 **Variables** are created with **+** in the left panel. A numeric variable can have minimum, maximum and step: it then shows a slider, and moving it updates the previews. **Sweep…** runs the pipeline for several values of the variable (for example `5, 10, 20` or `1:50:5`) and shows the results side by side.
 
+With **⚙** a variable becomes a **typed parameter**: type (*string*, *integer*, *number*, *boolean*, *choice*, *file*, *folder*), allowed choices, description and requirement. The panel shows the matching control (a checkbox for booleans, a list for choices) and flags an invalid value at once; `--set`, Sub-pipeline nodes and the full run reject values of the wrong type, and `datapipe check` also reports files and folders that do not exist.
+
 ## Live preview and full run
 
 The **live preview** runs every time you change something, if **Live** is checked:
@@ -197,7 +199,7 @@ A **Merge** node joins the branches again: *first active branch* behaves like if
 
 The outputs of the items are joined in the order of the items. In the preview only the first 20 files are processed.
 
-A **Sub-pipeline** node runs another `.pipe.yaml` file: the data goes to its first Input node, and the output is the data reaching its Output nodes, or, if it has none, that of its final nodes (or the node given in *Output node*). Variables can be passed one per line as `name=value`. **Open** opens the sub-pipeline for editing.
+A **Sub-pipeline** node runs another `.pipe.yaml` file or a module of the library (chapter *Modules, versions and collaboration*): the data goes to its first Input node, and the output is the data reaching its Output nodes, or, if it has none, that of its final nodes (or the node given in *Output node*). If the sub-pipeline declares variables, the inspector shows a field for each one, with the default as a hint; otherwise variables are passed one per line as `name=value`. **Open** opens the sub-pipeline for editing.
 
 ## Multiple cores
 
@@ -312,6 +314,75 @@ From **History**, for the selected run:
 
 From the command line: `datapipe history file --crate id [-o run.zip]` (with `-o folder/` it writes the folder instead of the zip) and `datapipe history file --prov id [-o prov.json]`.
 
+## Modules, versions and collaboration
+
+A well-made pipeline becomes a reusable piece: a **module** with a version, typed parameters and a description, which other pipelines use as a sub-pipeline. Versions are compared visually and kept in git.
+
+### Parameters
+
+The parameters of a module are its variables (chapter *Placeholders and variables*). A pipeline that declares at least one typed, described or required parameter is treated as a module: a node using it can pass only the declared parameters, with values of the right type, and must give a value to the required ones. A relative path passed to a *file* or *folder* parameter is taken relative to the pipeline that uses the module.
+
+### Version and publishing
+
+In the pipeline inspector, section **Module and versions**, you set the **version** (semver `major.minor.patch`: major for incompatible changes of parameters or outputs, minor for additions, patch for fixes) and the **description**.
+
+**Publish as module** copies the saved pipeline into the library as a new version: `<library>/<name>/<version>/module.pipe.yaml`, together with the local files it uses (conda environments with their lockfiles, input files, scripts referenced as `{dir}/…`, sub-pipelines). A published version is never modified again: a fix is a new version, so whoever uses 1.2.0 always gets the same result. From the command line:
+
+```
+datapipe module publish qc.pipe.yaml                  # next version (patch) or the pipeline's own
+datapipe module publish qc.pipe.yaml --bump minor --lib /shared/datapipe-modules
+datapipe module list
+datapipe module show qc@^1
+```
+
+### The library
+
+The library is the set of these folders, in this order:
+
+1. `modules/` next to the pipeline (project modules, in its repository);
+2. the folders of `DATAPIPE_MODULES`, separated as in the PATH (a group library on a shared filesystem);
+3. the personal library, `~/.config/datapipe/modules`.
+
+A folder can also hold a hand-written `<name>.pipe.yaml` file with the `version` field. Modules appear in the **Templates** panel, in the *Modules* category: a click adds a Sub-pipeline node with the latest version.
+
+### Using a module
+
+In the **Pipeline** field of the Sub-pipeline node (or of the body of a *For each*):
+
+| Value | Meaning |
+| --- | --- |
+| `module:qc` | the latest version of module `qc` |
+| `module:qc@^1.2` | the latest compatible one: 1.2.0 or later, with major 1 |
+| `module:qc@~1.2` | the latest one with the same minor: 1.2.x |
+| `module:qc@1.2.3` | only that version |
+| `module:qc@>=1.2, <2` | a range |
+| `analysis/qc.pipe.yaml@^1` | a file, which must have a compatible version |
+
+Pre-releases (`2.0.0-rc1`) are used only if the constraint names them. **Modules…** picks module, version and constraint from a list with description and parameters; below the field the version actually used is shown. Changing the version of a module invalidates the cache and the resume of the nodes using it. In exports (bash, make, Snakemake, DAGMan, Nextflow, CWL, Galaxy) the module becomes the file of the version chosen at export time. `datapipe run module:qc@^1 -i data.fastq` also runs a module directly.
+
+### Comparing versions
+
+**Compare…** compares the pipeline in the editor, unsaved changes included, with the version saved on disk, with the last or another git commit, or with another file. The comparison lists, field by field, the added, removed and changed nodes, the edges, the variables and the settings; **Highlight on the canvas** outlines the added (green), changed (amber) and only moved (blue) nodes. The highlight disappears at the first change or with Esc.
+
+From the command line:
+
+```
+datapipe diff old.pipe.yaml new.pipe.yaml
+datapipe diff analysis.pipe.yaml                 # against the last commit
+datapipe diff analysis.pipe.yaml --rev v1.0      # against a tag or a commit
+```
+
+`datapipe diff` exits with 1 if there are differences. To see the node-level comparison in `git diff` and `git log -p` too:
+
+```
+echo '*.pipe.yaml diff=datapipe' >> .gitattributes
+git config diff.datapipe.command 'datapipe diff'
+```
+
+### Git
+
+**Git history** (section *Module and versions*) lists the commits that touched the file, with branch and status. For a commit: **Compare with the editor** and **Restore in the editor**, which opens that version without saving it (save it to restore it; it must be authorised again before running). **Commit** saves the pipeline and records it with the given message, together with the `.yml` files of the nodes' conda environments and their lockfiles. From the command line: `datapipe git log file` and `datapipe git commit file -m "message"`. The system `git` command is required; the repository is created and connected to its remote with git.
+
 ## Cache and frozen outputs
 
 ### Cache
@@ -406,6 +477,9 @@ datapipe history  file.pipe.yaml [--show id] [--verify id] [--crate id [-o run.z
 datapipe cache    [--clear] [--prune]
 datapipe checkpoint file.pipe.yaml [--clear]
 datapipe lock     file.pipe.yaml
+datapipe diff     a.pipe.yaml b.pipe.yaml | file.pipe.yaml [--rev revision] [--moved]
+datapipe module   list | show name[@constraint] | publish file.pipe.yaml [--name n] [--version v | --bump patch|minor|major] [--lib folder]
+datapipe git      log file.pipe.yaml [-n N] | commit file.pipe.yaml -m message
 datapipe manual
 ```
 
@@ -452,6 +526,10 @@ Runs the pipeline for several values of a variable and shows the outputs of a no
 
 `watch` watches a folder and runs the pipeline when a file matching `--pattern` appears or changes; with `--input-new` the new file becomes the input. `schedule` generates a systemd service and timer and the crontab line; with `--install` it installs the units for the user.
 
+### diff, module, git
+
+`diff` compares two pipelines by nodes, edges, variables and settings, or a file with one of its git revisions (default: the last commit); with `--moved` it also shows nodes that were only moved. `module` lists, describes and publishes the modules of the library. `git log` lists the commits of the file, `git commit` records it with the files of the conda environments. See *Modules, versions and collaboration*.
+
 ### history, cache, lock, manual
 
 `history` lists the recorded runs, `--show id` shows the details of one with its profile, `--verify id` checks the output hashes again, `--crate id` and `--prov id` export the run as RO-Crate or W3C PROV-JSON. `lock` regenerates the lockfiles of the conda environments and pins the container images to their digest. `cache --prune` removes the expired entries and `cache --clear` empties the disk cache. `manual` prints this manual (`--lang it|en`).
@@ -465,6 +543,8 @@ A pipeline is a YAML file. DataPipe reads it and writes it back keeping the orde
 ```
 datapipe: 1              # format version
 name: "Report"           # name shown in the window
+version: 1.2.0           # optional: version of the pipeline as a module
+description: "…"         # optional: what it is for
 settings:                # optional
   sample_lines: 1000
 vars:                    # optional
@@ -506,7 +586,20 @@ edges:
 
 ### Variables (vars)
 
-Every variable has `name` and `value` (always a string). `min`, `max` and `step` make it numeric, with a slider in the panel. `secret: true` makes it secret: the value is not written in the file but in the keyring.
+Every variable has `name` and `value` (always a string). `min`, `max` and `step` make it numeric, with a slider in the panel. `secret: true` makes it secret: the value is not written in the file but in the keyring. `type` sets its type (`string`, `int`, `float`, `bool`, `choice`, `file`, `dir`), `choices` lists the values of a `choice`, `desc` describes it and `required: true` makes it required:
+
+```
+vars:
+  - name: min_len
+    type: int
+    value: "50"
+    min: 20
+    max: 150
+    desc: minimum read length
+  - name: genome
+    type: file
+    required: true
+```
 
 ### Common node fields
 
@@ -534,7 +627,7 @@ Every variable has `name` and `value` (always a string). `min`, `max` and `step`
 | `merge` | `mode` (`first`, `concat`), `inputs` |
 | `logic` | `logic_op` (`union`, `intersect`, `diff`, `xor`, `atleast`), `inputs`, `min_count`, `key` (`line`, `fields`, `regex`), `key_fields`, `key_sep`, `key_regex`, `ignore_case`, `trim`, `keep_dups` |
 | `foreach` | `split` (`lines`, `blocks`, `files`), `glob`, `body` (`command`, `script`, `pipeline`), `workers`, plus the fields of the body |
-| `subpipeline` | `pipeline` (path of the file), `output_node`, `set_vars` |
+| `subpipeline` | `pipeline` (path of the file or `module:name@constraint`), `output_node`, `set_vars` |
 | `output` | `path` |
 
 For long arguments or arguments with quotes the YAML list form is handy (`args: ["-F", "\t", "$3 > 10"]`); script code is written as a `|` block.

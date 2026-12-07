@@ -46,17 +46,21 @@ type selection struct {
 
 type App struct {
 	bg      sync.WaitGroup // lavori in background (storico): i test li aspettano
+	runs    sync.WaitGroup // run in corso e loro aggiornamenti ritardati
 	Version string
 
 	app fyne.App
 	win fyne.Window
 
-	p       *engine.Pipeline
-	path    string
-	resume  bool // il prossimo run completo riprende quello interrotto
-	dirty   bool
-	trusted bool
-	cwd     string
+	p      *engine.Pipeline
+	path   string
+	resume bool // il prossimo run completo riprende quello interrotto
+	// diffMarks: nodi evidenziati dal confronto con un'altra versione
+	// (id -> added/changed/moved); si tolgono alla prima modifica.
+	diffMarks map[string]string
+	dirty     bool
+	trusted   bool
+	cwd       string
 
 	results  map[string]engine.Result
 	outcomes map[string]*engine.Outcome
@@ -92,6 +96,7 @@ type App struct {
 	varsBox   *fyne.Container
 	leftBox   *fyne.Container
 	tplBox    *fyne.Container
+	tplQuery  string // ricerca attuale tra modelli e moduli
 	status    *widget.Label
 	live      *ttwidget.Check
 	zoomLbl   *widget.Label
@@ -235,7 +240,7 @@ func (a *App) build() {
 	a.tplBox = container.NewVBox()
 	tplSearch := widget.NewEntry()
 	tplSearch.SetPlaceHolder(i18n.T("gui.templates.search"))
-	tplSearch.OnChanged = func(q string) { a.renderTemplates(q) }
+	tplSearch.OnChanged = func(q string) { a.tplQuery = q; a.renderTemplates(q) }
 	a.leftBox = container.NewVBox(
 		palette,
 		widget.NewSeparator(),
@@ -319,12 +324,20 @@ func (a *App) load(p *engine.Pipeline, path string) {
 	a.stale = map[string]bool{}
 	a.sel = selection{}
 	a.multi = nil
+	a.diffMarks = nil
+	if a.tplBox != nil && a.p != nil {
+		defer a.renderTemplates(a.tplQuery) // i moduli dipendono dalla cartella della pipeline
+	}
 	a.resetUndo()
 	a.updateTitle()
 	a.renderVars()
 	a.renderInspector()
 	a.pv.update()
 	a.graph.Refresh()
+	if syncUI {
+		a.graph.fit() // nei test subito: un aggiornamento ritardato correrebbe in parallelo al test
+		return
+	}
 	a.bg.Add(1)
 	go func() {
 		defer a.bg.Done()
@@ -357,6 +370,15 @@ func (a *App) updateTitle() {
 }
 
 func (a *App) setStatus(s string) { a.status.SetText(s) }
+
+// shutdown ferma il run in corso e aspetta i lavori in background (test, chiusura).
+func (a *App) shutdown() {
+	if a.cancel != nil {
+		a.cancel()
+	}
+	a.runs.Wait()
+	a.bg.Wait()
+}
 
 func (a *App) isSelected(id string) bool { return a.sel.kind == selNode && a.sel.id == id }
 
@@ -396,6 +418,7 @@ func (a *App) selectedNode() *engine.Node {
 
 // onEdit: un campo del nodo è cambiato.
 func (a *App) onEdit(rerun bool) {
+	a.diffMarks = nil
 	a.markDirty()
 	a.graph.Refresh()
 	if rerun {
@@ -404,6 +427,7 @@ func (a *App) onEdit(rerun bool) {
 }
 
 func (a *App) afterGraphChange() {
+	a.diffMarks = nil
 	a.markDirty()
 	a.graph.Refresh()
 	a.scheduleRun(150 * time.Millisecond)
@@ -631,7 +655,9 @@ func (a *App) runWith(mode, until string) {
 	hits0 := a.cache.Hits()
 	t0 := time.Now()
 	pending := false
+	a.runs.Add(1)
 	go func() {
+		defer a.runs.Done()
 		got, errs := 0, 0
 		opt := a.runOptions(mode)
 		opt.Until = until
@@ -652,9 +678,13 @@ func (a *App) runWith(mode, until string) {
 						errs++
 					}
 				}
-				if !pending {
+				// nei test il driver non serializza fyne.Do: niente aggiornamenti
+				// ritardati in parallelo al test (il run aggiorna tutto alla fine)
+				if !pending && !syncUI {
 					pending = true
+					a.runs.Add(1)
 					time.AfterFunc(30*time.Millisecond, func() {
+						defer a.runs.Done()
 						fyne.Do(func() {
 							pending = false
 							a.graph.Refresh()

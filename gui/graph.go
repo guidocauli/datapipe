@@ -492,6 +492,10 @@ func (g *GraphView) TypedKey(ev *fyne.KeyEvent) {
 	case fyne.KeyDelete, fyne.KeyBackspace:
 		g.a.deleteSelection()
 	case fyne.KeyEscape:
+		if g.a.diffMarks != nil {
+			g.a.diffMarks = nil
+			g.Refresh()
+		}
 		g.a.selectNone()
 	}
 }
@@ -800,6 +804,11 @@ func (r *graphRenderer) node(n *engine.Node) {
 	if sel {
 		r.rect(x-3, y-3, nodeW+6, h+6, color.Transparent, colAccent, 2, 11)
 	}
+	if kind := a.diffMarks[n.ID]; kind != "" {
+		mc, label := diffColor(kind), i18n.T("gui.diff.mark."+kind)
+		r.rect(x-6, y-6, nodeW+12, h+12, color.Transparent, mc, 2.5, 13)
+		r.text(label, x, y-13, 10.5, mc, fyne.TextStyle{Bold: true}, nodeW, fyne.TextAlignLeading)
+	}
 	r.rect(x, y, nodeW, h, colPanel, border, 1.5, 9)
 	// Testata.
 	r.rect(x+1.5, y+1.5, 3, headH-3, tc, color.Transparent, 0, 1)
@@ -885,4 +894,15 @@ func (r *graphRenderer) node(n *engine.Node) {
 
 func measureHalf(s string, size float32, st fyne.TextStyle) float32 {
 	return fyne.MeasureText(s, size, st).Width / 2
+}
+
+// diffColor è il colore dell'evidenziazione di un nodo nel confronto.
+func diffColor(kind string) color.Color {
+	switch kind {
+	case engine.DiffAdded:
+		return colOK
+	case engine.DiffMoved:
+		return rgb(0x7fb2ff)
+	}
+	return colWarn
 }

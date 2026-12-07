@@ -23,29 +23,6 @@ import (
 
 // ------------------------------------------------------------------ ispettori
 
-func (a *App) pipelineField(n *engine.Node) fyne.CanvasObject {
-	pathE := entry(n.Pipeline, "altra.pipe.yaml", true, func(s string) { n.Pipeline = s; a.onEdit(true) })
-	browse := tipButton(i18n.T("common.browse"), i18n.T("gui.tip.browse"), func() {
-		d := dialog.NewFileOpen(func(r fyne.URIReadCloser, err error) {
-			if err != nil || r == nil {
-				return
-			}
-			path := r.URI().Path()
-			r.Close()
-			if rel, err := filepath.Rel(a.p.Dir, path); err == nil && !strings.HasPrefix(rel, "..") {
-				path = rel
-			}
-			pathE.SetText(path)
-		}, a.win)
-		d.SetFilter(yamlFilter())
-		setDialogDir(d, a.p.Dir)
-		d.Resize(fyne.NewSize(820, 560))
-		d.Show()
-	})
-	return field(i18n.T("gui.sub.pipeline"), container.NewBorder(nil, nil, nil, browse, pathE),
-		i18n.T("gui.sub.pipeline_help"))
-}
-
 func setVarsText(m map[string]string) string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
@@ -95,8 +72,7 @@ func (a *App) forEachInspector(box *fyne.Container, n *engine.Node) {
 			i18n.T("gui.foreach.code_help")))
 		box.Add(field(i18n.T("gui.field.args"), a.argsEntry(n), i18n.T("gui.foreach.script_args_help")))
 	case "pipeline":
-		box.Add(a.pipelineField(n))
-		box.Add(a.setVarsField(n))
+		a.subFields(box, n)
 	default:
 		box.Add(field(i18n.T("gui.field.program"), a.programEntry(n, i18n.T("gui.foreach.program_ph")), ""))
 		box.Add(field(i18n.T("gui.field.args"), a.argsEntry(n), i18n.T("gui.foreach.args_help")))
@@ -127,14 +103,20 @@ func bodyOf(n *engine.Node) string {
 }
 
 func (a *App) subInspector(box *fyne.Container, n *engine.Node) {
-	box.Add(a.pipelineField(n))
+	a.subFields(box, n)
 	box.Add(field(i18n.T("gui.sub.output_node"), entry(n.OutputNode, i18n.T("gui.sub.output_node_ph"), true, func(s string) { n.OutputNode = s; a.onEdit(true) }), ""))
-	box.Add(a.setVarsField(n))
 	if n.Pipeline != "" {
 		box.Add(tipButton(i18n.T("common.open"), i18n.T("gui.sub.open"), func() {
-			path := n.Pipeline
-			if !filepath.IsAbs(path) {
-				path = filepath.Join(a.p.Dir, path)
+			path, _, _, err := a.subTarget(n)
+			if err != nil {
+				dialog.ShowError(err, a.win)
+				return
+			}
+			if path == "" {
+				path = n.Pipeline
+				if !filepath.IsAbs(path) {
+					path = filepath.Join(a.p.Dir, path)
+				}
 			}
 			a.openGuarded(path)
 		}))
@@ -236,6 +218,43 @@ func (a *App) renderTemplates(q string) {
 				c.Label = t.Name
 			}
 			a.placeNode(c)
+		})
+		b.Alignment = widget.ButtonAlignLeading
+		b.Importance = widget.LowImportance
+		a.tplBox.Add(b)
+		shown++
+	}
+	// moduli della libreria: l'ultima versione di ciascuno, con vincolo ^
+	seenMod := map[string]bool{}
+	headed := false
+	modDir := ""
+	if a.p != nil {
+		modDir = a.p.Dir
+	}
+	for _, m := range engine.ListModules(modDir) {
+		m := m
+		if seenMod[m.Name] {
+			continue
+		}
+		seenMod[m.Name] = true
+		hay := strings.ToLower(m.Name + " " + m.Title + " " + m.Description)
+		if q != "" && !strings.Contains(hay, q) {
+			continue
+		}
+		if !headed {
+			a.tplBox.Add(styledText(strings.ToUpper(i18n.T("gui.module.category")), 10, colFaint, fyne.TextStyle{Bold: true}))
+			headed = true
+		}
+		tip := m.Name + " " + m.Version
+		if m.Description != "" {
+			tip += " — " + m.Description
+		}
+		b := tipButton("▣ "+m.Name+" "+m.Version, tip, func() {
+			label := m.Title
+			if label == "" {
+				label = m.Name
+			}
+			a.placeNode(&engine.Node{Type: engine.TypeSub, Label: label, Pipeline: engine.ModulePrefix + m.Name + "@^" + m.Version})
 		})
 		b.Alignment = widget.ButtonAlignLeading
 		b.Importance = widget.LowImportance

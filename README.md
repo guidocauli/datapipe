@@ -66,6 +66,12 @@ datapipe serve file.pipe.yaml              # editor in the browser (also remotel
 - **Conda environment per node** (`conda: environment.yml`), created with micromamba, mamba or conda and pinned by a **lockfile**; container images pinned by digest (`datapipe lock`).
 - Secret variables in the system keyring, never written to the pipeline file and masked in previews.
 
+**Reuse and collaboration**
+- **Typed parameters** (int, float, bool, choice, file, folder) with description and requirement, checked by `--set`, sub-pipelines and the full run.
+- **Module library**: a pipeline is published as an immutable version (`datapipe module publish`) with the local files it uses; other pipelines use it as `module:name@^1.2`, from a project, group (`DATAPIPE_MODULES`) or personal library.
+- **Visual diff** between versions (saved file, git commit, another file), with the changed nodes highlighted on the canvas; `datapipe diff` also works as a git diff driver.
+- **Git**: history of the pipeline file, restore of a revision, commit with the conda environments of the nodes.
+
 ## Command line
 
 ```sh
@@ -82,6 +88,9 @@ datapipe history  file.pipe.yaml [--show id] [--verify id] [--crate id [-o run.z
 datapipe cache    [--clear] [--prune]
 datapipe checkpoint file.pipe.yaml [--clear]
 datapipe lock     file.pipe.yaml
+datapipe diff     a.pipe.yaml b.pipe.yaml | file.pipe.yaml [--rev revision]
+datapipe module   list | show name[@constraint] | publish file.pipe.yaml [--version v | --bump minor]
+datapipe git      log file.pipe.yaml | commit file.pipe.yaml -m message
 datapipe manual   [--lang it|en]
 datapipe version
 ```

@@ -20,7 +20,7 @@ import (
 func TestNodeWizards(t *testing.T) {
 	test.NewTempApp(t)
 	a := newApp(fyne.CurrentApp(), "test")
-	t.Cleanup(a.bg.Wait)
+	t.Cleanup(a.shutdown)
 	a.win.Resize(fyne.NewSize(1480, 900))
 	fill := map[string]func(n *engine.Node){
 		"input":       func(n *engine.Node) { n.Source, n.Path = engine.SourceFile, "x.log" },
@@ -130,7 +130,7 @@ func TestRunUntil(t *testing.T) {
 func TestCommandRegexPattern(t *testing.T) {
 	test.NewTempApp(t)
 	a := newApp(fyne.CurrentApp(), "test")
-	t.Cleanup(a.bg.Wait)
+	t.Cleanup(a.shutdown)
 	n := &engine.Node{Program: "grep", Args: []string{"-A", "2", "-i", "-E", "fail(ed)?"}}
 	args := a.argsEntry(n)
 	a.commandRegexTester(n, args)

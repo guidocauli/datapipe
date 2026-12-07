@@ -448,7 +448,9 @@ function renderNodes() {
     if (r && r.cached && st === 'ok') stText = 'cache';
     if (r && st === 'ok' && r.partial) stText = t('gui.node.partial');
     const div = el('div', {
-      class: `node st-${st || 'none'}` + (S.sel && S.sel.kind === 'node' && S.sel.id === n.id ? ' sel' : '') + (S.stale.has(n.id) ? ' stale' : ''),
+      class: `node st-${st || 'none'}` + (S.sel && S.sel.kind === 'node' && S.sel.id === n.id ? ' sel' : '') + (S.stale.has(n.id) ? ' stale' : '') +
+        (S.diffMarks && S.diffMarks[n.id] ? ' diff-' + S.diffMarks[n.id] : ''),
+      'data-diff': S.diffMarks && S.diffMarks[n.id] ? t('gui.diff.mark.' + S.diffMarks[n.id]) : null,
       'data-id': n.id, style: `left:${n.pos[0]}px; top:${n.pos[1]}px`,
     },
     el('div', { class: 'head', style: `border-left: 3px solid ${tt.color}` },
@@ -501,6 +503,7 @@ function render() {
 // ---------------------------------------------------------------- ispettore
 
 function onEdit(n, rerun = true) {
+  S.diffMarks = null;
   markDirty();
   renderNodes();
   renderEdges();
@@ -718,6 +721,7 @@ function renderInspector() {
       field(t('common.name'), textInput(S.p, 'name', { rerun: false, onChange: () => { markDirty(); } })),
       field(t('gui.pipeline.workdir'), el('input', { type: 'text', value: S.p.dir || '', readonly: true, title: t('web.pipeline.workdir_title') }),
         t('gui.pipeline.workdir_help')),
+      ...moduleSection(),
       el('h3', { style: 'margin-top:16px', text: t('web.pipeline.preview_section') }),
       el('div', { class: 'f inline' },
         el('div', {}, el('label', { text: t('gui.pipeline.sample_lines') }), numInput(S.p.settings, 'sample_lines', { min: 1, placeholder: '1000' })),
@@ -815,13 +819,13 @@ function renderInspector() {
       box.append(field(t('gui.foreach.items'), selectInput(n, 'split', [['lines', t('gui.node.each_line')], ['blocks', t('gui.node.each_block')], ['files', t('gui.foreach.files')]], { onChange: () => { renderInspector(); onEdit(n); } })));
       if (n.split === 'files') box.append(field(t('gui.foreach.glob'), textInput(n, 'glob', { mono: true, placeholder: '{dir}/*.log' })));
       box.append(field(t('gui.foreach.body'), selectInput(n, 'body', [['command', t('gui.foreach.body_command')], ['script', 'script'], ['pipeline', 'sotto-pipeline']], { onChange: () => { renderInspector(); onEdit(n); } })));
-      if (n.body === 'pipeline') box.append(field(t('gui.sub.pipeline'), textInput(n, 'pipeline', { mono: true, placeholder: 'altra.pipe.yaml' })));
+      if (n.body === 'pipeline') box.append(...subFields(n));
       else if (n.body === 'script') box.append(field(t('gui.field.language'), selectInput(n, 'lang', LANGS)), field(t('gui.field.code'), codeArea(n, 'code', 10)), field(t('gui.field.args'), argsInput(n)));
       else box.append(field(t('gui.field.program'), textInput(n, 'program', { mono: true })), field(t('gui.field.args'), argsInput(n), t('gui.foreach.script_args_help')));
       box.append(field(t('gui.field.parallel'), numInput(n, 'workers', { min: 1, max: 32, step: 1, placeholder: '1' })));
       break;
     case 'subpipeline':
-      box.append(field(t('gui.sub.pipeline'), textInput(n, 'pipeline', { mono: true, placeholder: 'altra.pipe.yaml' }), t('web.sub.relative')),
+      box.append(...subFields(n),
         field(t('gui.sub.output_node'), textInput(n, 'output_node', { mono: true, placeholder: t('gui.sub.output_node_ph') })));
       break;
     case 'output':
@@ -848,7 +852,8 @@ function renderVars() {
     return;
   }
   S.p.vars.forEach((v, i) => {
-    const hasRange = v.min !== undefined && v.max !== undefined;
+    const kind = v.type || 'string';
+    const hasRange = v.min !== undefined && v.max !== undefined && ['string', 'int', 'float'].includes(kind);
     const valIn = el('input', { type: v.secret ? 'password' : 'text', class: 'val', value: v.value, spellcheck: 'false', style: 'font-family:var(--mono)', placeholder: v.secret ? t('web.vars.secret_from') + v.name.toUpperCase() : '' });
     const range = hasRange ? el('input', { type: 'range', min: v.min, max: v.max, step: v.step || 1, value: Number(v.value) || v.min }) : null;
     valIn.addEventListener('input', () => {
@@ -872,11 +877,29 @@ function renderVars() {
         renderVars();
       },
     });
+    const bad = el('div', { class: 'bad' });
+    const check = () => { bad.textContent = checkVar(v); };
+    valIn.addEventListener('input', check);
+    let ctl = valIn;
+    if (!v.secret && kind === 'bool') {
+      const cb = el('input', { type: 'checkbox', onchange: (ev) => { v.value = String(ev.target.checked); markDirty(); renderNodes(); scheduleRun(150); } });
+      cb.checked = /^(true|yes|on|1|si|sì)$/i.test(v.value || '');
+      ctl = el('label', { class: 'chk' }, cb, ' true');
+    } else if (!v.secret && kind === 'choice') {
+      ctl = el('select', { onchange: (ev) => { v.value = ev.target.value; check(); markDirty(); renderNodes(); scheduleRun(150); } },
+        (v.choices || []).map((c) => el('option', { value: c, text: c })));
+      ctl.value = v.value;
+    }
+    const info = varInfo(v);
     box.append(el('div', { class: 'var' },
       el('div', { class: 'row' }, el('span', { class: 'name', text: '{var:' + v.name + '}' }),
-        el('button', { class: 'mini', title: t('web.vars.delete'), text: '×', onclick: () => { S.p.vars.splice(i, 1); markDirty(); renderVars(); scheduleRun(); } })),
-      valIn, range,
-      el('div', { class: 'lim' }, limit('min', 'min'), limit('max', 'max'), limit('step', t('gui.vars.step')))));
+        el('span', {},
+          el('button', { class: 'mini', title: t('gui.tip.var_props'), text: '⚙', onclick: () => varProps(v) }),
+          el('button', { class: 'mini', title: t('web.vars.delete'), text: '×', onclick: () => { S.p.vars.splice(i, 1); markDirty(); renderVars(); scheduleRun(); } }))),
+      info ? el('div', { class: 'vinfo', text: info }) : null,
+      ctl, range, bad,
+      hasRange || ['string', 'int', 'float'].includes(kind) ? el('div', { class: 'lim' }, limit('min', 'min'), limit('max', 'max'), limit('step', t('gui.vars.step'))) : null));
+    check();
   });
 }
 
@@ -1391,6 +1414,7 @@ async function trustAndLoad(data) {
 }
 
 function loadPipeline(p, path) {
+  S.diffMarks = null;
   S.p = normalize(p);
   S.path = path || '';
   S.dirty = false;
@@ -1620,7 +1644,7 @@ function setupUI() {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); savePipeline(false); return; }
     if (!typing && (ev.key === 'Delete' || ev.key === 'Backspace')) { ev.preventDefault(); deleteSelection(); }
-    if (!typing && ev.key === 'Escape') select(null);
+    if (!typing && ev.key === 'Escape') { if (S.diffMarks) { S.diffMarks = null; renderNodes(); } select(null); }
   });
   window.addEventListener('beforeunload', (ev) => { if (S.dirty) { ev.preventDefault(); ev.returnValue = ''; } });
   window.addEventListener('resize', applyView);
@@ -1664,3 +1688,280 @@ async function init() {
 }
 
 init();
+
+// ---------------------------------------------------------------- moduli, parametri, versioni
+
+const VAR_TYPES = ['string', 'int', 'float', 'bool', 'choice', 'file', 'dir'];
+
+function varInfo(v) {
+  const parts = [];
+  if (v.type && v.type !== 'string') parts.push(t('gui.vars.type.' + v.type));
+  if (v.required) parts.push(t('gui.vars.required_short'));
+  let s = parts.join(' · ');
+  if (v.desc) s += (s ? ' — ' : '') + v.desc;
+  return s;
+}
+
+// checkVar: lo stesso controllo del motore (params.go), per l'avviso immediato.
+function checkVar(v, val) {
+  if (val === undefined) val = v.value || '';
+  if (v.secret) return '';
+  if (val === '') return v.required ? t('eng.param.required').replace('%s', v.name) : '';
+  if (val.includes('{')) return '';
+  const fmt = (key, ...a) => { let s = t(key); for (const x of a) s = s.replace(/%[sq]/, x); return s; };
+  const num = (f) => {
+    if (v.min !== undefined && f < v.min) return fmt('eng.param.min', v.name, val, v.min);
+    if (v.max !== undefined && f > v.max) return fmt('eng.param.max', v.name, val, v.max);
+    return '';
+  };
+  switch (v.type || 'string') {
+    case 'int': return /^\s*[-+]?\d+\s*$/.test(val) ? num(Number(val)) : fmt('eng.param.not_int', v.name, '"' + val + '"');
+    case 'float': return val.trim() !== '' && !Number.isNaN(Number(val)) ? num(Number(val)) : fmt('eng.param.not_float', v.name, '"' + val + '"');
+    case 'bool': return /^(true|false|yes|no|on|off|1|0|si|sì)$/i.test(val.trim()) ? '' : fmt('eng.param.not_bool', v.name, '"' + val + '"');
+    case 'choice': return (v.choices || []).includes(val) ? '' : fmt('eng.param.not_choice', v.name, '"' + val + '"', (v.choices || []).join(', '));
+  }
+  return '';
+}
+
+async function varProps(v) {
+  const typ = el('select', {}, VAR_TYPES.map((k) => el('option', { value: k, text: t('gui.vars.type.' + k) })));
+  typ.value = v.type || 'string';
+  const choices = el('input', { type: 'text', value: (v.choices || []).join(', '), placeholder: t('gui.vars.choices_ph') });
+  const desc = el('input', { type: 'text', value: v.desc || '', placeholder: t('gui.vars.desc_ph') });
+  const req = el('input', { type: 'checkbox' });
+  req.checked = !!v.required;
+  const sync = () => { choices.disabled = typ.value !== 'choice'; };
+  typ.onchange = sync;
+  sync();
+  const ok = await modal(t('gui.vars.props_title') + ' {var:' + v.name + '}', [
+    field(t('gui.vars.type'), typ), field(t('gui.vars.choices'), choices), field(t('gui.vars.desc'), desc),
+    el('label', { class: 'chk' }, req, ' ' + t('gui.vars.required')),
+    el('p', { class: 'help', text: t('gui.vars.props_help') })], [
+    { text: t('common.cancel'), value: () => false },
+    { text: 'OK', primary: true, value: () => true },
+  ]);
+  if (!ok) return;
+  const cs = choices.value.split(',').map((c) => c.trim()).filter(Boolean);
+  if (typ.value === 'choice' && !cs.length) { alertModal(t('gui.vars.props_title'), t('eng.param.no_choices').replace('%s', v.name)); return; }
+  if (typ.value === 'string') delete v.type; else v.type = typ.value;
+  if (desc.value.trim()) v.desc = desc.value.trim(); else delete v.desc;
+  if (req.checked) v.required = true; else delete v.required;
+  delete v.choices;
+  if (v.type === 'choice') { v.choices = cs; if (!cs.includes(v.value)) v.value = cs[0]; }
+  if (v.type === 'bool') v.value = String(/^(true|yes|on|1|si|sì)$/i.test(v.value || ''));
+  markDirty();
+  renderVars();
+  scheduleRun(0);
+}
+
+// subFields: riferimento della sotto-pipeline (file o modulo), stato e parametri.
+function subFields(n) {
+  const status = el('div', { class: 'substatus' });
+  const params = el('div', {});
+  let seq = 0;
+  const refresh = async () => {
+    const my = ++seq;
+    params.textContent = '';
+    status.textContent = '';
+    if (!n.pipeline || n.pipeline.includes('{var:')) { params.append(setVarsArea(n)); return; }
+    let info;
+    try { info = await apiJSON('/api/subinfo', { ref: n.pipeline, dir: S.p.dir || '' }); } catch (e) { info = { error: e.message }; }
+    if (my !== seq) return;
+    if (info.error) { status.className = 'substatus bad'; status.textContent = info.error; params.append(setVarsArea(n)); return; }
+    status.className = 'substatus';
+    let txt = info.module ? t('gui.module.resolved').replace('%s', refModule(n.pipeline)).replace('%s', info.version || '—')
+      : info.version ? t('gui.module.file_version').replace('%s', info.version) : '';
+    if (info.description) txt += (txt ? ' — ' : '') + info.description;
+    status.textContent = txt;
+    if (!info.params.length) { params.append(setVarsArea(n)); return; }
+    params.append(el('h3', { text: t('gui.module.params') }));
+    for (const v of info.params) params.append(...paramField(n, v));
+    const extra = Object.keys(n.set_vars || {}).filter((k) => !info.params.some((v) => v.name === k));
+    if (extra.length) {
+      params.append(el('div', { class: 'bad', text: t('gui.module.extra').replace('%s', extra.join(', ')) }),
+        el('button', { text: t('gui.module.extra_remove'), onclick: () => { for (const k of extra) delete n.set_vars[k]; onEdit(n); refresh(); } }));
+    }
+  };
+  const input = textInput(n, 'pipeline', { mono: true, placeholder: 'altra.pipe.yaml  ·  module:nome@^1.0', onChange: () => { onEdit(n); refresh(); } });
+  const pick = el('button', { text: t('gui.module.pick'), title: t('gui.module.pick_tip'), onclick: () => modulesDialog((ref) => { n.pipeline = ref; input.value = ref; onEdit(n); refresh(); }) });
+  refresh();
+  return [field(t('gui.sub.pipeline'), el('div', { class: 'inline' }, input, pick), t('gui.sub.pipeline_help')), status, params];
+}
+
+function refModule(ref) { return ref.replace(/^module:/, '').replace(/@.*$/, ''); }
+
+function setVarsArea(n) {
+  const text = Object.keys(n.set_vars || {}).sort().map((k) => k + '=' + n.set_vars[k]).join('\n');
+  const ta = el('textarea', { rows: 3, spellcheck: 'false', oninput: (ev) => {
+    const m = {};
+    for (const l of ev.target.value.split('\n')) {
+      const i = l.indexOf('=');
+      if (i > 0 && /^[A-Za-z_][A-Za-z0-9_]*$/.test(l.slice(0, i).trim())) m[l.slice(0, i).trim()] = l.slice(i + 1);
+    }
+    if (Object.keys(m).length) n.set_vars = m; else delete n.set_vars;
+    onEdit(n);
+  } });
+  ta.value = text;
+  return field(t('gui.sub.setvars'), ta, t('gui.sub.setvars_help'));
+}
+
+function paramField(n, v) {
+  const cur = (n.set_vars || {})[v.name] || '';
+  const bad = el('div', { class: 'bad' });
+  const set = (val) => {
+    if (val === '') { if (n.set_vars) { delete n.set_vars[v.name]; if (!Object.keys(n.set_vars).length) delete n.set_vars; } }
+    else { n.set_vars = n.set_vars || {}; n.set_vars[v.name] = val; }
+    bad.textContent = checkVar(v, val === '' ? undefined : val);
+    onEdit(n);
+  };
+  let ctl;
+  if (v.type === 'bool' || v.type === 'choice') {
+    const opts = v.type === 'bool' ? ['true', 'false'] : (v.choices || []);
+    ctl = el('select', { onchange: (ev) => set(ev.target.value) },
+      el('option', { value: '', text: t('gui.module.default') + ' (' + (v.value || '') + ')' }), opts.map((o) => el('option', { value: o, text: o })));
+    ctl.value = cur;
+  } else {
+    ctl = el('input', { type: 'text', value: cur, placeholder: v.value || '', spellcheck: 'false', style: 'font-family:var(--mono)', oninput: (ev) => set(ev.target.value) });
+  }
+  bad.textContent = checkVar(v, cur === '' ? undefined : cur);
+  let help = t('gui.vars.type.' + (v.type || 'string'));
+  if (v.desc) help += ' — ' + v.desc;
+  return [field(v.name + (v.required ? ' *' : ''), ctl, help), bad];
+}
+
+async function modulesDialog(onPick) {
+  let data;
+  try { data = await apiJSON('/api/modules', { dir: S.p.dir || '' }); } catch (e) { alertModal(t('gui.module.title'), e.message); return; }
+  if (!data.modules.length) { alertModal(t('gui.module.title'), t('gui.module.none') + '\n' + data.dirs.join('\n')); return; }
+  const byName = {};
+  for (const m of data.modules) (byName[m.name] = byName[m.name] || []).push(m);
+  const names = Object.keys(byName);
+  const list = el('select', { size: Math.min(12, names.length + 1), style: 'width:100%' }, names.map((nm) => el('option', { value: nm, text: nm + '  ' + byName[nm][0].version })));
+  const ver = el('select');
+  const mode = el('select', {}, [['^', t('gui.module.mode_compatible')], ['=', t('gui.module.mode_exact')], ['*', t('gui.module.mode_latest')]].map(([v, l]) => el('option', { value: v, text: l })));
+  const detail = el('pre', { class: 'moddetail' });
+  const show = () => {
+    const m = (byName[list.value] || [])[ver.selectedIndex] || null;
+    if (!m) return;
+    let s = m.name + ' ' + m.version + ' — ' + m.title + '\n' + m.path + '\n';
+    if (m.description) s += '\n' + m.description + '\n';
+    if (m.params.length) s += '\n' + t('cli.module.params') + '\n' + m.params.map((v) => '  ' + v.name + ' (' + t('gui.vars.type.' + (v.type || 'string')) + ')' + (v.required ? ' *' : '') + (v.value ? ' = ' + v.value : '') + (v.desc ? ' — ' + v.desc : '')).join('\n');
+    detail.textContent = s;
+  };
+  list.onchange = () => { ver.textContent = ''; for (const m of byName[list.value]) ver.append(el('option', { text: m.version })); show(); };
+  ver.onchange = show;
+  list.value = names[0];
+  list.onchange();
+  const ok = await modal(t('gui.module.title'), [el('div', { class: 'modgrid' }, list,
+    el('div', {}, field(t('gui.module.version'), ver), field(t('gui.module.mode'), mode, t('gui.module.mode_help')), detail))], [
+    { text: t('common.cancel'), value: () => false },
+    { text: t('gui.module.use'), primary: true, value: () => true },
+  ]);
+  if (!ok) return;
+  const m = byName[list.value][ver.selectedIndex];
+  onPick('module:' + m.name + (mode.value === '^' ? '@^' + m.version : mode.value === '=' ? '@' + m.version : ''));
+}
+
+function moduleSection() {
+  return [
+    el('h3', { style: 'margin-top:16px', text: t('gui.module.section') }),
+    field(t('gui.module.version'), textInput(S.p, 'version', { mono: true, placeholder: '1.0.0', onChange: () => markDirty() }), t('gui.module.version_help')),
+    field(t('gui.vars.desc'), textInput(S.p, 'description', { placeholder: t('gui.module.desc_ph'), onChange: () => markDirty() })),
+    el('div', { class: 'f', style: 'display:flex; gap:8px; flex-wrap:wrap' },
+      el('button', { text: t('gui.module.publish'), title: t('gui.module.publish_tip'), onclick: publishWeb }),
+      el('button', { text: t('gui.diff.compare'), title: t('gui.diff.compare_tip'), onclick: diffDialog }),
+      el('button', { text: t('gui.git.history'), title: t('gui.git.history_tip'), onclick: gitDialogWeb })),
+  ];
+}
+
+async function publishWeb() {
+  if (!S.path || S.dirty) { alertModal(t('gui.module.publish'), t('gui.module.save_first')); return; }
+  let info;
+  try { info = await apiJSON('/api/module/publish', { path: S.path, dry: true }); } catch (e) { alertModal(t('gui.module.publish'), e.message); return; }
+  const lib = el('select', {}, info.libs.map((l) => el('option', { value: l, text: l })));
+  const name = el('input', { type: 'text', value: info.name, spellcheck: 'false' });
+  const ver = el('input', { type: 'text', value: info.version, spellcheck: 'false' });
+  const ok = await modal(t('gui.module.publish'), [field(t('gui.module.lib'), lib), field(t('common.name'), name), field(t('gui.module.version'), ver),
+    el('p', { class: 'help', text: t('gui.module.publish_help') })], [
+    { text: t('common.cancel'), value: () => false },
+    { text: t('gui.module.publish_ok'), primary: true, value: () => true },
+  ]);
+  if (!ok) return;
+  try {
+    const r = await apiJSON('/api/module/publish', { path: S.path, lib: lib.value, name: name.value.trim(), version: ver.value.trim() });
+    alertModal(t('gui.module.publish'), r.message);
+    setStatus(r.message.split('\n')[0]);
+  } catch (e) { alertModal(t('gui.module.publish'), e.message); }
+}
+
+async function showDiffWeb(against) {
+  let r;
+  try { r = await apiJSON('/api/diff', { pipeline: payload(), path: S.path, against }); } catch (e) { alertModal(t('gui.diff.title'), e.message); return; }
+  const v = await modal(t('gui.diff.title'), [el('pre', { class: 'diffout', text: r.text })], [
+    { text: t('common.close'), value: () => null },
+    { text: t('gui.diff.highlight'), primary: true, value: () => 'mark' },
+  ]);
+  if (v === 'mark') {
+    S.diffMarks = r.nodes;
+    renderNodes();
+    setStatus(t('gui.diff.esc'));
+  }
+}
+
+async function diffDialog() {
+  const btns = [];
+  const content = [el('p', { text: t('gui.diff.intro') })];
+  const pick = (v) => () => v;
+  if (S.path) {
+    btns.push({ text: t('gui.diff.saved'), value: pick('saved') });
+    btns.push({ text: t('gui.diff.git_head'), value: pick('HEAD') });
+    btns.push({ text: t('gui.diff.git_other'), value: pick('git') });
+  }
+  const other = el('input', { type: 'text', placeholder: t('gui.diff.other_file') + ' (…pipe.yaml)', spellcheck: 'false', style: 'font-family:var(--mono)' });
+  content.push(other);
+  btns.push({ text: t('gui.diff.other_file'), primary: true, value: () => other.value.trim() ? other.value.trim() : null });
+  btns.unshift({ text: t('common.cancel'), value: () => null });
+  const v = await modal(t('gui.diff.title'), content, btns);
+  if (!v) return;
+  if (v === 'git') { gitDialogWeb(); return; }
+  showDiffWeb(v);
+}
+
+async function gitDialogWeb() {
+  if (!S.path) { alertModal(t('gui.git.history'), t('gui.module.save_first')); return; }
+  const info = await apiJSON('/api/git/log', { path: S.path });
+  if (info.error) { alertModal(t('gui.git.history'), info.error); return; }
+  let state = t('gui.git.state').replace('%s', info.branch) + (info.status ? ' · ' + info.status : '') + (S.dirty ? ' · ' + t('gui.git.unsaved') : '');
+  if (!info.commits.length) state += '\n' + t('gui.git.no_commits');
+  const list = el('select', { size: Math.min(12, Math.max(info.commits.length, 2)), style: 'width:100%; font-family:var(--mono)' },
+    info.commits.map((c) => el('option', { value: c.hash, text: c.short + '  ' + c.date + '  ' + c.author + ' — ' + c.subject })));
+  const msg = el('input', { type: 'text', placeholder: t('gui.git.message_ph') });
+  const v = await modal(t('gui.git.history'), [el('p', { text: state }), list,
+    el('div', { class: 'f' }, msg), el('p', { class: 'help', text: t('gui.git.commit_help') })], [
+    { text: t('common.close'), value: () => null },
+    { text: t('gui.git.compare'), value: () => list.value ? 'cmp' : null },
+    { text: t('gui.git.restore'), value: () => list.value ? 'restore' : null },
+    { text: t('gui.git.commit'), primary: true, value: () => 'commit' },
+  ]);
+  const rev = list.value;
+  if (v === 'cmp') showDiffWeb(rev);
+  else if (v === 'restore') {
+    if (S.dirty && !(await confirmModal(t('gui.git.restore'), [el('p', { text: t('gui.unsaved.lost') })]))) return;
+    try {
+      const r = await apiJSON('/api/git/show', { path: S.path, against: rev });
+      const path = S.path;
+      loadPipeline(r.pipeline, path);
+      S.trusted = false;
+      $('#live').checked = false;
+      markDirty();
+      setStatus(t('gui.git.restored').replace('%s', rev.slice(0, 7)));
+    } catch (e) { alertModal(t('gui.git.restore'), e.message); }
+  } else if (v === 'commit') {
+    if (!msg.value.trim()) { alertModal(t('gui.git.commit'), t('eng.git.no_message')); return; }
+    if (S.dirty) { await savePipeline(false); if (S.dirty) return; }
+    try {
+      const r = await apiJSON('/api/git/commit', { path: S.path, message: msg.value.trim() });
+      setStatus(t('cli.git.committed') + ' ' + r.hash);
+    } catch (e) { alertModal(t('gui.git.commit'), e.message); }
+  }
+}

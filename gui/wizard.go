@@ -534,7 +534,7 @@ func (a *App) wizForEach(n *engine.Node) []wizStep {
 				out = append(out, choice(langOpts(), n.Lang, func(v string) { n.Lang = v }),
 					field(i18n.T("gui.field.code"), codeEntry(n.Code, 8, func(s string) { n.Code = s }), i18n.T("gui.foreach.code_help")))
 			case "pipeline":
-				out = append(out, a.pipelineField(n), a.setVarsField(n))
+				out = append(out, a.pipelineField(n))
 			default:
 				out = append(out, field(i18n.T("gui.field.program"), a.programEntry(n, i18n.T("gui.foreach.program_ph")), ""),
 					field(i18n.T("gui.field.args"), a.argsEntry(n), i18n.T("gui.foreach.args_help")))
@@ -550,7 +550,6 @@ func (a *App) wizSub(n *engine.Node) []wizStep {
 		return []fyne.CanvasObject{
 			a.pipelineField(n),
 			field(i18n.T("gui.sub.output_node"), entry(n.OutputNode, i18n.T("gui.sub.output_node_ph"), true, func(s string) { n.OutputNode = s }), ""),
-			a.setVarsField(n),
 		}
 	}, check: func() string {
 		if strings.TrimSpace(n.Pipeline) == "" {

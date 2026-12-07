@@ -45,7 +45,7 @@ func TestManualScreenshots(t *testing.T) {
 		i18n.SetLang(lang)
 		test.NewTempApp(t)
 		a := newApp(fyne.CurrentApp(), "test")
-		t.Cleanup(a.bg.Wait)
+		t.Cleanup(a.shutdown)
 		a.win.Resize(fyne.NewSize(1480, 900))
 		shot := func(name string) {
 			t.Helper()

@@ -154,6 +154,11 @@ func Run(ctx context.Context, p *Pipeline, opt Options, cb func(Result)) (map[st
 	if opt.Mode == "" {
 		opt.Mode = ModeSample
 	}
+	if opt.Mode == ModeFull && opt.depth == 0 {
+		if err := p.CheckParamValues(); err != nil {
+			return nil, err
+		}
+	}
 	if opt.Until != "" {
 		if p.NodeByID(opt.Until) == nil {
 			return nil, fmt.Errorf(i18n.T("eng.err.until_node"), opt.Until)
@@ -537,7 +542,11 @@ func (r *Runner) cacheKey(n *Node, ins []inPkt) (string, error) {
 		}
 	}
 	if n.Type == TypeSub || (n.Type == TypeForEach && n.Body == "pipeline") {
-		b, err := os.ReadFile(r.resolvePath(r.subst(n.Pipeline, nil)))
+		sp, err := r.subPath(n, nil)
+		if err != nil {
+			return "", err
+		}
+		b, err := os.ReadFile(sp)
 		if err != nil {
 			return "", err
 		}
@@ -601,6 +610,12 @@ func (r *Runner) subst(s string, extra map[string]string) string {
 		s = strings.ReplaceAll(s, "{"+k+"}", v)
 	}
 	return s
+}
+
+// subPath risolve il file della sotto-pipeline del nodo (file o modulo,
+// con l'eventuale vincolo di versione).
+func (r *Runner) subPath(n *Node, extra map[string]string) (string, error) {
+	return ResolveSub(r.subst(n.Pipeline, extra), r.p.Dir)
 }
 
 func (r *Runner) resolvePath(p string) string {

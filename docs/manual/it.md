@@ -131,6 +131,8 @@ I segnaposto si usano negli argomenti, nei percorsi e nelle variabili d'ambiente
 
 Le **variabili** si creano con **+** nel pannello sinistro. Una variabile numerica può avere minimo, massimo e passo: compare allora un cursore, e spostandolo le anteprime si aggiornano. **Sweep…** esegue la pipeline per più valori della variabile (per esempio `5, 10, 20` oppure `1:50:5`) e mostra i risultati uno accanto all'altro.
 
+Con **⚙** una variabile diventa un **parametro tipizzato**: tipo (*stringa*, *intero*, *numero*, *booleano*, *scelta*, *file*, *cartella*), scelte ammesse, descrizione e obbligatorietà. Il pannello mostra il controllo adatto (casella per i booleani, elenco per le scelte) e segnala subito un valore non valido; `--set`, i nodi Sotto-pipeline e il run completo rifiutano i valori del tipo sbagliato, e `datapipe check` segnala anche i file e le cartelle che non esistono.
+
 ## Anteprima live e run completo
 
 L'**anteprima live** gira a ogni modifica, se **Live** è attivo:
@@ -197,7 +199,7 @@ Un nodo **Unione** ricongiunge i rami: *primo ramo attivo* si comporta come un i
 
 Gli output degli elementi si uniscono nell'ordine degli elementi. Nell'anteprima si elaborano solo i primi 20 file.
 
-Un nodo **Sotto-pipeline** esegue un altro file `.pipe.yaml`: i dati vanno al suo primo nodo Input e l'output è quello che arriva ai suoi nodi Output o, se non ne ha, quello dei suoi nodi finali (o del nodo indicato in *Nodo di uscita*). Le variabili si passano una per riga come `nome=valore`. **Apri** apre la sotto-pipeline per modificarla.
+Un nodo **Sotto-pipeline** esegue un altro file `.pipe.yaml` o un modulo della libreria (capitolo *Moduli, versioni e collaborazione*): i dati vanno al suo primo nodo Input e l'output è quello che arriva ai suoi nodi Output o, se non ne ha, quello dei suoi nodi finali (o del nodo indicato in *Nodo di uscita*). Se la sotto-pipeline dichiara variabili, l'ispettore mostra un campo per ognuna, con il default come suggerimento; altrimenti le variabili si passano una per riga come `nome=valore`. **Apri** apre la sotto-pipeline per modificarla.
 
 ## Core multipli
 
@@ -312,6 +314,75 @@ Dallo **Storico**, per il run selezionato:
 
 Da riga di comando: `datapipe history file --crate id [-o run.zip]` (con `-o cartella/` scrive la cartella invece dello zip) e `datapipe history file --prov id [-o prov.json]`.
 
+## Moduli, versioni e collaborazione
+
+Una pipeline ben fatta diventa un pezzo riusabile: un **modulo** con una versione, parametri tipizzati e una descrizione, che altre pipeline usano come sotto-pipeline. Le versioni si confrontano visivamente e si tengono in git.
+
+### Parametri
+
+I parametri di un modulo sono le sue variabili (capitolo *Segnaposto e variabili*). Una pipeline che dichiara almeno un parametro tipizzato, descritto o obbligatorio è trattata come modulo: un nodo che la usa può passare solo i parametri dichiarati, con valori del tipo giusto, e deve dare un valore a quelli obbligatori. Un percorso relativo passato a un parametro *file* o *cartella* vale rispetto alla pipeline che usa il modulo.
+
+### Versione e pubblicazione
+
+Nell'ispettore della pipeline, sezione **Modulo e versioni**, si indicano la **versione** (semver `major.minor.patch`: major per i cambiamenti incompatibili di parametri o uscite, minor per le aggiunte, patch per le correzioni) e la **descrizione**.
+
+**Pubblica come modulo** copia la pipeline salvata nella libreria come nuova versione: `<libreria>/<nome>/<versione>/module.pipe.yaml`, insieme ai file locali che usa (ambienti conda con i lockfile, file di input, script citati come `{dir}/…`, sotto-pipeline). Una versione pubblicata non si modifica più: una correzione è una nuova versione, così chi usa la 1.2.0 ottiene sempre lo stesso risultato. Da riga di comando:
+
+```
+datapipe module publish qc.pipe.yaml                  # versione successiva (patch) o quella della pipeline
+datapipe module publish qc.pipe.yaml --bump minor --lib /shared/datapipe-modules
+datapipe module list
+datapipe module show qc@^1
+```
+
+### La libreria
+
+La libreria è l'insieme di queste cartelle, nell'ordine:
+
+1. `modules/` accanto alla pipeline (moduli del progetto, nel suo repository);
+2. le cartelle di `DATAPIPE_MODULES`, separate come nel PATH (una libreria di gruppo su un filesystem condiviso);
+3. la libreria personale, `~/.config/datapipe/modules`.
+
+In una cartella va bene anche un file `<nome>.pipe.yaml` con il campo `version`, scritto a mano. I moduli compaiono nel pannello **Modelli**, nella categoria *Moduli*: un clic aggiunge un nodo Sotto-pipeline con l'ultima versione.
+
+### Usare un modulo
+
+Nel campo **Pipeline** del nodo Sotto-pipeline (o del corpo di un *Per ogni*):
+
+| Valore | Significato |
+| --- | --- |
+| `module:qc` | l'ultima versione del modulo `qc` |
+| `module:qc@^1.2` | la più recente compatibile: 1.2.0 o successive, con major 1 |
+| `module:qc@~1.2` | la più recente con lo stesso minor: 1.2.x |
+| `module:qc@1.2.3` | solo quella versione |
+| `module:qc@>=1.2, <2` | un intervallo |
+| `analisi/qc.pipe.yaml@^1` | un file, che deve avere una versione compatibile |
+
+Le pre-release (`2.0.0-rc1`) si usano solo se il vincolo le nomina. **Moduli…** sceglie modulo, versione e vincolo da un elenco con descrizione e parametri; sotto il campo compare la versione effettivamente usata. Cambiare versione di un modulo invalida cache e ripresa dei nodi che lo usano. Negli export (bash, make, Snakemake, DAGMan, Nextflow, CWL, Galaxy) il modulo diventa il file della versione scelta al momento dell'export. Anche `datapipe run module:qc@^1 -i dati.fastq` esegue direttamente un modulo.
+
+### Confronto tra versioni
+
+**Confronta…** mette a confronto la pipeline nell'editor, con le modifiche non salvate, con la versione salvata su disco, con l'ultimo commit o un altro commit git, o con un altro file. Il confronto elenca, campo per campo, i nodi aggiunti, tolti e modificati, gli archi, le variabili e le impostazioni; **Evidenzia nel canvas** contorna i nodi aggiunti (verde), modificati (ambra) e solo spostati (azzurro). L'evidenziazione sparisce alla prima modifica o con Esc.
+
+Da riga di comando:
+
+```
+datapipe diff vecchia.pipe.yaml nuova.pipe.yaml
+datapipe diff analisi.pipe.yaml                 # rispetto all'ultimo commit
+datapipe diff analisi.pipe.yaml --rev v1.0      # rispetto a un tag o a un commit
+```
+
+`datapipe diff` esce con 1 se ci sono differenze. Per vedere il confronto per nodi anche in `git diff` e `git log -p`:
+
+```
+echo '*.pipe.yaml diff=datapipe' >> .gitattributes
+git config diff.datapipe.command 'datapipe diff'
+```
+
+### Git
+
+**Storia git** (sezione *Modulo e versioni*) elenca i commit che hanno toccato il file, con ramo e stato. Per un commit: **Confronta con l'editor** e **Ripristina nell'editor**, che apre quella versione senza salvarla (va salvata per ripristinarla, e va autorizzata di nuovo prima di eseguirla). **Commit** salva la pipeline e la registra con il messaggio indicato, insieme ai file `.yml` degli ambienti conda dei nodi e ai loro lockfile. Da riga di comando: `datapipe git log file` e `datapipe git commit file -m "messaggio"`. Serve il comando `git` di sistema; il repository va creato e collegato al remoto con git.
+
 ## Cache e output congelati
 
 ### Cache
@@ -406,6 +477,9 @@ datapipe history  file.pipe.yaml [--show id] [--verify id] [--crate id [-o run.z
 datapipe cache    [--clear] [--prune]
 datapipe checkpoint file.pipe.yaml [--clear]
 datapipe lock     file.pipe.yaml
+datapipe diff     a.pipe.yaml b.pipe.yaml | file.pipe.yaml [--rev revisione] [--moved]
+datapipe module   list | show nome[@vincolo] | publish file.pipe.yaml [--name n] [--version v | --bump patch|minor|major] [--lib cartella]
+datapipe git      log file.pipe.yaml [-n N] | commit file.pipe.yaml -m messaggio
 datapipe manual
 ```
 
@@ -452,6 +526,10 @@ Esegue la pipeline per più valori di una variabile e mostra uno accanto all'alt
 
 `watch` osserva una cartella ed esegue la pipeline quando compare o cambia un file che corrisponde a `--pattern`; con `--input-new` il file nuovo diventa l'input. `schedule` genera un servizio e un timer systemd e la riga crontab; con `--install` installa le unità per l'utente.
 
+### diff, module, git
+
+`diff` confronta due pipeline per nodi, archi, variabili e impostazioni, oppure un file con una sua revisione git (default l'ultimo commit); con `--moved` mostra anche i nodi solo spostati. `module` elenca, descrive e pubblica i moduli della libreria. `git log` elenca i commit del file, `git commit` lo registra con i file degli ambienti conda. Vedi *Moduli, versioni e collaborazione*.
+
 ### history, cache, lock, manual
 
 `history` elenca i run registrati, `--show id` ne mostra i dettagli con il profilo, `--verify id` ricontrolla gli hash degli output, `--crate id` e `--prov id` esportano il run come RO-Crate o W3C PROV-JSON. `lock` rigenera i lockfile degli ambienti conda e fissa le immagini dei container con il digest. `cache --prune` toglie le voci scadute e `cache --clear` svuota la cache su disco. `manual` stampa questo manuale (`--lang it|en`).
@@ -465,6 +543,8 @@ Una pipeline è un file YAML. DataPipe lo legge e lo riscrive mantenendo l'ordin
 ```
 datapipe: 1              # versione del formato
 name: "Rapporto"         # nome mostrato nella finestra
+version: 1.2.0           # facoltativo: versione della pipeline come modulo
+description: "…"         # facoltativo: a che cosa serve
 settings:                # facoltativo
   sample_lines: 1000
 vars:                    # facoltativo
@@ -506,7 +586,20 @@ edges:
 
 ### Variabili (vars)
 
-Ogni variabile ha `name` e `value` (sempre una stringa). `min`, `max` e `step` la rendono numerica, con un cursore nel pannello. `secret: true` la rende segreta: il valore non si scrive nel file ma nel portachiavi.
+Ogni variabile ha `name` e `value` (sempre una stringa). `min`, `max` e `step` la rendono numerica, con un cursore nel pannello. `secret: true` la rende segreta: il valore non si scrive nel file ma nel portachiavi. `type` ne fissa il tipo (`string`, `int`, `float`, `bool`, `choice`, `file`, `dir`), `choices` elenca i valori di una `choice`, `desc` la descrive e `required: true` la rende obbligatoria:
+
+```
+vars:
+  - name: min_len
+    type: int
+    value: "50"
+    min: 20
+    max: 150
+    desc: lunghezza minima delle letture
+  - name: genoma
+    type: file
+    required: true
+```
 
 ### Campi comuni dei nodi
 
@@ -534,7 +627,7 @@ Ogni variabile ha `name` e `value` (sempre una stringa). `min`, `max` e `step` l
 | `merge` | `mode` (`first`, `concat`), `inputs` |
 | `logic` | `logic_op` (`union`, `intersect`, `diff`, `xor`, `atleast`), `inputs`, `min_count`, `key` (`line`, `fields`, `regex`), `key_fields`, `key_sep`, `key_regex`, `ignore_case`, `trim`, `keep_dups` |
 | `foreach` | `split` (`lines`, `blocks`, `files`), `glob`, `body` (`command`, `script`, `pipeline`), `workers`, più i campi del corpo |
-| `subpipeline` | `pipeline` (percorso del file), `output_node`, `set_vars` |
+| `subpipeline` | `pipeline` (percorso del file o `module:nome@vincolo`), `output_node`, `set_vars` |
 | `output` | `path` |
 
 Negli argomenti lunghi o con virgolette conviene la forma YAML a elenco (`args: ["-F", "\t", "$3 > 10"]`); il codice degli script si scrive come blocco `|`.

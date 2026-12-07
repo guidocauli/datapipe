@@ -22,7 +22,7 @@ func TestGUIResumeAndProfile(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	test.NewTempApp(t)
 	a := newApp(fyne.CurrentApp(), "test")
-	t.Cleanup(a.bg.Wait)
+	t.Cleanup(a.shutdown)
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "data.txt"), []byte("a\nb\n"), 0o644)
 	src := `datapipe: 1
@@ -99,7 +99,7 @@ func TestGUICluster(t *testing.T) {
 	defer func() { engine.ClusterPoll = old }()
 	test.NewTempApp(t)
 	a := newApp(fyne.CurrentApp(), "test")
-	t.Cleanup(a.bg.Wait)
+	t.Cleanup(a.shutdown)
 	p, err := engine.Parse([]byte(`datapipe: 1
 name: cl
 settings:

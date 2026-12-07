@@ -875,12 +875,9 @@ func (g *cwlGen) subNode(n *Node, id string) error {
 // subWorkflow traduce la pipeline di un nodo Sotto-pipeline (o del corpo di un
 // Per ogni) in un Workflow del $graph, con ingresso "in" e uscita "out".
 func (g *cwlGen) subWorkflow(n *Node, id string) (string, error) {
-	path := strings.ReplaceAll(g.varValue(n.Pipeline), "{dir}", g.p.Dir)
-	if path == "" {
-		return "", fmt.Errorf("%s", i18n.T("eng.err.no_pipeline"))
-	}
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(g.p.Dir, path)
+	path, err := ResolveSub(strings.ReplaceAll(g.varValue(n.Pipeline), "{dir}", g.p.Dir), g.p.Dir)
+	if err != nil {
+		return "", err
 	}
 	if strings.Count(g.prefix, "_s_") >= maxDepth {
 		return "", fmt.Errorf(i18n.T("eng.err.too_deep"), maxDepth)
@@ -889,17 +886,12 @@ func (g *cwlGen) subWorkflow(n *Node, id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	set := map[string]string{}
 	for k, v := range n.SetVars {
-		val := g.varValue(v)
-		found := false
-		for i := range sub.Vars {
-			if sub.Vars[i].Name == k {
-				sub.Vars[i].Value, found = val, true
-			}
-		}
-		if !found {
-			sub.Vars = append(sub.Vars, Var{Name: k, Value: val})
-		}
+		set[k] = g.varValue(v)
+	}
+	if err := sub.ApplySetVars(set, g.p.Dir); err != nil {
+		return "", err
 	}
 	order, err := sub.Validate()
 	if err != nil {

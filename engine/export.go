@@ -396,7 +396,7 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 					result = " --result-node " + shq(n.OutputNode)
 				}
 				w("%sdatapipe run %s -q%s -i \"%s\"%s > \"%s\" 2> \"%s\" || { cat \"%s\" >&2; fail %s; }\n",
-					indent, bashWord(n.Pipeline, nil, tmp), result, inFiles["in"], sets, outF, errF, errF, shq(n.ID))
+					indent, bashWord(exportSubRef(n.Pipeline, p.Dir), nil, tmp), result, inFiles["in"], sets, outF, errF, errF, shq(n.ID))
 				w("%sRC_%s=0; %s=1; %s=1\n", indent, id, portVar(n.ID, "out"), portVar(n.ID, "err"))
 				files[n.ID+".out"] = outF
 				files[n.ID+".err"] = errF
@@ -422,7 +422,7 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 				var argv []string
 				switch n.Body {
 				case "pipeline":
-					argv = []string{"datapipe", "run", bashWord(n.Pipeline, nil, tmp), "-q", "-i", `"` + tmp + `/item"`}
+					argv = []string{"datapipe", "run", bashWord(exportSubRef(n.Pipeline, p.Dir), nil, tmp), "-q", "-i", `"` + tmp + `/item"`}
 				case "script":
 					sp := tmp + "/script" + scriptExt[n.Lang]
 					w("%scat > \"%s\" <<'DATAPIPE_EOF_%s'\n%s\nDATAPIPE_EOF_%s\n", indent, sp, id, strings.TrimSuffix(n.Code, "\n"), id)
@@ -850,6 +850,20 @@ func exportSource(w func(string, ...interface{}), n *Node, indent, id, tmp, f st
 // condaBashFunc crea (alla prima esecuzione) e usa l'ambiente conda di un nodo,
 // con le stesse regole di DataPipe: lockfile della piattaforma se c'è, cartella
 // che dipende dal contenuto del file, quindi ambienti condivisi con DataPipe.
+// exportSubRef: negli export un modulo o un file con vincolo di versione
+// diventa il percorso della versione scelta ora, così lo script resta lo stesso
+// anche se la libreria cambia.
+func exportSubRef(ref, dir string) string {
+	r := ParseSubRef(ref)
+	if strings.Contains(ref, "{") || (!r.Module && r.Constraint == "") {
+		return ref
+	}
+	if path, err := ResolveSub(ref, dir); err == nil {
+		return path
+	}
+	return ref
+}
+
 const condaBashFunc = `dp_env_run() { # ambiente conda del nodo: dp_env_run file.yml comando...
   local env=$1; shift
   local mm=${DATAPIPE_CONDA:-$(command -v micromamba || command -v mamba || command -v conda)}

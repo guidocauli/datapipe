@@ -128,7 +128,7 @@ func TestNoTextOverflow(t *testing.T) {
 		i18n.SetLang(lang)
 		test.NewTempApp(t)
 		a := newApp(fyne.CurrentApp(), "test")
-		t.Cleanup(a.bg.Wait)
+		t.Cleanup(a.shutdown)
 		min := a.win.Content().MinSize()
 		if min.Width > 1280 {
 			t.Errorf("%s: la finestra non può essere più stretta di %.0f px", lang, min.Width)
@@ -157,6 +157,11 @@ func TestNoTextOverflow(t *testing.T) {
 				typ := typ
 				states = append(states, func() { a.addNode(typ) })
 			}
+			states = append(states, func() {
+				a.placeNode(&engine.Node{Type: engine.TypeSub, Label: "Modulo", Pipeline: "module:filtro@^1.0",
+					SetVars: map[string]string{"n": "x", "altro": "1"}})
+				a.renderInspector()
+			})
 			states = append(states, func() { a.selectAll(); a.renderInspector() })
 			for _, tab := range []string{"out", "text", "err", "diff", "info"} {
 				tab := tab
@@ -174,7 +179,12 @@ func TestNoTextOverflow(t *testing.T) {
 				func() { a.nodeWizard("input") }, func() { w := a.nodeWizard("logic"); w.next() }, func() { w := a.nodeWizard("input"); w.node.Source = "command"; w.next() },
 				func() {
 					a.regexTester(regexTest{pattern: "ERROR|error", flavor: flavorRE2, apply: func(string, bool) {}})
-				}, a.profileDialog} {
+				}, a.profileDialog, a.compareDialog, func() { a.moduleDialog(func(string) {}) }, a.publishDialog, a.gitDialog,
+				func() { a.varProps(&a.p.Vars[0]) }, func() {
+					old := *a.p
+					old.Nodes = old.Nodes[1:]
+					a.showDiff(&old, "prima")
+				}} {
 				d()
 				checkOverflow(t, a, "", bad)
 				snap(t, a, fmt.Sprintf("dialog-%s-%.0f-%d.png", lang, sz.Width, i))

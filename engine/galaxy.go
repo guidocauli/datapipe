@@ -923,30 +923,28 @@ func (c *gxConv) subPipeline(wf *gxWorkflow, n *Node, in *gxRef) *gxRef {
 		c.note(n, "unsupported", i18n.T("eng.err.too_deep", maxDepth))
 		return nil
 	}
-	path := n.Pipeline
-	if !filepath.IsAbs(path) && c.p.Dir != "" {
-		path = filepath.Join(c.p.Dir, path)
+	path, err := ResolveSub(n.Pipeline, c.p.Dir)
+	if err != nil {
+		c.note(n, "unsupported", err.Error())
+		return nil
 	}
 	sub, err := Load(path)
 	if err != nil {
 		c.note(n, "unsupported", err.Error())
 		return nil
 	}
+	set := map[string]string{}
 	for k, v := range n.SetVars {
 		val, err := c.subst(v)
 		if err != nil {
 			c.note(n, "unsupported", err.Error())
 			return nil
 		}
-		set := false
-		for i := range sub.Vars {
-			if sub.Vars[i].Name == k {
-				sub.Vars[i].Value, set = val, true
-			}
-		}
-		if !set {
-			sub.Vars = append(sub.Vars, Var{Name: k, Value: val})
-		}
+		set[k] = val
+	}
+	if err := sub.ApplySetVars(set, c.p.Dir); err != nil {
+		c.note(n, "unsupported", err.Error())
+		return nil
 	}
 	sc := &gxConv{p: sub, opt: c.opt, exp: c.exp, vars: map[string]string{}, secrets: map[string]bool{}, depth: c.depth + 1, prefix: c.prefix + "_" + sanitizeToolID(n.ID), parent: c}
 	for _, v := range sub.Vars {

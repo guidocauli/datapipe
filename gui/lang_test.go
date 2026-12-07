@@ -67,7 +67,7 @@ func TestGUIEnglish(t *testing.T) {
 	defer i18n.SetLang(i18n.Italian)
 	test.NewTempApp(t)
 	a := newApp(fyne.CurrentApp(), "test")
-	t.Cleanup(a.bg.Wait)
+	t.Cleanup(a.shutdown)
 	a.win.Resize(fyne.NewSize(1480, 900))
 	var all []string
 	collect := func() { texts(a.win.Content(), &all) }

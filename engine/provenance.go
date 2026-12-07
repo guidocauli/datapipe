@@ -217,6 +217,15 @@ func Record(p *Pipeline, path, mode, version string, start time.Time, outs map[s
 			}
 		case TypeSub, TypeForEach:
 			nr.Command = summaryLine(n)
+			// sotto-pipeline o modulo: il file e la versione usati davvero
+			if n.Pipeline != "" && (n.Type == TypeSub || n.Body == "pipeline") && !strings.Contains(n.Pipeline, "{") {
+				if sp, err := ResolveSub(n.Pipeline, p.Dir); err == nil {
+					nr.Tool = sp
+					if sub, err := Load(sp); err == nil {
+						nr.Version = sub.ModVersion
+					}
+				}
+			}
 		}
 		switch {
 		case n.Host != "":

@@ -6,6 +6,7 @@
 package gui
 
 import (
+	ttwidget "github.com/dweymouth/fyne-tooltip/widget"
 	"github.com/guidocauli/datapipe/i18n"
 
 	"strconv"
@@ -213,12 +214,18 @@ func (a *App) pipelineInspector(box *fyne.Container) {
 	}
 	set := a.p.Settings
 	box.Add(styledText(i18n.T("gui.sub.pipeline"), 15, colText, fyne.TextStyle{Bold: true}))
-	box.Add(styledText(path, 11, colMuted, fyne.TextStyle{}))
+	pl := ttwidget.NewLabel(path)
+	pl.Truncation = fyne.TextTruncateEllipsis // un percorso lungo non allarga l'ispettore
+	pl.Importance = widget.LowImportance
+	pl.SizeName = theme.SizeNameCaptionText
+	pl.SetToolTip(path)
+	box.Add(pl)
 	box.Add(field(i18n.T("common.name"), entry(a.p.Name, i18n.T("gui.untitled"), false, func(s string) { a.p.Name = s; a.markDirty(); a.updateTitle() }), ""))
 	dir := widget.NewEntry()
 	dir.SetText(a.p.Dir)
 	dir.Disable()
 	box.Add(field(i18n.T("gui.pipeline.workdir"), dir, i18n.T("gui.pipeline.workdir_help")))
+	a.moduleSection(box)
 	box.Add(widget.NewSeparator())
 	box.Add(fieldLabel(i18n.T("gui.pipeline.preview_section")))
 	box.Add(row(
