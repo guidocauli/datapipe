@@ -6,6 +6,8 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+## [2026.12.6] — 2026-12-07
+
 ### Changed
 - **New name: PipeNode Studio** (previously DataPipe, a name already used by other software). The command is `pipenode` (with `pns` as a shortcut on Linux), the repository `guidocauli/pipenode-studio`, the site `guidocauli.github.io/pipenode-studio`, the application ID `it.guidocauli.pns`, the environment variables `PNS_*`, the file format key `pipenode:`, the folder next to the pipeline `.pipenode/`, the user examples folder `~/PipeNodeStudio/examples`.
 - **Compatibility with DataPipe**: `.pipe.yaml` files with `datapipe:` open as they are (and are saved with `pipenode:`); the `DATAPIPE_*` variables still apply when the `PNS_*` ones are not set, and node processes get both `PNS_CPUS` and `DATAPIPE_CPUS`; the run history in `.datapipe/runs`, the configuration and cache folders (modules, templates, Galaxy servers, conda environments, results), the secrets in the keyring and the interface preferences of DataPipe are used until the new ones exist. The Linux packages replace the `datapipe` package, the Windows installer removes DataPipe, `install.sh` removes the files of the previous name; the menu entry written by DataPipe for the user is removed.
@@ -87,7 +89,8 @@ First public release.
 - Export to bash, make, Snakemake, HTCondor DAGMan and Galaxy (usegalaxy.it or custom servers); scheduling with systemd or cron.
 - Installers for Linux (.deb, .rpm, Arch), Windows and macOS.
 
-[Unreleased]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.5...HEAD
+[Unreleased]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.6...HEAD
+[2026.12.6]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.5...v2026.12.6
 [2026.12.5]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.4...v2026.12.5
 [2026.12.4]: https://github.com/guidocauli/pipenode-studio/releases/tag/v2026.12.4
 [2026.12.3]: https://github.com/guidocauli/pipenode-studio/releases/tag/v2026.12.3

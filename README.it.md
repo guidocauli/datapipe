@@ -1,6 +1,6 @@
 # PipeNode Studio
 
-**PipeNode Studio 2026.12.5 — Guido Cauli <guido.cauli@gmail.com>**
+**PipeNode Studio 2026.12.6 — Guido Cauli <guido.cauli@gmail.com>**
 
 *[Read in English](README.md)* · [Documentazione](https://guidocauli.github.io/pipenode-studio/it/manual/) · [Novità](CHANGELOG.md) · [Contribuire](CONTRIBUTING.md)
 
@@ -10,15 +10,15 @@ PipeNode Studio è un editor grafico di pipeline a nodi per Linux, Windows e mac
 
 L'interfaccia è disponibile in **italiano** e in **inglese**, con un manuale d'uso incluso nel programma: **?** nella barra degli strumenti o F1 (nell'editor nel browser **?** lo apre in una nuova scheda; da terminale `pipenode manual`). Ogni pulsante è descritto da un tooltip.
 
-> Fino alla versione 2026.12.5 il programma si chiamava **DataPipe**. File, impostazioni, storico dei run, variabili d'ambiente (`DATAPIPE_*`) e ambienti conda di DataPipe continuano a funzionare; i nuovi pacchetti sostituiscono quello vecchio (dettagli nelle [novità](CHANGELOG.md)).
+> Fino alla versione 2026.12.6 il programma si chiamava **DataPipe**. File, impostazioni, storico dei run, variabili d'ambiente (`DATAPIPE_*`) e ambienti conda di DataPipe continuano a funzionare; i nuovi pacchetti sostituiscono quello vecchio (dettagli nelle [novità](CHANGELOG.md)).
 
 ## Installazione
 
 | Sistema | File | Come |
 | --- | --- | --- |
-| Debian, Ubuntu | `pipenode_2026.12.5-1_amd64.deb` (o `arm64`) | `sudo apt install ./pipenode_2026.12.5-1_amd64.deb` |
-| RHEL, AlmaLinux, Fedora | `pipenode-2026.12.5-1.x86_64.rpm` (o `aarch64`) | `sudo dnf install ./pipenode-2026.12.5-1.x86_64.rpm` |
-| Arch Linux | `pipenode-2026.12.5-1-x86_64.pkg.tar.zst` (o `aarch64`) | `sudo pacman -U pipenode-2026.12.5-1-x86_64.pkg.tar.zst` |
+| Debian, Ubuntu | `pipenode_2026.12.6-1_amd64.deb` (o `arm64`) | `sudo apt install ./pipenode_2026.12.6-1_amd64.deb` |
+| RHEL, AlmaLinux, Fedora | `pipenode-2026.12.6-1.x86_64.rpm` (o `aarch64`) | `sudo dnf install ./pipenode-2026.12.6-1.x86_64.rpm` |
+| Arch Linux | `pipenode-2026.12.6-1-x86_64.pkg.tar.zst` (o `aarch64`) | `sudo pacman -U pipenode-2026.12.6-1-x86_64.pkg.tar.zst` |
 | Qualsiasi Linux | `pipenode-linux.tar.gz` | estrarre l'archivio ed eseguire `./install.sh` (per l'utente, in `~/.local`) o `sudo ./install.sh --system` (in `/usr/local`); `--uninstall` lo rimuove |
 | Windows | `pipenode-windows-setup.exe` | eseguire l'installer; sono disponibili il collegamento sul desktop, la voce nel PATH e "Apri con" per i file `.yaml`; la disinstallazione si effettua da Impostazioni → App |
 | macOS | `pipenode-macos.pkg` | eseguire l'installer, che installa PipeNode Studio in Applicazioni ed esempi e manuali in `Library/PipeNodeStudio`, per tutti gli utenti o per il solo utente corrente (`~/Applications`, `~/Library/PipeNodeStudio`); al primo avvio selezionare clic destro → Apri (applicazione non notarizzata) |
@@ -28,7 +28,7 @@ Ogni installer aggiunge PipeNode Studio al menu delle applicazioni con la sua ic
 
 Gli esempi si installano con ogni pacchetto (`/usr/share/doc/pipenode/examples` su Linux, `C:\Program Files\PipeNodeStudio\examples` su Windows con un collegamento nel menu Start, `Library/PipeNodeStudio/examples` e dentro l'app su macOS) e sono anche incorporati nel programma: **File → Apri esempio…** (o `pipenode examples`) li copia in `~/PipeNodeStudio/examples`, dove è possibile eseguirli e salvarne le modifiche. Su Linux la voce `.desktop` registra anche i file `.pipe.yaml`, che si aprono in PipeNode Studio con un doppio clic.
 
-Pacchetti portabili, utilizzabili senza installazione: `pipenode-linux.tar.gz`, `pipenode-windows.zip`, `pipenode-macos.zip` (CLI ed editor nel browser) e `pipenode-macos-app.zip` (l'app), con una cartella per architettura. `pipenode-2026.12.5-bin.tar.gz` contiene tutti i pacchetti, `pipenode-2026.12.5-src.tar.gz` i sorgenti.
+Pacchetti portabili, utilizzabili senza installazione: `pipenode-linux.tar.gz`, `pipenode-windows.zip`, `pipenode-macos.zip` (CLI ed editor nel browser) e `pipenode-macos-app.zip` (l'app), con una cartella per architettura. `pipenode-2026.12.6-bin.tar.gz` contiene tutti i pacchetti, `pipenode-2026.12.6-src.tar.gz` i sorgenti.
 
 ## Avvio
 
@@ -250,7 +250,7 @@ Altri due workflow lo utilizzano:
 Manualmente, senza i workflow:
 
 ```sh
-git tag v2026.12.5 && git push origin v2026.12.5
+git tag v2026.12.6 && git push origin v2026.12.6
 ```
 
 ## Limiti noti
