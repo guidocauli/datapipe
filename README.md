@@ -236,3 +236,7 @@ git tag v2026.12.4 && git push origin v2026.12.4
 - In streaming mode intermediate nodes cannot be frozen and the history records only their outcome.
 - No cycles in the graph: use *For each* for repetitions.
 - The browser editor covers editing and running, not all the features of the native interface (history, sweep, scheduling, cache settings).
+
+## License
+
+DataPipe — Guido Cauli <guido.cauli@gmail.com> — is free software, distributed under the [GNU Affero General Public License v3.0 or later](LICENSE) (`AGPL-3.0-or-later`). You can use, study, modify and redistribute it; modified versions, including those offered to users over a network (for example the browser editor), must make their source code available under the same license.

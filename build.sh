@@ -68,8 +68,8 @@ if [ -z "${NO_PDF:-}" ] && command -v pandoc >/dev/null && command -v xelatex >/
   fi
 fi
 
-docs_to() { # cartella: README, manuali (Markdown e PDF) ed esempi
-  cp README.md README.it.md "$1/"
+docs_to() { # cartella: licenza, README, manuali (Markdown e PDF) ed esempi
+  cp LICENSE README.md README.it.md "$1/"
   cp docs/manual/en.md "$1/MANUAL.md"
   cp docs/manual/it.md "$1/MANUALE.md"
   if [ -f "$PDFDIR/DataPipe-manual.pdf" ]; then

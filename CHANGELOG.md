@@ -25,6 +25,7 @@ All notable changes to DataPipe are listed here, newest first. The format follow
 - `CONTRIBUTING.md`, this changelog and the documentation site.
 
 ### Changed
+- DataPipe is now free software under the **GNU Affero General Public License v3.0 or later** (`LICENSE`, also installed by the packages).
 - The bioinformatics examples use the `conda` field: the environment is created by DataPipe on the first run and pinned by `examples/bio/environment.linux-64.lock`.
 - The browser editor can pass variables to sub-pipelines (it could not before).
 

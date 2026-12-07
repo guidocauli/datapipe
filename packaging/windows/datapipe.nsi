@@ -1,7 +1,7 @@
 ; DataPipe — Guido Cauli <guido.cauli@gmail.com>
 ; Installer per Windows (NSIS 3). Compilazione:
 ;   makensis -DVERSION=2026.12.4 -DSRCDIR=<cartella con i file> -DOUTFILE=<setup.exe> datapipe.nsi
-; SRCDIR contiene datapipe.exe, datapipe-gui.exe, datapipe.ico, README.md,
+; SRCDIR contiene datapipe.exe, datapipe-gui.exe, datapipe.ico, LICENSE, README.md,
 ; README.it.md, MANUAL.md, MANUALE.md, i manuali PDF (con -DHAVEPDF) ed examples\.
 
 Unicode true
@@ -107,6 +107,7 @@ Section "$(SEC_MAIN)" SecMain
   File "${SRCDIR}\datapipe.exe"
   File "${SRCDIR}\datapipe-gui.exe"
   File "${SRCDIR}\datapipe.ico"
+  File "${SRCDIR}\LICENSE"
   File "${SRCDIR}\README.md"
   File "${SRCDIR}\README.it.md"
   File "${SRCDIR}\MANUAL.md"
@@ -180,6 +181,7 @@ Section "Uninstall"
   Delete "$INSTDIR\datapipe.exe"
   Delete "$INSTDIR\datapipe-gui.exe"
   Delete "$INSTDIR\datapipe.ico"
+  Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\README.md"
   Delete "$INSTDIR\README.it.md"
   Delete "$INSTDIR\MANUAL.md"

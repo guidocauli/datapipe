@@ -11,13 +11,15 @@ priority: optional
 maintainer: Guido Cauli <guido.cauli@gmail.com>
 vendor: Guido Cauli
 homepage: https://github.com/guidocauli/datapipe
-license: Proprietary
+license: AGPL-3.0-or-later
 description: |
   DataPipe — Guido Cauli <guido.cauli@gmail.com>
   Graphical editor of node pipelines with live preview: chains any installed
   program, script, condition and loop, shows the output of every node while
   you edit, and exports to bash, make, Snakemake and HTCondor DAGMan.
 contents:
+  - src: ${STAGE}/doc/LICENSE
+    dst: /usr/share/licenses/datapipe/LICENSE
   - src: ${STAGE}/datapipe
     dst: /usr/bin/datapipe
     file_info: {mode: 0755}

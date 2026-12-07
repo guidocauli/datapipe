@@ -96,4 +96,4 @@ Releases are made by the maintainer: the version in `main.go`, the release notes
 
 ## License
 
-The repository does not include a license file yet (the packages declare DataPipe as proprietary). Before submitting a substantial contribution, open an issue to agree with the maintainer on how it will be distributed.
+DataPipe is distributed under the **GNU Affero General Public License v3.0 or later** (`AGPL-3.0-or-later`, see `LICENSE`). By submitting a contribution you agree that it is distributed under the same license.

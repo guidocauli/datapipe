@@ -236,3 +236,7 @@ git tag v2026.12.4 && git push origin v2026.12.4
 - In streaming i nodi intermedi non si possono congelare e lo storico ne registra solo l'esito.
 - Niente cicli nel grafo: per le ripetizioni c'è il nodo *Per ogni*.
 - L'editor nel browser copre modifica ed esecuzione, non tutte le funzioni dell'interfaccia nativa (storico, sweep, pianificazione, impostazioni della cache).
+
+## Licenza
+
+DataPipe — Guido Cauli <guido.cauli@gmail.com> — è software libero, distribuito con la [GNU Affero General Public License v3.0 o successiva](LICENSE) (`AGPL-3.0-or-later`). Si può usare, studiare, modificare e ridistribuire; le versioni modificate, anche quelle offerte agli utenti in rete (per esempio l'editor nel browser), devono rendere disponibile il loro codice sorgente con la stessa licenza.
