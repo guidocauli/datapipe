@@ -1,0 +1,3 @@
+#!/bin/bash
+# finto sacct: stato finale o TotalCPU|MaxRSS
+case "$*" in *TotalCPU*) echo "00:01.500|2048K"; echo "00:00.100|51200K";; *) echo COMPLETED;; esac

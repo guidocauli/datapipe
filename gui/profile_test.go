@@ -6,7 +6,9 @@ package gui
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
@@ -84,4 +86,51 @@ edges:
 	if len(a.win.Canvas().Overlays().List()) == 0 {
 		t.Error("finestra del profilo non aperta")
 	}
+}
+
+// Run completo su un cluster (Slurm finto): i nodi "local" restano qui, il job
+// compare nell'anteprima, le impostazioni del cluster si vedono.
+func TestGUICluster(t *testing.T) {
+	bin, _ := filepath.Abs("../engine/testdata/fakecluster")
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("FAKE_CLUSTER", t.TempDir())
+	old := engine.ClusterPoll
+	engine.ClusterPoll = 50 * time.Millisecond
+	defer func() { engine.ClusterPoll = old }()
+	test.NewTempApp(t)
+	a := newApp(fyne.CurrentApp(), "test")
+	t.Cleanup(a.bg.Wait)
+	p, err := engine.Parse([]byte(`datapipe: 1
+name: cl
+settings:
+  cluster: slurm
+  cluster_args: ["--partition=short"]
+nodes:
+  - {id: in, type: input, pos: [0, 0], source: text, text: "b\na\n"}
+  - {id: s, type: command, pos: [300, 0], program: sort}
+  - {id: w, type: command, pos: [300, 150], program: wc, args: ["-l"], local: true}
+edges:
+  - [in.out, s.in]
+  - [in.out, w.in]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Dir = t.TempDir()
+	a.load(p, "")
+	a.run(engine.ModeFull)
+	waitRun(t, a)
+	if r := a.results["s"]; r.Status != engine.StOK || !strings.HasPrefix(r.Job, "slurm ") {
+		t.Fatalf("s: %s job %q %s", r.Status, r.Job, r.Message)
+	}
+	if r := a.results["w"]; r.Job != "" {
+		t.Error("il nodo local è andato sul cluster")
+	}
+	a.selectNode("")
+	a.renderInspector()
+	a.selectNode("w")
+	// lo stato "in coda" nel canvas
+	a.results["s"] = engine.Result{Node: "s", Status: engine.StRunning, Queued: true, Job: "slurm 7"}
+	a.graph.Refresh()
+	a.selectNode("s")
 }

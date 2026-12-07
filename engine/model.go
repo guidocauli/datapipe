@@ -81,6 +81,13 @@ type Settings struct {
 	NoHistory bool `yaml:"no_history,omitempty" json:"no_history,omitempty"`
 	// NoCheckpoint: il run completo non salva i risultati per la ripresa.
 	NoCheckpoint bool `yaml:"no_checkpoint,omitempty" json:"no_checkpoint,omitempty"`
+	// Cluster: nel run completo i nodi Comando, Script e Per ogni diventano job
+	// di "slurm" o "htcondor" ("" = esecuzione locale). ClusterArgs: opzioni di
+	// sbatch o righe aggiunte al file di submit di HTCondor. ClusterDir: cartella
+	// dei job, su un filesystem condiviso (default <dir>/.datapipe/cluster).
+	Cluster     string   `yaml:"cluster,omitempty" json:"cluster,omitempty"`
+	ClusterArgs []string `yaml:"cluster_args,omitempty" json:"cluster_args,omitempty"`
+	ClusterDir  string   `yaml:"cluster_dir,omitempty" json:"cluster_dir,omitempty"`
 }
 
 type Var struct {
@@ -171,6 +178,8 @@ type Node struct {
 	// MemLimit: memoria massima (MB) dei processi del nodo; oltre, il nodo
 	// viene fermato con un errore (0 = nessun limite).
 	MemLimit int `yaml:"mem_limit,omitempty" json:"mem_limit,omitempty"`
+	// Local: con un cluster configurato il nodo gira comunque su questa macchina.
+	Local bool `yaml:"local,omitempty" json:"local,omitempty"`
 
 	// Frozen: l'output resta quello congelato in FrozenData, senza rieseguire il nodo.
 	Frozen     bool   `yaml:"frozen,omitempty" json:"frozen,omitempty"`

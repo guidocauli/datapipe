@@ -245,6 +245,35 @@ In the **Execution** field of a Command or Script node:
 
 The result of a remote node depends on the state of the host: consider the *Nondeterministic* flag, or **Freeze output** to avoid running it at every change.
 
+## Cluster execution and shared cache
+
+### Slurm and HTCondor
+
+In the pipeline settings, **Queue manager** chooses Slurm or HTCondor. In the full run the Command, Script and For each nodes become jobs of the manager; Input, Condition, Merge, Logic gate and Output run on the DataPipe machine, like the whole live preview. Every item of a *For each* and every part of a split input is a job of its own, so the work spreads over the compute nodes.
+
+For every job DataPipe writes input data and script in the **job folder** (default `{dir}/.datapipe/cluster`), submits it (`sbatch` or `condor_submit`), follows its state and at the end reads output, errors and exit code; the job folder is deleted. On the canvas the node shows **queued** while the job waits and *running* while it runs; the preview shows the job number (*slurm 4242*). Cancelling the run cancels the jobs (`scancel`, `condor_rm`).
+
+- The node's **Program cores** and **Memory limit** become `--cpus-per-task` and `--mem` (Slurm) or `request_cpus` and `request_memory` (HTCondor); the node timeout becomes `--time`.
+- **Manager options**: one per line, `sbatch` options (`--partition=short`, `--account=project`, `--qos=…`) or lines added to the HTCondor submit file (`requirements = …`, `+AccountingGroup = "group"`).
+- **Never on the cluster** (in the node) keeps a node on this machine: light programs, licences or resources available only here.
+- From the command line `datapipe run file --cluster slurm|htcondor|none` changes the manager for that run.
+
+Requirements: the manager's commands on the DataPipe machine (`sbatch`, `squeue`, `scancel`, and `sacct` for the profile; or `condor_submit`, `condor_q`, `condor_rm`, `condor_history`), the pipeline folder and the job folder on a filesystem visible from the compute nodes, and the same programs and interpreters at the same paths (or a shared conda environment, see *Bioinformatics*). `datapipe check` checks commands and folder. The run profile reports CPU and memory of the jobs when the manager records them (`sacct`, `condor_history`).
+
+If a job ends without an exit code (killed for time or memory, broken node) the node fails with the final state of the job; a job held by HTCondor stops the node with the reason. With resuming (*Long runs*) a run continues without submitting the successful jobs again.
+
+### Shared cache
+
+The on-disk results cache is personal (`~/.cache/datapipe`). In a group working on the same data a **shared cache** can be used: a folder on a common filesystem, given in **Shared cache** (pipeline settings) or with the `DATAPIPE_SHARED_CACHE` variable. Entries are written with group permissions (folders 2775, files 664), so a result computed by one user is valid for the others too: same node, same input data and same program (path, size and date of the executable).
+
+```bash
+sudo mkdir /shared/datapipe-cache
+sudo chgrp bioinfo /shared/datapipe-cache
+sudo chmod 2775 /shared/datapipe-cache
+```
+
+The shared cache has a 20 GB cap and a 30-day lifetime. Whoever can write to the folder can also alter the results of the others: share it only between trusted users, like any common working folder.
+
 ## Cache and frozen outputs
 
 ### Cache
@@ -326,7 +355,7 @@ On Linux with bubblewrap installed, the **Sandbox** setting runs the preview com
 
 ```
 datapipe run      file.pipe.yaml [-i input] [--set var=value]... [--sample] [--stream] [--jobs N] [--cache] [--until id]
-                  [--resume] [--no-checkpoint] [--profile] [-q]
+                  [--resume] [--no-checkpoint] [--profile] [--cluster slurm|htcondor|none] [-q]
 datapipe check    file.pipe.yaml
 datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|galaxy] [-o destination]
 datapipe galaxy   servers | add URL [name] | remove URL | key URL | tools URL
@@ -355,6 +384,7 @@ Runs the pipeline without an interface and writes to stdout the data of the fina
 - `--jobs N`: usable cores. `--cache`: uses the disk cache. `-q`: no per-node outcome.
 - `--until id`: only the given node and the ones it depends on; the run is not recorded in the history.
 - `--resume`: resumes the interrupted full run (see *Long runs*); `--no-checkpoint` does not save the results for resuming.
+- `--cluster slurm|htcondor|none`: queue manager for this run (see *Cluster execution*).
 - `--profile`: at the end prints the run profile (times, CPU, memory, cores and timeline).
 
 ```
@@ -430,6 +460,9 @@ edges:
 | `stream` | streaming full run for linear chains |
 | `no_history` | do not record full runs in the history |
 | `no_checkpoint` | do not save the node results for resuming |
+| `cluster` | `slurm` or `htcondor`: the heavy nodes of the full run become jobs |
+| `cluster_args` | `sbatch` options or lines of the HTCondor submit file |
+| `cluster_dir` | job folder, shared with the compute nodes |
 
 ### Variables (vars)
 
@@ -447,6 +480,7 @@ Every variable has `name` and `value` (always a string). `min`, `max` and `step`
 | `env` | environment variables of the program (`NAME: value`) |
 | `timeout` | maximum seconds in the preview, for this node |
 | `frozen`, `frozen_file` | frozen output and the file that holds it |
+| `local` | with a cluster configured, the node still runs on this machine |
 
 ### Fields by type
 
@@ -611,7 +645,7 @@ The report (`results/fastq-qc-report.txt`) joins the verdict, the statistics and
 ### Going further
 
 - **Real data**: replace the files in `data/` or use `-i` for the first Input; for compressed FASTQ files a `seqkit` node reads the `.gz` files directly.
-- **Clusters**: the **Snakemake** or **HTCondor DAGMan** export produces one step per node; the steps keep `micromamba run -n env`, so the environment must exist on the compute nodes (or on the shared filesystem).
+- **Clusters**: with **Queue manager** (chapter *Cluster execution*) the `micromamba` nodes become Slurm or HTCondor jobs without leaving DataPipe. Alternatively, the **Snakemake** or **HTCondor DAGMan** export produces one step per node; the steps keep `micromamba run -n env`, so the environment must exist on the compute nodes (or on the shared filesystem).
 - **Galaxy**: the `micromamba` nodes have no equivalent tool on public servers; on a server you administer they become wrapper tools. On usegalaxy.it it is better to use the server's own seqkit, samtools and bcftools tools directly.
 - **Reproducibility**: the history records the command and the version of every program; `micromamba env export -n datapipe-bio > env.lock.yml` pins the versions of the environment next to the pipeline.
 

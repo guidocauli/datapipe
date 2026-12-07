@@ -6,6 +6,7 @@
 package gui
 
 import (
+	"fmt"
 	"github.com/guidocauli/datapipe/i18n"
 
 	"os"
@@ -54,6 +55,13 @@ func (a *App) execFields(box *fyne.Container, n *engine.Node) {
 			a.renderInspector()
 			a.onEdit(true)
 		}), ""))
+	// con un cluster configurato: il nodo può restare su questa macchina
+	if a.p.Settings != nil && a.p.Settings.Cluster != "" && execOf(n) != "ssh" && (n.Type == engine.TypeCommand || n.Type == engine.TypeScript || n.Type == engine.TypeForEach) {
+		loc := tipCheck(i18n.T("gui.cluster.node_local"), fmt.Sprintf(i18n.T("gui.cluster.node_local_help"), a.p.Settings.Cluster), nil)
+		loc.SetChecked(n.Local)
+		loc.OnChanged = func(on bool) { n.Local = on; a.onEdit(false) }
+		box.Add(loc)
+	}
 	switch execOf(n) {
 	case "ssh":
 		box.Add(row(

@@ -1,0 +1,10 @@
+#!/bin/bash
+# finto condor_submit -terse file.sub
+d=${FAKE_CLUSTER:?}; mkdir -p "$d"
+sub="${@: -1}"
+id=$(( $(cat "$d/next" 2>/dev/null || echo 500) + 1 )); echo $id > "$d/next"
+cp "$sub" "$d/$id.sub"
+exe=$(sed -n 's/^executable = //p' "$sub")
+echo 1 > "$d/$id.state"
+( sleep 0.3; echo 2 > "$d/$id.state"; bash "$exe" >/dev/null 2>&1; rm -f "$d/$id.state" ) >/dev/null 2>&1 &
+echo "$id.0 - $id.0"

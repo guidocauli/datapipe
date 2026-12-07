@@ -170,7 +170,7 @@ func (r *Runner) execParallel(ctx context.Context, n *Node, in *Packet, k int, s
 		wg.Add(1)
 		go func(i int, pt [2]int64) {
 			defer wg.Done()
-			tmp, err := os.MkdirTemp("", "datapipe-"+n.ID+"-")
+			tmp, err := r.nodeTemp(n, "")
 			if err != nil {
 				results[i].fail = err.Error()
 				return
@@ -257,7 +257,7 @@ func (r *Runner) execParallel(ctx context.Context, n *Node, in *Packet, k int, s
 // reduce esegue il comando di riduzione: {parts} diventa l'elenco dei file
 // delle parti; senza {parts} le parti arrivano concatenate su stdin.
 func (r *Runner) reduce(ctx context.Context, n *Node, line string, parts []partResult) (*Packet, error) {
-	tmp, err := os.MkdirTemp("", "datapipe-"+n.ID+"-reduce-")
+	tmp, err := r.nodeTemp(n, "-reduce")
 	if err != nil {
 		return nil, err
 	}

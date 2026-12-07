@@ -78,6 +78,8 @@ type Result struct {
 	Partial  bool            `json:"partial,omitempty"`
 	Active   map[string]bool `json:"active,omitempty"`
 	Resumed  bool            `json:"resumed,omitempty"` // ripreso da un run interrotto
+	Queued   bool            `json:"queued,omitempty"`  // job del cluster in coda
+	Job      string          `json:"job,omitempty"`     // job del cluster ("slurm 1234")
 
 	// Profilo: inizio rispetto al run (ms), tempo di CPU dei processi (ms),
 	// picco di memoria residente (byte) e core concessi.
@@ -106,7 +108,10 @@ type Options struct {
 	// con Resume i nodi già completati in un run interrotto non si rieseguono.
 	Checkpoint *Checkpoint
 	Resume     bool
-	depth      int // annidamento delle sotto-pipeline
+	// Cluster: gestore di code ("slurm", "htcondor", "none") al posto di
+	// quello delle impostazioni della pipeline.
+	Cluster string
+	depth   int // annidamento delle sotto-pipeline
 }
 
 type Runner struct {
@@ -129,7 +134,8 @@ type Runner struct {
 	outcomes map[string]*Outcome
 	done     map[string]chan struct{}
 
-	t0       time.Time // inizio del run (profilo)
+	send     func(Result) // invio dei risultati (stato dei job del cluster)
+	t0       time.Time    // inizio del run (profilo)
 	rssMu    sync.Mutex
 	rss      int64
 	rssAt    time.Time
@@ -205,6 +211,7 @@ func Run(ctx context.Context, p *Pipeline, opt Options, cb func(Result)) (map[st
 		defer cbMu.Unlock()
 		cb(res)
 	}
+	r.send = send
 	var wg sync.WaitGroup
 	for _, n := range order {
 		wg.Add(1)
@@ -870,6 +877,9 @@ func (r *Runner) runProcMax(ctx context.Context, n *Node, argv []string, stdin *
 		ctx, cancel = context.WithTimeout(ctx, d)
 		defer cancel()
 	}
+	if r.onCluster(n) {
+		return r.runCluster(ctx, n, argv, stdin, useStdin)
+	}
 	if r.sandboxed(n) {
 		var err error
 		if argv, err = sandboxArgv(argv, r.p.Dir); err != nil {
@@ -966,7 +976,7 @@ func (r *Runner) buildArgv(n *Node, script bool, tmp string, extra map[string]st
 }
 
 func (r *Runner) execProcess(ctx context.Context, n *Node, ins []inPkt, sample bool) *Outcome {
-	tmp, err := os.MkdirTemp("", "datapipe-"+n.ID+"-")
+	tmp, err := r.nodeTemp(n, "")
 	if err != nil {
 		return fail(err.Error())
 	}

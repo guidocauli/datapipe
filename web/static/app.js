@@ -409,7 +409,7 @@ function baseSummary(n) {
 function snippet(n) {
   const r = S.results[n.id];
   if (!r) return '';
-  if (r.status === 'running') return '…';
+  if (r.status === 'running') return r.queued ? t('gui.node.queued') + (r.job ? ' · ' + r.job : '') : (r.job ? r.job + ' · ' + (r.message || '…') : '…');
   if (r.status === 'error' || r.status === 'blocked' || r.status === 'skipped' || r.status === 'waiting') return r.message || STATUS_IT[r.status];
   if (n.type === 'condition') return t('gui.node.branch') + (r.branch === 'true' ? t('common.true') : t('common.false')) + (r.message ? ' · ' + r.message : '');
   if (n.type === 'output') return r.message || '';
@@ -605,6 +605,28 @@ function execFields(n) {
   const out = [field(t('gui.exec.where'), sel)];
   if (where === 'ssh') out.push(field(t('gui.exec.host'), textInput(n, 'host', { mono: true, placeholder: 'utente@host' }), t('web.exec.ssh_help')));
   if (where === 'container') out.push(field(t('gui.exec.image'), textInput(n, 'container', { mono: true }), t('web.exec.container_help')));
+  if (S.p.settings && S.p.settings.cluster && where !== 'ssh' && ['command', 'script', 'foreach'].includes(n.type)) {
+    out.push(el('div', { class: 'f flags' }, boolBox(n, 'local', t('gui.cluster.node_local'), t('gui.cluster.node_local_help', S.p.settings.cluster))));
+  }
+  return out;
+}
+
+// Impostazioni del cluster (Slurm o HTCondor) per il run completo.
+function clusterSettings() {
+  const set = S.p.settings;
+  const sel = el('select', { onchange: (ev) => { set.cluster = ev.target.value || undefined; markDirty(); renderInspector(); } },
+    [['', t('gui.cluster.none')], ['slurm', 'Slurm'], ['htcondor', 'HTCondor']].map(([v, l]) => el('option', { value: v, text: l })));
+  sel.value = set.cluster || '';
+  const out = [el('h3', { style: 'margin-top:16px', text: t('gui.cluster.section') }), field(t('gui.cluster.kind'), sel, t('gui.cluster.kind_help'))];
+  if (!set.cluster) return out;
+  const ta = el('textarea', { rows: 3, spellcheck: 'false', style: 'font-family:var(--mono)',
+    placeholder: set.cluster === 'slurm' ? '--partition=short\n--account=progetto' : '+AccountingGroup = "gruppo"',
+    oninput: (ev) => { const l = ev.target.value.split('\n').map((x) => x.trim()).filter(Boolean); set.cluster_args = l.length ? l : undefined; markDirty(); } });
+  ta.value = (set.cluster_args || []).join('\n');
+  out.push(field(t('gui.cluster.args'), ta, t(set.cluster === 'slurm' ? 'gui.cluster.args_help_slurm' : 'gui.cluster.args_help_condor')));
+  const dir = el('input', { type: 'text', value: set.cluster_dir || '', placeholder: '{dir}/.datapipe/cluster', style: 'font-family:var(--mono)',
+    oninput: (ev) => { set.cluster_dir = ev.target.value.trim() || undefined; markDirty(); } });
+  out.push(field(t('gui.cluster.dir'), dir, t('gui.cluster.dir_help')));
   return out;
 }
 
@@ -706,6 +728,7 @@ function renderInspector() {
         cb.checked = !!S.p.settings.stream;
         return el('div', { class: 'f flags' }, el('label', { title: t('web.stream.help') }, cb, el('span', {}, t('gui.stream.short'))));
       })(),
+      ...clusterSettings(),
       (() => {
         const cb = el('input', { type: 'checkbox', onchange: (ev) => { S.p.settings.no_checkpoint = !ev.target.checked || undefined; markDirty(); } });
         cb.checked = !S.p.settings.no_checkpoint;
@@ -900,6 +923,9 @@ function renderPreview() {
   if (r.sample) chip(t('gui.chip.sample'), 'warn');
   if (r.partial) chip(t('gui.chip.partial'), 'warn');
   if (r.cached) chip(t('gui.chip.cached'));
+  if (r.resumed) chip(t('gui.chip.resumed'));
+  if (r.job) chip(r.job, 'run');
+  if (r.max_rss && r.mode === 'full') chip('RSS ' + fmtSize(r.max_rss));
   if (r.branch) chip(t('gui.node.branch') + (r.branch === 'true' ? t('common.true') : t('common.false')));
   if (n.type === 'command' || n.type === 'script' || (n.type === 'condition' && n.test === 'command')) chip('exit ' + r.exit_code, r.status === 'error' ? 'err' : '');
   if (r.status !== 'running' && r.ms !== undefined) chip(r.ms.toFixed(r.ms < 10 ? 1 : 0) + ' ms');

@@ -208,7 +208,7 @@ func (r *Runner) runItem(ctx context.Context, n *Node, it item, idx int) itemRes
 		}
 		return ir
 	}
-	tmp, err := os.MkdirTemp("", "datapipe-"+n.ID+"-")
+	tmp, err := r.nodeTemp(n, "")
 	if err != nil {
 		return itemResult{fail: err.Error()}
 	}

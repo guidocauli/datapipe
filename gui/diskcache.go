@@ -10,6 +10,7 @@ import (
 
 	"fmt"
 	"os"
+	"strings"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/dialog"
@@ -18,7 +19,18 @@ import (
 	"github.com/guidocauli/datapipe/engine"
 )
 
-const prefDiskCache = "cacheSuDisco"
+const (
+	prefDiskCache   = "cacheSuDisco"
+	prefSharedCache = "cacheCondivisa" // cartella della cache condivisa ("" = personale)
+)
+
+// sharedCacheDir: DATAPIPE_SHARED_CACHE o la cartella scelta nelle impostazioni.
+func (a *App) sharedCacheDir() string {
+	if d := engine.SharedCacheDir(); d != "" {
+		return d
+	}
+	return a.app.Preferences().String(prefSharedCache)
+}
 
 // openDiskCache collega la cache su disco, salvo che l'utente l'abbia spenta
 // o che DATAPIPE_NO_DISK_CACHE sia impostata.
@@ -26,6 +38,13 @@ func (a *App) openDiskCache() {
 	if os.Getenv("DATAPIPE_NO_DISK_CACHE") != "" || !a.app.Preferences().BoolWithFallback(prefDiskCache, true) {
 		a.cache.SetDisk(nil)
 		return
+	}
+	if shared := a.sharedCacheDir(); shared != "" {
+		if dc, err := engine.OpenSharedDiskCache(shared, 0, 0); err == nil {
+			a.cache.SetDisk(dc)
+			go dc.Prune()
+			return
+		}
 	}
 	dir, err := engine.DefaultDiskCacheDir()
 	if err != nil {
@@ -54,12 +73,11 @@ func (a *App) cacheSetting(box *fyne.Container) {
 			info.SetText(fmt.Sprintf(i18n.T("gui.cache.memory_only"), a.cache.Len()))
 			return
 		}
-		go func() {
-			b, n := dc.Stats()
-			fyne.Do(func() {
-				info.SetText(fmt.Sprintf(i18n.T("gui.cache.stats"), a.cache.Len(), n, fmtSize(int(b)), dc.Dir()))
-			})
-		}()
+		var b int64
+		var n int
+		a.background(func() { b, n = dc.Stats() }, func() {
+			info.SetText(fmt.Sprintf(i18n.T("gui.cache.stats"), a.cache.Len(), n, fmtSize(int(b)), dc.Dir()))
+		})
 	}
 	on.OnChanged = func(v bool) {
 		a.app.Preferences().SetBool(prefDiskCache, v)
@@ -82,7 +100,37 @@ func (a *App) cacheSetting(box *fyne.Container) {
 		}, a.win)
 	})
 	box.Add(on)
+	shared := widget.NewEntry()
+	shared.SetPlaceHolder(i18n.T("gui.cache.shared_ph"))
+	shared.SetText(a.sharedCacheDir())
+	if engine.SharedCacheDir() != "" {
+		shared.Disable() // impostata dall'ambiente
+	}
+	shared.OnSubmitted = func(v string) {
+		a.app.Preferences().SetString(prefSharedCache, strings.TrimSpace(v))
+		a.openDiskCache()
+		refresh()
+	}
+	box.Add(field(i18n.T("gui.cache.shared"), shared, i18n.T("gui.cache.shared_help")))
 	box.Add(info)
 	box.Add(clear)
 	refresh()
+}
+
+// syncUI: nei test i lavori in background girano subito, in modo sincrono.
+var syncUI bool
+
+// background esegue work fuori dal thread dell'interfaccia e poi apply su di esso.
+func (a *App) background(work, apply func()) {
+	if syncUI {
+		work()
+		apply()
+		return
+	}
+	a.bg.Add(1)
+	go func() {
+		defer a.bg.Done()
+		work()
+		fyne.Do(apply)
+	}()
 }

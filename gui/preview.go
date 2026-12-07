@@ -158,6 +158,9 @@ func (p *preview) update() {
 	if r.Resumed {
 		p.chips.Add(chip(i18n.T("gui.chip.resumed"), colMuted))
 	}
+	if r.Job != "" {
+		p.chips.Add(chip(r.Job, colRun))
+	}
 	if r.MaxRSS > 0 && r.Mode == engine.ModeFull {
 		p.chips.Add(chip("RSS "+fmtSize(int(r.MaxRSS)), colMuted))
 	}

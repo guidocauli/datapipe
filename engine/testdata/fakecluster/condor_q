@@ -1,0 +1,4 @@
+#!/bin/bash
+d=${FAKE_CLUSTER:?}; id=${1%.0}
+[ -f "$d/$id.state" ] && echo "$(cat "$d/$id.state") undefined"
+exit 0

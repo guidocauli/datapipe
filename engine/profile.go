@@ -20,9 +20,10 @@ import (
 )
 
 type nodeStats struct {
-	mu  sync.Mutex
-	cpu time.Duration
-	rss int64
+	mu   sync.Mutex
+	cpu  time.Duration
+	rss  int64
+	jobs []string // job del cluster del nodo
 }
 
 func (r *Runner) statsFor(id string) *nodeStats {
@@ -75,10 +76,19 @@ func (r *Runner) profile(n *Node, res *Result, t0 time.Time) {
 		st.mu.Lock()
 		res.CPU = float64(st.cpu.Microseconds()) / 1000
 		res.MaxRSS = st.rss
+		switch len(st.jobs) {
+		case 0:
+		case 1:
+			res.Job = st.jobs[0]
+		default:
+			res.Job = fmt.Sprintf(i18n.T("eng.cluster.jobs"), st.jobs[0], len(st.jobs)-1)
+		}
 		st.mu.Unlock()
 	}
 	if g, ok := r.granted.Load(n.ID); ok {
 		res.Cores = g.(int)
+	} else if r.onCluster(n) {
+		res.Cores = maxInt(n.CPUs, 1) // core richiesti al gestore di code
 	}
 }
 

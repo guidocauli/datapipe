@@ -825,6 +825,9 @@ func (r *graphRenderer) node(n *engine.Node) {
 			stCol = colErr
 		case engine.StRunning:
 			stCol = colRun
+			if res.Queued {
+				stText, stCol = i18n.T("gui.node.queued"), colWarn
+			}
 		case engine.StWaiting:
 			stCol = colWarn
 		}

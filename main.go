@@ -198,6 +198,7 @@ func cmdRun(args []string) (int, error) {
 	resume := fs.Bool("resume", false, i18n.T("cli.flag.resume"))
 	noCkpt := fs.Bool("no-checkpoint", false, i18n.T("cli.flag.no_checkpoint"))
 	profile := fs.Bool("profile", false, i18n.T("cli.flag.profile"))
+	clusterKind := fs.String("cluster", "", i18n.T("cli.flag.cluster"))
 	var sets setFlags
 	fs.Var(&sets, "set", i18n.T("cli.flag.set"))
 	fs.Usage = usage
@@ -251,7 +252,12 @@ func cmdRun(args []string) (int, error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	start := time.Now()
-	opt := engine.Options{Mode: mode, RunEffects: !*sample, Stream: *stream, Parallel: *jobs, Until: *until}
+	opt := engine.Options{Mode: mode, RunEffects: !*sample, Stream: *stream, Parallel: *jobs, Until: *until, Cluster: *clusterKind}
+	switch *clusterKind {
+	case "", "none", "local", engine.ClusterSlurm, engine.ClusterHTCondor:
+	default:
+		return 2, fmt.Errorf(i18n.T("eng.cluster.unknown"), *clusterKind)
+	}
 	if *useCache {
 		if opt.Cache, err = diskBackedCache(); err != nil {
 			return 1, err
@@ -797,13 +803,21 @@ func cmdHistory(args []string) (int, error) {
 
 // diskBackedCache restituisce una cache in memoria collegata a quella su disco.
 func diskBackedCache() (*engine.Cache, error) {
-	dir, err := engine.DefaultDiskCacheDir()
-	if err != nil {
-		return nil, err
-	}
-	dc, err := engine.OpenDiskCache(dir, 0, 0)
-	if err != nil {
-		return nil, err
+	var dc *engine.DiskCache
+	if shared := engine.SharedCacheDir(); shared != "" {
+		// cache condivisa tra gli utenti (DATAPIPE_SHARED_CACHE)
+		var err error
+		if dc, err = engine.OpenSharedDiskCache(shared, 0, 0); err != nil {
+			return nil, err
+		}
+	} else {
+		dir, err := engine.DefaultDiskCacheDir()
+		if err != nil {
+			return nil, err
+		}
+		if dc, err = engine.OpenDiskCache(dir, 0, 0); err != nil {
+			return nil, err
+		}
 	}
 	c := engine.NewCache(256 << 20)
 	c.SetDisk(dc)

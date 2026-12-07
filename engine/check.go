@@ -21,6 +21,9 @@ func checkAt(p *Pipeline, depth int) []string {
 	for _, v := range p.Vars {
 		r.vars[v.Name] = v.Value
 	}
+	if depth == 0 && p.Settings != nil && p.Settings.Cluster != "" {
+		probs = append(probs, checkCluster(r)...)
+	}
 	for _, n := range p.Nodes {
 		switch n.Type {
 		case TypeInput:
@@ -114,4 +117,29 @@ func checkTarget(n *Node) []string {
 		}
 	}
 	return nil
+}
+
+// checkCluster verifica i comandi del gestore di code e la cartella dei job.
+func checkCluster(r *Runner) []string {
+	var probs []string
+	kind := r.p.Settings.Cluster
+	tools := ClusterTools(kind)
+	if tools == nil {
+		return []string{fmt.Sprintf(i18n.T("eng.cluster.unknown"), kind)}
+	}
+	for _, t := range tools {
+		if _, err := exec.LookPath(t); err != nil {
+			probs = append(probs, fmt.Sprintf(i18n.T("eng.check.cluster_tool"), kind, t))
+		}
+	}
+	dir := r.clusterDir()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		probs = append(probs, fmt.Sprintf(i18n.T("eng.check.cluster_dir"), dir, err))
+	} else if f, err := os.CreateTemp(dir, ".check-"); err != nil {
+		probs = append(probs, fmt.Sprintf(i18n.T("eng.check.cluster_dir"), dir, err))
+	} else {
+		f.Close()
+		os.Remove(f.Name())
+	}
+	return probs
 }

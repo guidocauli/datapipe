@@ -145,6 +145,9 @@ func (r *Runner) cpuNeed(n *Node, in *Packet) int {
 	if need < 1 {
 		need = 1
 	}
+	if r.onCluster(n) {
+		return 0 // i core sono quelli del nodo di calcolo, non di questa macchina
+	}
 	switch n.Type {
 	case TypeSub:
 		// I nodi della sotto-pipeline prenotano i core da sé: niente prenotazione

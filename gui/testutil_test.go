@@ -27,6 +27,9 @@ func TestMain(m *testing.M) {
 	// Galaxy: nessuna richiesta di rete, elenco dei server temporaneo.
 	os.Setenv("DATAPIPE_GALAXY_OFFLINE", "1")
 	os.Setenv("DATAPIPE_GALAXY_SERVERS", dir+"/galaxy-servers.json")
+	// I lavori in background che aggiornano l'interfaccia girano in modo sincrono:
+	// il driver di test esegue fyne.Do sul goroutine chiamante.
+	syncUI = true
 	code := m.Run()
 	engine.CleanupSpool()
 	os.RemoveAll(dir)

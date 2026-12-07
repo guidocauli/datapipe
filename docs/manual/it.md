@@ -245,6 +245,35 @@ Nel campo **Esecuzione** di un nodo Comando o Script:
 
 Il risultato di un nodo remoto dipende dallo stato dell'host: valuta il flag *Non deterministico*, oppure **Congela output** per non eseguirlo a ogni modifica.
 
+## Esecuzione su cluster e cache condivisa
+
+### Slurm e HTCondor
+
+Nelle impostazioni della pipeline, **Gestore di code** sceglie Slurm o HTCondor. Nel run completo i nodi Comando, Script e Per ogni diventano job del gestore; Input, Condizione, Unione, Porta logica e Output girano sulla macchina di DataPipe, come l'intera anteprima live. Ogni elemento di un *Per ogni* e ogni parte di un input diviso è un job a sé, quindi il lavoro si distribuisce sui nodi di calcolo.
+
+Per ogni job DataPipe scrive dati in ingresso e script nella **cartella dei job** (default `{dir}/.datapipe/cluster`), lo sottomette (`sbatch` o `condor_submit`), ne segue lo stato e alla fine legge output, errori e codice di uscita; la cartella del job si cancella. Nel canvas il nodo mostra **in coda** finché il job aspetta e *in corso* quando gira; nell'anteprima compare il numero del job (*slurm 4242*). Annullare il run cancella i job (`scancel`, `condor_rm`).
+
+- **Core del programma** e **Limite di memoria** del nodo diventano `--cpus-per-task` e `--mem` (Slurm) o `request_cpus` e `request_memory` (HTCondor); il timeout del nodo diventa `--time`.
+- **Opzioni del gestore**: una per riga, opzioni di `sbatch` (`--partition=short`, `--account=progetto`, `--qos=…`) o righe aggiunte al file di submit di HTCondor (`requirements = …`, `+AccountingGroup = "gruppo"`).
+- **Mai sul cluster** (nel nodo) lascia un nodo su questa macchina: programmi leggeri, licenze o risorse presenti solo qui.
+- Da riga di comando `datapipe run file --cluster slurm|htcondor|none` cambia il gestore per quel run.
+
+Requisiti: i comandi del gestore sulla macchina di DataPipe (`sbatch`, `squeue`, `scancel`, e `sacct` per il profilo; oppure `condor_submit`, `condor_q`, `condor_rm`, `condor_history`), la cartella della pipeline e quella dei job su un filesystem visibile dai nodi di calcolo, e gli stessi programmi e interpreti agli stessi percorsi (o un ambiente conda condiviso, vedi *Bioinformatica*). `datapipe check` verifica comandi e cartella. Il profilo del run riporta CPU e memoria dei job quando il gestore le registra (`sacct`, `condor_history`).
+
+Se un job finisce senza codice di uscita (ucciso per tempo o memoria, nodo guasto) il nodo va in errore con lo stato finale del job; un job sospeso in HTCondor (*held*) ferma il nodo con il motivo. Con la ripresa (*Run lunghi*) si riprende senza risottomettere i job già riusciti.
+
+### Cache condivisa
+
+La cache dei risultati su disco è personale (`~/.cache/datapipe`). In un gruppo che lavora sugli stessi dati si può usare una **cache condivisa**: una cartella su un filesystem comune, indicata in **Cache condivisa** (impostazioni della pipeline) o con la variabile `DATAPIPE_SHARED_CACHE`. Le voci si scrivono con permessi di gruppo (cartelle 2775, file 664), così un risultato calcolato da un utente vale anche per gli altri: stesso nodo, stessi dati in ingresso e stesso programma (percorso, dimensione e data dell'eseguibile).
+
+```bash
+sudo mkdir /shared/datapipe-cache
+sudo chgrp bioinfo /shared/datapipe-cache
+sudo chmod 2775 /shared/datapipe-cache
+```
+
+La cache condivisa ha un tetto di 20 GB e una durata di 30 giorni. Chi può scrivere nella cartella può anche alterare i risultati degli altri: va condivisa solo tra utenti di cui ci si fida, come qualsiasi cartella di lavoro comune.
+
 ## Cache e output congelati
 
 ### Cache
@@ -326,7 +355,7 @@ Su Linux, con bubblewrap installato, l'impostazione **Sandbox** esegue i comandi
 
 ```
 datapipe run      file.pipe.yaml [-i input] [--set var=valore]... [--sample] [--stream] [--jobs N] [--cache] [--until id]
-                  [--resume] [--no-checkpoint] [--profile] [-q]
+                  [--resume] [--no-checkpoint] [--profile] [--cluster slurm|htcondor|none] [-q]
 datapipe check    file.pipe.yaml
 datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|galaxy] [-o destinazione]
 datapipe galaxy   servers | add URL [nome] | remove URL | key URL | tools URL
@@ -355,6 +384,7 @@ Esegue la pipeline senza interfaccia e scrive su stdout i dati dei nodi finali (
 - `--jobs N`: core usabili. `--cache`: usa la cache su disco. `-q`: niente esito per nodo.
 - `--until id`: solo il nodo indicato e quelli da cui dipende; il run non va nello storico.
 - `--resume`: riprende il run completo interrotto (vedi *Run lunghi*); `--no-checkpoint` non salva i risultati per la ripresa.
+- `--cluster slurm|htcondor|none`: gestore di code per questo run (vedi *Esecuzione su cluster*).
 - `--profile`: alla fine stampa il profilo del run (tempi, CPU, memoria, core e sequenza temporale).
 
 ```
@@ -430,6 +460,9 @@ edges:
 | `stream` | run completo in streaming per le catene lineari |
 | `no_history` | non registrare i run completi nello storico |
 | `no_checkpoint` | non salvare i risultati dei nodi per la ripresa |
+| `cluster` | `slurm` o `htcondor`: i nodi pesanti del run completo diventano job |
+| `cluster_args` | opzioni di `sbatch` o righe del file di submit di HTCondor |
+| `cluster_dir` | cartella dei job, condivisa con i nodi di calcolo |
 
 ### Variabili (vars)
 
@@ -447,6 +480,7 @@ Ogni variabile ha `name` e `value` (sempre una stringa). `min`, `max` e `step` l
 | `env` | variabili d'ambiente del programma (`NOME: valore`) |
 | `timeout` | secondi massimi nell'anteprima, per questo nodo |
 | `frozen`, `frozen_file` | output congelato e file che lo contiene |
+| `local` | con un cluster configurato, il nodo gira comunque su questa macchina |
 
 ### Campi per tipo
 
@@ -611,7 +645,7 @@ Il rapporto (`results/fastq-qc-report.txt`) riunisce esito, statistiche e distri
 ### Andare oltre
 
 - **Dati reali**: sostituisci i file in `data/` o usa `-i` per il primo Input; per i FASTQ compressi un nodo `seqkit` legge direttamente i `.gz`.
-- **Cluster**: l'export **Snakemake** o **HTCondor DAGMan** produce un passo per nodo; nei passi resta `micromamba run -n env`, quindi l'ambiente deve esistere sui nodi di calcolo (o sul filesystem condiviso).
+- **Cluster**: con **Gestore di code** (capitolo *Esecuzione su cluster*) i nodi `micromamba` diventano job di Slurm o HTCondor senza uscire da DataPipe. In alternativa, l'export **Snakemake** o **HTCondor DAGMan** produce un passo per nodo; nei passi resta `micromamba run -n env`, quindi l'ambiente deve esistere sui nodi di calcolo (o sul filesystem condiviso).
 - **Galaxy**: i nodi `micromamba` non hanno un tool equivalente sui server pubblici; su un server che si amministra diventano tool wrapper. Su usegalaxy.it conviene usare direttamente i tool seqkit, samtools e bcftools del server.
 - **Riproducibilità**: lo storico registra comando e versione di ogni programma; `micromamba env export -n datapipe-bio > env.lock.yml` fissa le versioni dell'ambiente accanto alla pipeline.
 

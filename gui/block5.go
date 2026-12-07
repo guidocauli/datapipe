@@ -45,6 +45,7 @@ func (a *App) securityInspector(box *fyne.Container) {
 	ckpt.OnChanged = func(on bool) { set.NoCheckpoint = !on; a.markDirty() }
 	box.Add(ckpt)
 	a.wizardSetting(box)
+	a.clusterSetting(box)
 	defer a.languageSetting(box)
 	defer a.cacheSetting(box)
 }

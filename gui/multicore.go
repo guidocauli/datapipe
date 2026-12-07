@@ -7,6 +7,7 @@ package gui
 
 import (
 	"github.com/guidocauli/datapipe/i18n"
+	"strings"
 
 	"fmt"
 	"runtime"
@@ -106,4 +107,33 @@ func (a *App) startCoreMeter(lbl *widget.Label) {
 			}
 		}
 	}()
+}
+
+// clusterSetting: gestore di code per il run completo, opzioni e cartella dei job.
+func (a *App) clusterSetting(box *fyne.Container) {
+	set := a.p.Settings
+	box.Add(widget.NewSeparator())
+	box.Add(fieldLabel(i18n.T("gui.cluster.section")))
+	box.Add(field(i18n.T("gui.cluster.kind"), choice([]opt{{"", i18n.T("gui.cluster.none")}, {engine.ClusterSlurm, "Slurm"}, {engine.ClusterHTCondor, "HTCondor"}}, set.Cluster,
+		func(v string) { set.Cluster = v; a.renderInspector(); a.onEdit(false) }), i18n.T("gui.cluster.kind_help")))
+	if set.Cluster == "" {
+		return
+	}
+	ph, help := "--partition=short\n--account=progetto", i18n.T("gui.cluster.args_help_slurm")
+	if set.Cluster == engine.ClusterHTCondor {
+		ph, help = "+AccountingGroup = \"gruppo\"\nrequirements = (OpSys == \"LINUX\")", i18n.T("gui.cluster.args_help_condor")
+	}
+	args := codeEntry(strings.Join(set.ClusterArgs, "\n"), 3, func(s string) {
+		set.ClusterArgs = nil
+		for _, l := range strings.Split(s, "\n") {
+			if l = strings.TrimSpace(l); l != "" {
+				set.ClusterArgs = append(set.ClusterArgs, l)
+			}
+		}
+		a.markDirty()
+	})
+	args.SetPlaceHolder(ph)
+	box.Add(field(i18n.T("gui.cluster.args"), args, help))
+	box.Add(field(i18n.T("gui.cluster.dir"), entry(set.ClusterDir, "{dir}/.datapipe/cluster", true, func(s string) { set.ClusterDir = s; a.markDirty() }),
+		i18n.T("gui.cluster.dir_help")))
 }

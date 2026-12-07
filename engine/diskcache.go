@@ -41,6 +41,9 @@ type DiskCache struct {
 	dir string
 	max int64
 	ttl time.Duration
+	// shared: cache condivisa tra gli utenti di un gruppo (cartelle 2775,
+	// file 664: chi è nel gruppo legge e scrive i risultati degli altri).
+	shared bool
 
 	mu   sync.Mutex
 	size int64
@@ -91,6 +94,45 @@ func OpenDiskCache(dir string, max int64, ttl time.Duration) (*DiskCache, error)
 }
 
 func (d *DiskCache) Dir() string { return d.dir }
+
+// Shared dice se la cache è condivisa tra più utenti.
+func (d *DiskCache) Shared() bool { return d.shared }
+
+// SharedCacheDir è la cache condivisa indicata da DATAPIPE_SHARED_CACHE ("" = nessuna).
+func SharedCacheDir() string { return os.Getenv("DATAPIPE_SHARED_CACHE") }
+
+// OpenSharedDiskCache apre una cache condivisa tra gli utenti di un gruppo:
+// la cartella va creata con il gruppo giusto (chgrp) e il bit setgid, così le
+// voci nuove ereditano il gruppo. I risultati di un utente valgono per gli
+// altri solo con lo stesso programma (percorso, dimensione e data identici).
+func OpenSharedDiskCache(dir string, max int64, ttl time.Duration) (*DiskCache, error) {
+	if max <= 0 {
+		max = 20 << 30
+	}
+	if ttl <= 0 {
+		ttl = 30 * 24 * time.Hour
+	}
+	if err := os.MkdirAll(dir, 0o2775); err != nil {
+		return nil, err
+	}
+	d := &DiskCache{dir: dir, max: max, ttl: ttl, shared: true}
+	d.size, _ = d.Stats()
+	return d, nil
+}
+
+func (d *DiskCache) dirMode() os.FileMode {
+	if d.shared {
+		return 0o2775
+	}
+	return 0o700
+}
+
+func (d *DiskCache) fileMode() os.FileMode {
+	if d.shared {
+		return 0o664
+	}
+	return 0o600
+}
 
 func (d *DiskCache) entry(key string) string {
 	return filepath.Join(d.dir, key[:2], key)
@@ -146,14 +188,20 @@ func (d *DiskCache) Put(key string, oc *Outcome) error {
 	if _, err := os.Stat(final); err == nil {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(final), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(final), d.dirMode()); err != nil {
 		return err
+	}
+	if d.shared {
+		os.Chmod(filepath.Dir(final), d.dirMode()) // la umask toglie i permessi di gruppo
 	}
 	tmp, err := os.MkdirTemp(filepath.Dir(final), ".tmp-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(tmp)
+	if d.shared {
+		os.Chmod(tmp, d.dirMode())
+	}
 	m := diskMeta{Version: diskCacheVersion, Created: time.Now(), Node: oc.Result.Node, Result: oc.Result, Ports: map[string]diskPort{}}
 	m.Result.Cached = false
 	for port, pk := range oc.Outputs {
@@ -161,7 +209,7 @@ func (d *DiskCache) Put(key string, oc *Outcome) error {
 			m.Ports[port] = diskPort{Inactive: true}
 			continue
 		}
-		if err := copyPacket(pk, filepath.Join(tmp, portFile(port))); err != nil {
+		if err := d.copyIn(pk, filepath.Join(tmp, portFile(port))); err != nil {
 			return err
 		}
 		m.Ports[port] = diskPort{Code: pk.Code, Sample: pk.Sample, Size: pk.Len()}
@@ -171,8 +219,11 @@ func (d *DiskCache) Put(key string, oc *Outcome) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(tmp, "meta.json"), b, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(tmp, "meta.json"), b, d.fileMode()); err != nil {
 		return err
+	}
+	if d.shared {
+		os.Chmod(filepath.Join(tmp, "meta.json"), d.fileMode())
 	}
 	if err := os.Rename(tmp, final); err != nil {
 		if _, e := os.Stat(final); e == nil {
@@ -196,6 +247,29 @@ func (d *DiskCache) Put(key string, oc *Outcome) error {
 		}()
 	}
 	return nil
+}
+
+// copyIn salva un pacchetto nella cache: nella cache condivisa si copia
+// sempre (un collegamento condividerebbe i permessi del file originale).
+func (d *DiskCache) copyIn(pk *Packet, dst string) error {
+	if !d.shared {
+		return copyPacket(pk, dst)
+	}
+	rc, err := pk.Open()
+	if err != nil {
+		return err
+	}
+	defer rc.Close()
+	f, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, d.fileMode())
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(f, rc); err != nil {
+		f.Close()
+		return err
+	}
+	f.Chmod(d.fileMode())
+	return f.Close()
 }
 
 func copyPacket(pk *Packet, dst string) error {
