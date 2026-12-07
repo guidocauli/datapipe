@@ -6,6 +6,8 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+## [2026.12.7] — 2026-12-07
+
 ### Added
 - **Repeat node**: runs its body (command, script or sub-pipeline) on its own output until a condition, checked after each iteration (repeat until) or before (repeat while): data unchanged (convergence), regular expression, number of lines, empty data, exit code or command, optionally negated; mandatory iteration limit (`max_iter`, default 10) and optional error when it is reached (`max_fail`); constant inputs `in2`… and the `{iter}` placeholder. The preview stops at 5 iterations.
 - **Retries after an error** for Command, Script, For each and Repeat nodes, in the full run: `retries`, `retry_codes` (memory limit and timeout always trigger a retry) and `retry_factor`, which multiplies memory limit and timeout at each attempt.
@@ -101,7 +103,8 @@ First public release.
 - Export to bash, make, Snakemake, HTCondor DAGMan and Galaxy (usegalaxy.it or custom servers); scheduling with systemd or cron.
 - Installers for Linux (.deb, .rpm, Arch), Windows and macOS.
 
-[Unreleased]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.6...HEAD
+[Unreleased]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.7...HEAD
+[2026.12.7]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.6...v2026.12.7
 [2026.12.6]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.5...v2026.12.6
 [2026.12.5]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.4...v2026.12.5
 [2026.12.4]: https://github.com/guidocauli/pipenode-studio/releases/tag/v2026.12.4
