@@ -336,3 +336,47 @@ func TestPythonExportSSH(t *testing.T) {
 		}
 	}
 }
+
+func TestPythonExportMemLimit(t *testing.T) {
+	needPython(t)
+	if _, err := os.Stat("/proc/self/stat"); err != nil {
+		t.Skip("senza /proc")
+	}
+	alloc := "import time\nx = b'x' * (300 << 20)\ntime.sleep(1.5)\nprint('ok')\n"
+	n := &Node{ID: "m", Type: TypeScript, Lang: "python", Code: alloc, Input: "none", MemLimit: 100}
+	_, err := pyRun(t, &Pipeline{Nodes: []*Node{n}})
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) || ee.ExitCode() != 137 {
+		t.Fatalf("limite di memoria ignorato: %v", err)
+	}
+	// il secondo tentativo ha 400 MB
+	n.Retries, n.RetryFactor, n.RetryCodes = 1, 4, []int{99}
+	if out, err := pyRun(t, &Pipeline{Nodes: []*Node{n}}); err != nil || out != "ok\n" {
+		t.Fatalf("%q %v", out, err)
+	}
+}
+
+// La misura con ps (macOS e altri sistemi POSIX) dà lo stesso valore di /proc.
+func TestPythonGroupRSSWithPs(t *testing.T) {
+	py := needPython(t)
+	if _, err := os.Stat("/proc/self/stat"); err != nil {
+		t.Skip("senza /proc")
+	}
+	if _, err := exec.LookPath("ps"); err != nil {
+		t.Skip("ps assente")
+	}
+	code := "PIPELINE = {}\nMSG = {}\n" + strings.Replace(pyRuntime, "if __name__ == \"__main__\":", "if False:", 1) + `
+import os, sys
+g = os.getpgid(0)
+a = group_rss(g)
+sys.platform = "darwin"
+b = group_rss(g)
+print(a > 0, b > 0, abs(a - b) < max(a, b) / 2)
+`
+	f := filepath.Join(t.TempDir(), "rss.py")
+	os.WriteFile(f, []byte(code), 0o644)
+	out, err := exec.Command(py, f).CombinedOutput()
+	if err != nil || strings.TrimSpace(string(out)) != "True True True" {
+		t.Fatalf("%v %s", err, out)
+	}
+}

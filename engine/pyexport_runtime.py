@@ -127,7 +127,20 @@ class Proc:
 
 
 def group_rss(pgid):
-    """Memoria residente (byte) dei processi di un gruppo (solo Linux)."""
+    """Memoria residente (byte) dei processi di un gruppo: /proc su Linux,
+    ps su macOS e sugli altri sistemi POSIX."""
+    if not sys.platform.startswith("linux"):
+        try:
+            out = subprocess.run(["ps", "-A", "-o", "pgid=,rss="], stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL).stdout.decode()
+        except OSError:
+            return 0
+        total = 0
+        for line in out.splitlines():
+            f = line.split()
+            if len(f) == 2 and f[0] == str(pgid) and f[1].isdigit():
+                total += int(f[1]) * 1024
+        return total
     total = 0
     page = os.sysconf("SC_PAGE_SIZE")
     for pid in os.listdir("/proc"):
@@ -142,6 +155,57 @@ def group_rss(pgid):
         except (OSError, IndexError, ValueError):
             continue
     return total
+
+
+class WinJob:
+    """Job object di Windows: il limite di memoria vale per il processo e i
+    suoi figli (le allocazioni oltre il limite non riescono), e alla chiusura
+    il job termina tutti i processi rimasti."""
+
+    def __init__(self, limit):
+        import ctypes
+        from ctypes import wintypes
+
+        class Basic(ctypes.Structure):
+            _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                        ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                        ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                        ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD), ("SchedulingClass", wintypes.DWORD)]
+
+        class Extended(ctypes.Structure):
+            _fields_ = [("BasicLimitInformation", Basic), ("IoInfo", ctypes.c_uint64 * 6),
+                        ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                        ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+        self.ctypes, self.Extended, self.limit = ctypes, Extended, limit
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.CreateJobObjectW.restype = wintypes.HANDLE
+        k.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+        k.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        k.QueryInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p]
+        k.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+        k.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        self.k = k
+        self.job = k.CreateJobObjectW(None, None)
+        info = Extended()
+        info.BasicLimitInformation.LimitFlags = 0x2000 | (0x200 if limit else 0)  # KILL_ON_JOB_CLOSE, JOB_MEMORY
+        info.JobMemoryLimit = limit
+        k.SetInformationJobObject(self.job, 9, ctypes.byref(info), ctypes.sizeof(info))
+
+    def assign(self, p):
+        self.k.AssignProcessToJobObject(self.job, int(p._handle))
+
+    def peak(self):
+        info = self.Extended()
+        ok = self.k.QueryInformationJobObject(self.job, 9, self.ctypes.byref(info), self.ctypes.sizeof(info), None)
+        return info.PeakJobMemoryUsed if ok else 0
+
+    def terminate(self):
+        self.k.TerminateJobObject(self.job, 1)
+
+    def close(self):
+        self.k.CloseHandle(self.job)
 
 
 def kill_tree(p):
@@ -173,24 +237,40 @@ def run_proc(argv, stdin, stdout, stderr, cwd, env, timeout=0, mem_mb=0):
             ferr.write(("%s: %s\n" % (argv[0], e)).encode())
             return Proc(127)
         exceeded = []
-        if mem_mb and sys.platform.startswith("linux"):
+        job = None
+        if WINDOWS:
+            try:
+                job = WinJob(mem_mb * 1024 * 1024)
+                job.assign(p)
+            except (OSError, AttributeError):
+                job = None
+        elif mem_mb:
             def watch():
                 while p.poll() is None:
                     if group_rss(p.pid) > mem_mb * 1024 * 1024:
                         exceeded.append(True)
                         kill_tree(p)
                         return
-                    time.sleep(0.3)
+                    time.sleep(0.3 if sys.platform.startswith("linux") else 0.5)
             threading.Thread(target=watch, daemon=True).start()
         try:
-            code = p.wait(timeout=timeout or None)
-        except subprocess.TimeoutExpired:
-            kill_tree(p)
-            p.wait()
-            return Proc(124, timed_out=True)
-        if exceeded:
-            return Proc(137, mem_limit=True)
-        return Proc(code)
+            try:
+                code = p.wait(timeout=timeout or None)
+            except subprocess.TimeoutExpired:
+                if job:
+                    job.terminate()
+                kill_tree(p)
+                p.wait()
+                return Proc(124, timed_out=True)
+            # Windows: il job rifiuta le allocazioni oltre il limite
+            if job and mem_mb and job.peak() >= mem_mb * 1024 * 1024 * 98 // 100:
+                exceeded.append(True)
+            if exceeded:
+                return Proc(137, mem_limit=True)
+            return Proc(code)
+        finally:
+            if job:
+                job.close()
     finally:
         fin.close()
         if isinstance(stdout, str):

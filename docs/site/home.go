@@ -30,12 +30,12 @@ type homeText struct {
 }
 
 // immagini della galleria (docs/manual/img/<lingua>-<nome>.png), didascalie da images.json
-var gallery = []string{"menu", "examples", "bio", "logic", "wizard", "json", "history", "galaxy", "export"}
+var gallery = []string{"menu", "examples", "bio", "logic", "wizard", "repeat", "json", "history", "galaxy", "export"}
 
 var homes = map[string]homeText{
 	"en": {
 		Tagline:  "Graphical editor of node pipelines, with a live preview of every step",
-		Intro:    "An analysis is defined by connecting installed programs — command-line tools, bash, Python or R scripts, containers — and the output of every node is updated during editing, on a sample of the data. The pipeline is then executed on the complete dataset, on the local machine or on a Slurm or HTCondor cluster, and can be exported to Galaxy, Nextflow, Snakemake, CWL or a shell script. Available for Linux, Windows and macOS; interface in English and Italian.",
+		Intro:    "An analysis is defined by connecting installed programs — command-line tools, bash, Python or R scripts, containers — and the output of every node is updated during editing, on a sample of the data. The pipeline is then executed on the complete dataset, on the local machine or on a Slurm or HTCondor cluster, and can be exported to Galaxy, Nextflow, Snakemake, CWL, a shell script or a standalone Python 3 script. Available for Linux, Windows and macOS; interface in English and Italian.",
 		Manual:   "User manual",
 		Download: "Download",
 		BioLink:  "Use in biology",
@@ -47,8 +47,9 @@ var homes = map[string]homeText{
 			{"Variant analysis", "VCF filtering, variants shared by two samples or private to one with logic gates, annotation with the GFF3 genes, `bcftools stats` for every file.", "variant-comparison.pipe.yaml", "Variant comparison", ""},
 			{"Genomics", "Indexing with `samtools faidx`, GC in sliding windows, anomalous regions written as BED.", "genome-gc.pipe.yaml", "Genome GC", ""},
 			{"Proteomics", "FDR filtering of peptide-spectrum matches, proteins per sample with logic gates, log2 fold change with pandas, sequence coverage.", "proteomics.pipe.yaml", "Proteomics", ""},
+			{"Iterative steps and retries", "A *Repeat* node runs a step until convergence or until a condition is met, with an iteration limit; failed steps are retried with memory and time scaled at each attempt. GC baseline estimated with iterative sigma clipping.", "gc-baseline.pipe.yaml", "GC baseline", ""},
 			{"Clusters and shared cache", "Command and *For each* nodes are submitted as Slurm or HTCondor jobs with cores, memory and time limits; a cache shared by the group on a common filesystem avoids recomputing the same steps.", "", "", "Cluster execution"},
-			{"Reproducibility and FAIR data", "Conda lockfiles and container digests pin every version; each full run records hashes, programs and outputs, exported as RO-Crate (Workflow Run Crate) and W3C PROV; pipelines can be exported to Galaxy (usegalaxy.it), Nextflow, Snakemake and CWL.", "", "", "Reproducibility"},
+			{"Reproducibility and FAIR data", "Conda lockfiles and container digests pin every version; each full run records hashes, programs and outputs, exported as RO-Crate (Workflow Run Crate) and W3C PROV; pipelines can be exported to Galaxy (usegalaxy.it), Nextflow, Snakemake, CWL and Python.", "", "", "Reproducibility"},
 		},
 		ShotsTitle:   "Screenshots",
 		MoreTitle:    "Overview",
@@ -58,7 +59,7 @@ var homes = map[string]homeText{
 	},
 	"it": {
 		Tagline:  "Editor grafico di pipeline a nodi, con l'anteprima dal vivo di ogni passo",
-		Intro:    "Un'analisi viene definita collegando programmi installati — strumenti da riga di comando, script bash, Python o R, container — e l'output di ciascun nodo viene aggiornato durante la modifica, su un campione dei dati. La pipeline viene quindi eseguita sull'intero insieme di dati, sulla macchina locale o su un cluster Slurm o HTCondor, e può essere esportata verso Galaxy, Nextflow, Snakemake, CWL o uno script di shell. Disponibile per Linux, Windows e macOS; interfaccia in italiano e in inglese.",
+		Intro:    "Un'analisi viene definita collegando programmi installati — strumenti da riga di comando, script bash, Python o R, container — e l'output di ciascun nodo viene aggiornato durante la modifica, su un campione dei dati. La pipeline viene quindi eseguita sull'intero insieme di dati, sulla macchina locale o su un cluster Slurm o HTCondor, e può essere esportata verso Galaxy, Nextflow, Snakemake, CWL, uno script di shell o uno script Python 3 autonomo. Disponibile per Linux, Windows e macOS; interfaccia in italiano e in inglese.",
 		Manual:   "Manuale d'uso",
 		Download: "Download",
 		BioLink:  "Ambiti biologici",
@@ -70,8 +71,9 @@ var homes = map[string]homeText{
 			{"Analisi delle varianti", "Filtro dei VCF, varianti comuni a due campioni o private di uno con le porte logiche, annotazione con i geni del GFF3, `bcftools stats` per ogni file.", "confronto-varianti.pipe.yaml", "Confronto delle varianti", ""},
 			{"Genomica", "Indicizzazione con `samtools faidx`, GC a finestre scorrevoli, regioni anomale scritte in BED.", "gc-genoma.pipe.yaml", "GC del genoma", ""},
 			{"Proteomica", "Filtro FDR dei peptide-spectrum match, proteine per campione con le porte logiche, log2 fold change con pandas, copertura delle sequenze.", "proteomica.pipe.yaml", "Proteomica", ""},
+			{"Passi iterativi e tentativi", "Un nodo *Ripeti* esegue un passo fino a convergenza o fino al verificarsi di una condizione, con un limite di iterazioni; i passi non riusciti vengono ritentati con memoria e tempo scalati a ogni tentativo. GC di fondo stimato con sigma clipping iterativo.", "gc-fondo.pipe.yaml", "GC di fondo", ""},
 			{"Cluster e cache condivisa", "I nodi Comando e *Per ogni* vengono sottomessi come job Slurm o HTCondor con core, memoria e limiti di tempo; una cache condivisa dal gruppo su un filesystem comune evita di ricalcolare gli stessi passi.", "", "", "Esecuzione su cluster"},
-			{"Riproducibilità e dati FAIR", "Lockfile conda e digest dei container fissano ogni versione; ogni run completo registra hash, programmi e output, esportati come RO-Crate (Workflow Run Crate) e W3C PROV; le pipeline sono esportabili verso Galaxy (usegalaxy.it), Nextflow, Snakemake e CWL.", "", "", "Riproducibilità"},
+			{"Riproducibilità e dati FAIR", "Lockfile conda e digest dei container fissano ogni versione; ogni run completo registra hash, programmi e output, esportati come RO-Crate (Workflow Run Crate) e W3C PROV; le pipeline sono esportabili verso Galaxy (usegalaxy.it), Nextflow, Snakemake, CWL e Python.", "", "", "Riproducibilità"},
 		},
 		ShotsTitle:   "Schermate",
 		MoreTitle:    "Panoramica",

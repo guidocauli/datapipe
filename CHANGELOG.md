@@ -6,6 +6,10 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+### Changed
+- Python 3 export: the memory limit is applied on all systems — on Linux and macOS by checking the memory of the process group (on macOS through `ps`), on Windows through a job object that also terminates the processes left over.
+- Site: Repeat node, retries and Python export in the presentation, with the *GC baseline* example.
+
 ## [2026.12.7] — 2026-12-07
 
 ### Added

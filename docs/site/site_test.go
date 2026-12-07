@@ -42,7 +42,7 @@ func TestSite(t *testing.T) {
 		if n := strings.Count(h, `class="card"`); n != len(homes[lang].Fields) {
 			t.Errorf("%s: %d schede degli ambiti biologici", lang, n)
 		}
-		if n := strings.Count(h, "/examples/bio/"+lang+"/"); n != 4 {
+		if n := strings.Count(h, "/examples/bio/"+lang+"/"); n != 5 {
 			t.Errorf("%s: %d esempi biologici collegati", lang, n)
 		}
 		if n := strings.Count(h, `#bio`); n < 1 || !strings.Contains(h, `id="bio"`) {
