@@ -7,7 +7,6 @@ import (
 	"image/png"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -129,6 +128,8 @@ func TestManualScreenshots(t *testing.T) {
 			waitRun(t, a)
 			a.selectNode("shared")
 			shot("bio")
+			a.selectNode("fa")
+			shot("conda")
 		}
 	}
 }
@@ -157,11 +158,8 @@ func copyTreeGUI(t *testing.T, src, dst string) {
 	}
 }
 
-// bioEnvReady dice se c'è l'ambiente micromamba degli esempi bioinformatici.
+// bioEnvReady dice se si può creare l'ambiente conda degli esempi bioinformatici.
 func bioEnvReady() bool {
-	mm, err := exec.LookPath("micromamba")
-	if err != nil {
-		return false
-	}
-	return exec.Command(mm, "run", "-n", "datapipe-bio", "bcftools", "--version").Run() == nil
+	_, err := engine.CondaFrontend()
+	return err == nil
 }

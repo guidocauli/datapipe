@@ -4,11 +4,15 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
+	"encoding/base64"
 	"github.com/guidocauli/datapipe/docs"
 	"github.com/guidocauli/datapipe/i18n"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
+	"regexp"
+	"sort"
 
 	"context"
 	"crypto/rand"
@@ -120,6 +124,7 @@ type runReq struct {
 	Mode     string           `json:"mode"`
 	Until    string           `json:"until"`
 	Path     string           `json:"path"`   // file della pipeline (checkpoint)
+	Format   string           `json:"format"` // export: bash (default) o formato a cartella
 	Resume   bool             `json:"resume"` // riprende il run completo interrotto
 }
 
@@ -280,6 +285,50 @@ func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.fixDir(req.Pipeline)
+	if req.Format != "" && req.Format != "bash" {
+		// formati a cartella (make, Snakemake, DAGMan, Nextflow, CWL): zip in base64
+		files, err := engine.ExportFiles(req.Pipeline, version, req.Format)
+		if err != nil {
+			jsonErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		main := map[string]string{engine.FormatMake: "Makefile", engine.FormatSnakemake: "Snakefile", engine.FormatDAGMan: "pipeline.dag",
+			engine.FormatNextflow: "main.nf", engine.FormatCWL: "workflow.cwl"}[req.Format]
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		names := make([]string, 0, len(files))
+		for k := range files {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		name := "pipeline"
+		if req.Pipeline.Name != "" {
+			name = strings.Trim(regexp.MustCompile(`[^\w.-]+`).ReplaceAllString(req.Pipeline.Name, "-"), "-")
+		}
+		base := name + "-" + req.Format
+		for _, k := range names {
+			mode := os.FileMode(0o644)
+			if strings.HasSuffix(k, ".sh") {
+				mode = 0o755
+			}
+			hdr := &zip.FileHeader{Name: base + "/" + k, Method: zip.Deflate, Modified: time.Now()}
+			hdr.SetMode(mode)
+			f, err := zw.CreateHeader(hdr)
+			if err != nil {
+				jsonErr(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			f.Write([]byte(files[k]))
+		}
+		zw.Close()
+		preview := files[main]
+		if req.Format == engine.FormatCWL {
+			preview = files["README.txt"] + "\n" + preview
+		}
+		writeJSON(w, map[string]string{"script": preview, "zip": base64.StdEncoding.EncodeToString(buf.Bytes()),
+			"zip_name": base + ".zip", "files": strings.Join(names, ", ")})
+		return
+	}
 	sh, err := engine.ExportBash(req.Pipeline, version)
 	if err != nil {
 		jsonErr(w, http.StatusBadRequest, err.Error())

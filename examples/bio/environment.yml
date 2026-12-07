@@ -1,6 +1,9 @@
 # DataPipe — Guido Cauli <guido.cauli@gmail.com>
 # Environment for the bioinformatics examples / ambiente per gli esempi bioinformatici:
-#   micromamba create -f environment.yml
+# DataPipe creates it by itself for the nodes with "conda: ../environment.yml"
+# and writes the lockfile environment.<platform>.lock next to it.
+# DataPipe lo crea da sé per i nodi con "conda: ../environment.yml".
+# By hand / a mano:  micromamba create -f environment.yml
 name: datapipe-bio
 channels:
   - conda-forge

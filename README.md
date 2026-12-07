@@ -54,27 +54,34 @@ datapipe serve file.pipe.yaml              # editor in the browser (also remotel
 - Local, via **SSH** or in a **container** (podman/docker).
 - **Multiple cores**: every node reserves the cores it uses (`{cpus}`, `DATAPIPE_CPUS`), with priority to the critical path. Line-by-line filters can split the input and run the parts in parallel; with a recombination command (`sort -m {parts}`) this also works for nodes that need the full input.
 - **Large files**: outputs over 32 MB go to disk; with `--stream` linear chains of commands run as a system pipe.
-- **Persistent cache**: results of slow local nodes survive between sessions.
-- Export to a standalone **bash** script, to a folder of steps for **make**, **Snakemake** or **HTCondor DAGMan**, or to a **Galaxy** workflow (usegalaxy.it or custom servers).
+- **Persistent cache**: results of slow local nodes survive between sessions; a **shared cache** on a common filesystem serves a whole group.
+- **Resume** of an interrupted full run: the nodes already completed are not rerun (`run --resume`).
+- **Run profile**: time, CPU, peak memory and cores of every node, with a Gantt chart (`run --profile`); per-node **memory limit**.
+- **Cluster execution** on **Slurm** or **HTCondor**: command, script and *For each* nodes become jobs, with their state (queued, running, job number) on the canvas.
+- Export to a standalone **bash** script, to a folder of steps for **make**, **Snakemake**, **HTCondor DAGMan** or **Nextflow**, to a **CWL v1.2** workflow, or to a **Galaxy** workflow (usegalaxy.it or custom servers).
 - Scheduling with systemd timers or cron, folder watching, e-mail notifications.
 
 **Reproducibility**
-- History of full runs with program versions, SHA-256 hashes and outputs (provenance), with integrity check.
+- History of full runs with program versions, SHA-256 hashes and outputs (provenance), with integrity check; export of a run as **RO-Crate** (Workflow Run Crate) or **W3C PROV-JSON**.
+- **Conda environment per node** (`conda: environment.yml`), created with micromamba, mamba or conda and pinned by a **lockfile**; container images pinned by digest (`datapipe lock`).
 - Secret variables in the system keyring, never written to the pipeline file and masked in previews.
 
 ## Command line
 
 ```sh
-datapipe run      file.pipe.yaml [-i input] [--set var=value]... [--sample] [--stream] [--jobs N] [--cache] [-q] [notifications]
+datapipe run      file.pipe.yaml [-i input] [--set var=value]... [--sample] [--stream] [--jobs N] [--cache] [--until id]
+                  [--resume] [--no-checkpoint] [--profile] [--cluster slurm|htcondor|none] [-q] [notifications]
 datapipe check    file.pipe.yaml
-datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|galaxy] [-o destination]
+datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|nextflow|cwl|galaxy] [-o destination]
 datapipe galaxy   servers | add URL [name] | remove URL | key URL | tools URL
 datapipe import   'cat log | grep -i error | sort | uniq -c' [-o new.pipe.yaml]
 datapipe sweep    file.pipe.yaml --var threshold --values 5,10,20|1:50:5 [--node id] [--full] [--jobs N] [--cache]
 datapipe watch    file.pipe.yaml --dir /srv/incoming [--pattern '*.csv'] [--interval 10s] [--input-new]
 datapipe schedule file.pipe.yaml --every hourly|daily|weekly|"<OnCalendar>" [--install]
-datapipe history  file.pipe.yaml [--show id] [--verify id]
+datapipe history  file.pipe.yaml [--show id] [--verify id] [--crate id [-o run.zip]] [--prov id [-o prov.json]]
 datapipe cache    [--clear] [--prune]
+datapipe checkpoint file.pipe.yaml [--clear]
+datapipe lock     file.pipe.yaml
 datapipe manual   [--lang it|en]
 datapipe version
 ```
@@ -128,7 +135,7 @@ Every full run (from the GUI, `run` or `watch`) creates `.datapipe/runs/<id>/` w
 - host, user, variables (secret ones stay masked);
 - for each node: status, duration, command, program version, SHA-256 hash and output (up to 16 MB per output), and whether the result came from the cache.
 
-`datapipe history --verify` checks the hashes again. In the GUI, *History* reopens the results, compares them with the current preview or restores the pipeline of that run.
+`datapipe history --verify` checks the hashes again; `--crate` exports the run as an RO-Crate (for WorkflowHub or Zenodo) and `--prov` as W3C PROV-JSON. In the GUI, *History* reopens the results, compares them with the current preview, shows the profile, exports the run or restores the pipeline of that run.
 
 ## Secret variables
 
@@ -155,10 +162,9 @@ The logs `auth-sample.log` and `auth-esempio.log` contain synthetic data.
 - `inventory-check.pipe.yaml`: server inventory against the monitoring system (logic gates on a CSV field, case-insensitive), JSON summary from a four-input Python script.
 - `disk-usage.pipe.yaml`: input from a command (`df -P -k`) with an adjustable threshold.
 
-**Bioinformatics examples** (`examples/bio`), with seqkit, samtools, bcftools and pandas from a micromamba environment (bioconda):
+**Bioinformatics examples** (`examples/bio`), with seqkit, samtools, bcftools and pandas from a conda environment (bioconda). DataPipe creates the environment by itself on the first run, from `environment.yml` and its lockfile; it only needs micromamba, mamba or conda:
 
 ```sh
-micromamba create -f examples/bio/environment.yml      # environment "datapipe-bio"
 datapipe run examples/bio/en/variant-comparison.pipe.yaml
 ```
 

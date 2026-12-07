@@ -42,6 +42,10 @@ func checkAt(p *Pipeline, depth int) []string {
 				}
 			}
 		case TypeCommand:
+			if n.Conda != "" {
+				probs = append(probs, checkConda(r, n)...)
+				continue
+			}
 			if n.Host != "" || n.Container != "" {
 				probs = append(probs, checkTarget(n)...)
 				continue
@@ -50,6 +54,10 @@ func checkAt(p *Pipeline, depth int) []string {
 				probs = append(probs, fmt.Sprintf("%s: %v", n.Name(), err))
 			}
 		case TypeScript:
+			if n.Conda != "" {
+				probs = append(probs, checkConda(r, n)...)
+				continue
+			}
 			if n.Host != "" || n.Container != "" {
 				probs = append(probs, checkTarget(n)...)
 				continue
@@ -140,6 +148,19 @@ func checkCluster(r *Runner) []string {
 	} else {
 		f.Close()
 		os.Remove(f.Name())
+	}
+	return probs
+}
+
+// checkConda: il file dell'ambiente e micromamba/mamba/conda.
+func checkConda(r *Runner, n *Node) []string {
+	var probs []string
+	env := r.resolvePath(r.subst(n.Conda, nil))
+	if _, err := os.Stat(env); err != nil {
+		probs = append(probs, fmt.Sprintf(i18n.T("eng.conda.missing_file"), n.Name(), env))
+	}
+	if _, err := CondaFrontend(); err != nil {
+		probs = append(probs, n.Name()+": "+err.Error())
 	}
 	return probs
 }

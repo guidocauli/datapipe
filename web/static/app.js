@@ -1457,6 +1457,11 @@ function downloadBlob(blob, name) {
 async function exportDialog() {
   const fmt = el('select', {},
     el('option', { value: 'bash', text: t('gui.export.bash') }),
+    el('option', { value: 'makefile', text: 'Makefile (make -j)' }),
+    el('option', { value: 'snakemake', text: 'Snakemake' }),
+    el('option', { value: 'dagman', text: 'HTCondor DAGMan' }),
+    el('option', { value: 'nextflow', text: 'Nextflow (DSL2)' }),
+    el('option', { value: 'cwl', text: 'CWL v1.2 (cwltool, Toil…)' }),
     el('option', { value: 'galaxy', text: t('gui.export.galaxy') }));
   const server = el('select');
   const wrap = el('input', { type: 'checkbox' });
@@ -1484,7 +1489,7 @@ async function exportDialog() {
     cur = null;
     const galaxy = fmt.value === 'galaxy';
     gxRow.hidden = !galaxy;
-    desc.textContent = galaxy ? t('web.galaxy.desc') : t('web.export.desc');
+    desc.textContent = galaxy ? t('web.galaxy.desc') : fmt.value === 'bash' ? t('web.export.desc') : t('web.export.desc_dir');
     ta.value = t('web.galaxy.working');
     try {
       if (galaxy) {
@@ -1493,8 +1498,8 @@ async function exportDialog() {
         cur = await apiJSON('/api/galaxy/export', { pipeline: payload(), url: url(), wrappers: wrap.checked });
         ta.value = (cur.note ? cur.note + '\n\n' : '') + cur.report + '\n' + cur.workflow;
       } else {
-        cur = await apiJSON('/api/export', { pipeline: payload() });
-        ta.value = cur.script;
+        cur = await apiJSON('/api/export', { pipeline: payload(), format: fmt.value });
+        ta.value = cur.zip ? t('gui.export.files_generated') + cur.files + '\n\n' + cur.script : cur.script;
       }
     } catch (e) { ta.value = t('gui.export.error_prefix') + e.message; }
   }
@@ -1537,7 +1542,7 @@ async function exportDialog() {
   if (v === 'copy') {
     try { await navigator.clipboard.writeText(galaxy ? cur.workflow : cur.script); setStatus(t('web.export.copied')); } catch (e) { setStatus(t('web.export.copy_failed'), 'bad'); }
   } else if (v === 'dl') {
-    if (galaxy) {
+    if (cur.zip) {
       const bin = Uint8Array.from(atob(cur.zip), (c) => c.charCodeAt(0));
       downloadBlob(new Blob([bin], { type: 'application/zip' }), cur.zip_name);
     } else {

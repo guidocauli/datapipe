@@ -30,6 +30,8 @@ func exportFormats() []exportFormat {
 		stepsFormat(engine.FormatMake, "Makefile (make -j)"),
 		stepsFormat(engine.FormatSnakemake, "Snakemake"),
 		stepsFormat(engine.FormatDAGMan, "HTCondor DAGMan"),
+		stepsFormat(engine.FormatNextflow, "Nextflow (DSL2)"),
+		stepsFormat(engine.FormatCWL, "CWL v1.2 (cwltool, Toil…)"),
 		{key: "galaxy", label: i18n.T("gui.export.galaxy"), dir: true, gen: galaxyDefaultPreview},
 	}
 }

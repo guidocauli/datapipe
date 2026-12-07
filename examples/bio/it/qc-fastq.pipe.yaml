@@ -1,12 +1,10 @@
 # DataPipe — esempio bioinformatico: controllo di qualità di letture FASTQ con seqkit
-# (ambiente micromamba "datapipe-bio", vedi environment.yml). Filtra per lunghezza e
+# (ambiente conda dei nodi da environment.yml, creato da DataPipe e fissato dal lockfile). Filtra per lunghezza e
 # qualità media, confronta le statistiche prima e dopo, verifica la quota di letture
 # conservate e calcola la distribuzione del GC. Dati sintetici.
 datapipe: 1
 name: "Controllo qualità FASTQ"
 vars:
-  - name: env
-    value: "datapipe-bio"
   - name: min_len
     value: "50"
     min: 20
@@ -33,21 +31,24 @@ nodes:
     type: command
     label: "Statistiche (grezze)"
     pos: [330, 40]
-    program: "micromamba"
-    args: ["run", "-n", "{var:env}", "seqkit", "stats", "-T", "-a"]
+    program: "seqkit"
+    conda: "../environment.yml"
+    args: ["stats", "-T", "-a"]
     flags: ["full_input"]
   - id: filt
     type: command
     label: "Filtro lunghezza e qualità"
     pos: [330, 204]
-    program: "micromamba"
-    args: ["run", "-n", "{var:env}", "seqkit", "seq", "-m", "{var:min_len}", "-Q", "{var:min_qual}"]
+    program: "seqkit"
+    conda: "../environment.yml"
+    args: ["seq", "-m", "{var:min_len}", "-Q", "{var:min_qual}"]
   - id: fstats
     type: command
     label: "Statistiche (filtrate)"
     pos: [620, 204]
-    program: "micromamba"
-    args: ["run", "-n", "{var:env}", "seqkit", "stats", "-T", "-a"]
+    program: "seqkit"
+    conda: "../environment.yml"
+    args: ["stats", "-T", "-a"]
     flags: ["full_input"]
   - id: stats
     type: merge
@@ -101,8 +102,9 @@ nodes:
     type: command
     label: "GC e lunghezza per lettura"
     pos: [620, 368]
-    program: "micromamba"
-    args: ["run", "-n", "{var:env}", "seqkit", "fx2tab", "-n", "-i", "-l", "-g"]
+    program: "seqkit"
+    conda: "../environment.yml"
+    args: ["fx2tab", "-n", "-i", "-l", "-g"]
   - id: hist
     type: script
     label: "Distribuzione del GC"

@@ -102,6 +102,7 @@ func (a *App) forEachInspector(box *fyne.Container, n *engine.Node) {
 		box.Add(field(i18n.T("gui.field.args"), a.argsEntry(n), i18n.T("gui.foreach.args_help")))
 	}
 	if bodyOf(n) != "pipeline" {
+		a.condaFields(box, n)
 		a.coreFields(box, n, false)
 		for _, o := range a.ioFieldsOpt(n, false) {
 			box.Add(o)

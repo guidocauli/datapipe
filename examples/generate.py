@@ -551,26 +551,26 @@ The result depends on the machine: the input node is marked nondeterministic."""
 
 # ------------------------------------------------------------------ pipeline: biologia
 
-MM = ["run", "-n", "{var:env}"]
+ENVF = "../environment.yml"  # ambiente conda dei nodi (lockfile accanto)
 BIO = []
 
 BIO.append({"file": tr("qc-fastq.pipe.yaml", "fastq-qc.pipe.yaml"),
  "comment": tr("""DataPipe — esempio bioinformatico: controllo di qualità di letture FASTQ con seqkit
-(ambiente micromamba "datapipe-bio", vedi environment.yml). Filtra per lunghezza e
+(ambiente conda dei nodi da environment.yml, creato da DataPipe e fissato dal lockfile). Filtra per lunghezza e
 qualità media, confronta le statistiche prima e dopo, verifica la quota di letture
 conservate e calcola la distribuzione del GC. Dati sintetici.""", """DataPipe — bioinformatics example: quality control of FASTQ reads with seqkit
-(micromamba environment "datapipe-bio", see environment.yml). Filters by length and
+(conda environment of the nodes from environment.yml, created by DataPipe and pinned by the lockfile). Filters by length and
 average quality, compares the statistics before and after, checks the share of reads
 kept and computes the GC distribution. Synthetic data."""),
  "name": tr("Controllo qualità FASTQ", "FASTQ quality control"),
- "vars": [{"name": "env", "value": "datapipe-bio"}, {"name": "min_len", "value": 50, "min": 20, "max": 150, "step": 5},
+ "vars": [{"name": "min_len", "value": 50, "min": 20, "max": 150, "step": 5},
           {"name": "min_qual", "value": 20, "min": 5, "max": 40, "step": 1}, {"name": "min_kept", "value": 70, "min": 10, "max": 100, "step": 5}],
  "nodes": [
   {"id": "reads", "type": "input", "label": "reads.fastq", "pos": [40, 200], "source": "file", "path": "../data/reads.fastq"},
-  {"id": "raw", "type": "command", "label": tr("Statistiche (grezze)", "Statistics (raw)"), "pos": [320, 40], "program": "micromamba", "args": MM + ["seqkit", "stats", "-T", "-a"], "flags": ["full_input"]},
-  {"id": "filt", "type": "command", "label": tr("Filtro lunghezza e qualità", "Length and quality filter"), "pos": [320, 220], "program": "micromamba",
-   "args": MM + ["seqkit", "seq", "-m", "{var:min_len}", "-Q", "{var:min_qual}"]},
-  {"id": "fstats", "type": "command", "label": tr("Statistiche (filtrate)", "Statistics (filtered)"), "pos": [600, 120], "program": "micromamba", "args": MM + ["seqkit", "stats", "-T", "-a"], "flags": ["full_input"]},
+  {"id": "raw", "type": "command", "label": tr("Statistiche (grezze)", "Statistics (raw)"), "pos": [320, 40], "program": "seqkit", "conda": ENVF, "args": ["stats", "-T", "-a"], "flags": ["full_input"]},
+  {"id": "filt", "type": "command", "label": tr("Filtro lunghezza e qualità", "Length and quality filter"), "pos": [320, 220], "program": "seqkit", "conda": ENVF,
+   "args": ["seq", "-m", "{var:min_len}", "-Q", "{var:min_qual}"]},
+  {"id": "fstats", "type": "command", "label": tr("Statistiche (filtrate)", "Statistics (filtered)"), "pos": [600, 120], "program": "seqkit", "conda": ENVF, "args": ["stats", "-T", "-a"], "flags": ["full_input"]},
   {"id": "stats", "type": "merge", "label": tr("Prima e dopo", "Before and after"), "pos": [880, 60], "mode": "concat", "inputs": 2},
   {"id": "kept", "type": "script", "label": tr("Letture conservate", "Reads kept"), "pos": [1160, 60], "lang": "python", "flags": ["full_input"],
    "code": """import sys
@@ -589,7 +589,7 @@ for k in ("num_seqs", "sum_len", "avg_len", "Q20(%)", "Q30(%)", "GC(%)"):
   {"id": "warn", "type": "command", "label": tr("Avviso", "Warning"), "pos": [1720, 0], "program": "sed", "args": [tr("1i ATTENZIONE: il filtro scarta troppe letture", "1i WARNING: the filter discards too many reads")]},
   {"id": "good", "type": "command", "label": tr("Filtro accettabile", "Filter acceptable"), "pos": [1720, 130], "program": "sed", "args": [tr("1i Filtro di qualità accettabile", "1i Quality filter acceptable")]},
   {"id": "verdict", "type": "merge", "label": tr("Esito", "Verdict"), "pos": [2000, 60], "mode": "first", "inputs": 2},
-  {"id": "gc", "type": "command", "label": tr("GC e lunghezza per lettura", "GC and length per read"), "pos": [600, 320], "program": "micromamba", "args": MM + ["seqkit", "fx2tab", "-n", "-i", "-l", "-g"]},
+  {"id": "gc", "type": "command", "label": tr("GC e lunghezza per lettura", "GC and length per read"), "pos": [600, 320], "program": "seqkit", "conda": ENVF, "args": ["fx2tab", "-n", "-i", "-l", "-g"]},
   {"id": "hist", "type": "script", "label": tr("Distribuzione del GC", "GC distribution"), "pos": [880, 320], "lang": "python", "flags": ["full_input"],
    "code": """import sys
 from collections import Counter
@@ -621,20 +621,20 @@ BIO.append({"file": tr("confronto-varianti.pipe.yaml", "variant-comparison.pipe.
  "comment": tr("""DataPipe — esempio bioinformatico: confronto delle varianti di due campioni (VCF) con
 bcftools e le porte logiche (varianti comuni, esclusive di A e di B), annotazione con
 i geni del GFF3 (script Python con due ingressi) e statistiche bcftools di tutti i VCF
-della cartella con "Per ogni". Ambiente micromamba "datapipe-bio". Dati sintetici.""", """DataPipe — bioinformatics example: comparison of the variants of two samples (VCF) with
+della cartella con "Per ogni". Ambiente conda dei nodi: environment.yml. Dati sintetici.""", """DataPipe — bioinformatics example: comparison of the variants of two samples (VCF) with
 bcftools and logic gates (shared variants, private to A and to B), annotation with the
 genes of the GFF3 (Python script with two inputs) and bcftools statistics of all the
-VCF files of the folder with "For each". micromamba environment "datapipe-bio". Synthetic data."""),
+VCF files of the folder with "For each". conda environment of the nodes: environment.yml. Synthetic data."""),
  "name": tr("Confronto delle varianti", "Variant comparison"),
- "vars": [{"name": "env", "value": "datapipe-bio"}, {"name": "min_qual", "value": 30, "min": 0, "max": 99, "step": 5}, {"name": "min_dp", "value": 10, "min": 1, "max": 80, "step": 1}],
+ "vars": [{"name": "min_qual", "value": 30, "min": 0, "max": 99, "step": 5}, {"name": "min_dp", "value": 10, "min": 1, "max": 80, "step": 1}],
  "nodes": [
   {"id": "a", "type": "input", "label": "sampleA.vcf", "pos": [40, 40], "source": "file", "path": "../data/sampleA.vcf"},
   {"id": "b", "type": "input", "label": "sampleB.vcf", "pos": [40, 260], "source": "file", "path": "../data/sampleB.vcf"},
   {"id": "genes", "type": "input", "label": "genes.gff3", "pos": [40, 480], "source": "file", "path": "../data/genes.gff3"},
-  {"id": "fa", "type": "command", "label": tr("Filtro A", "Filter A"), "pos": [320, 40], "program": "micromamba", "args": MM + ["bcftools", "view", "-i", "QUAL>={var:min_qual} && INFO/DP>={var:min_dp}", "-"]},
-  {"id": "fb", "type": "command", "label": tr("Filtro B", "Filter B"), "pos": [320, 260], "program": "micromamba", "args": MM + ["bcftools", "view", "-i", "QUAL>={var:min_qual} && INFO/DP>={var:min_dp}", "-"]},
-  {"id": "qa", "type": "command", "label": tr("Tabella A", "Table A"), "pos": [600, 40], "program": "micromamba", "args": MM + ["bcftools", "query", "-f", QUERY, "-"]},
-  {"id": "qb", "type": "command", "label": tr("Tabella B", "Table B"), "pos": [600, 260], "program": "micromamba", "args": MM + ["bcftools", "query", "-f", QUERY, "-"]},
+  {"id": "fa", "type": "command", "label": tr("Filtro A", "Filter A"), "pos": [320, 40], "program": "bcftools", "conda": ENVF, "args": ["view", "-i", "QUAL>={var:min_qual} && INFO/DP>={var:min_dp}", "-"]},
+  {"id": "fb", "type": "command", "label": tr("Filtro B", "Filter B"), "pos": [320, 260], "program": "bcftools", "conda": ENVF, "args": ["view", "-i", "QUAL>={var:min_qual} && INFO/DP>={var:min_dp}", "-"]},
+  {"id": "qa", "type": "command", "label": tr("Tabella A", "Table A"), "pos": [600, 40], "program": "bcftools", "conda": ENVF, "args": ["query", "-f", QUERY, "-"]},
+  {"id": "qb", "type": "command", "label": tr("Tabella B", "Table B"), "pos": [600, 260], "program": "bcftools", "conda": ENVF, "args": ["query", "-f", QUERY, "-"]},
   {"id": "shared", "type": "logic", "label": tr("Comuni", "Shared"), "pos": [880, 0], "logic_op": "intersect", "inputs": 2, "key": "fields", "key_fields": "1", "key_sep": "\t"},
   {"id": "onlya", "type": "logic", "label": tr("Solo A", "Only A"), "pos": [880, 150], "logic_op": "diff", "inputs": 2, "key": "fields", "key_fields": "1", "key_sep": "\t"},
   {"id": "onlyb", "type": "logic", "label": tr("Solo B", "Only B"), "pos": [880, 300], "logic_op": "diff", "inputs": 2, "key": "fields", "key_fields": "1", "key_sep": "\t"},
@@ -678,7 +678,7 @@ for g in sorted(hits, key=lambda g: (-hits[g], g)):
 print("intergenic\\t%d" % intergenic)
 """},
   {"id": "each", "type": "foreach", "label": tr("Statistiche di ogni VCF", "Statistics of every VCF"), "pos": [320, 600], "split": "files", "glob": "{dir}/../data/*.vcf",
-   "body": "command", "program": "micromamba", "args": MM + ["bcftools", "stats", "{file}"], "input": "none", "workers": 2},
+   "body": "command", "program": "bcftools", "conda": ENVF, "args": ["stats", "{file}"], "input": "none", "workers": 2},
   {"id": "sn", "type": "command", "label": tr("Righe di riepilogo (SN)", "Summary lines (SN)"), "pos": [600, 600], "program": "awk", "args": ["-F", "\t", "$1 == \"ID\" {n = split($3, p, \"/\"); print \"== \" p[n] \" ==\"} $1 == \"SN\" && $3 ~ /records|SNPs|indels/ {print $3, $4}"]},
   {"id": "report", "type": "merge", "label": tr("Rapporto", "Report"), "pos": [1440, 300], "mode": "concat", "inputs": 3},
   {"id": "out", "type": "output", "label": tr("Salva rapporto", "Save report"), "pos": [1720, 300], "path": "{dir}/results/variant-report.tsv"},
@@ -693,18 +693,18 @@ print("intergenic\\t%d" % intergenic)
 BIO.append({"file": tr("gc-genoma.pipe.yaml", "genome-gc.pipe.yaml"),
  "comment": tr("""DataPipe — esempio bioinformatico: indice del genoma con samtools faidx (ingresso e
 uscita su file), contenuto GC a finestre scorrevoli con seqkit e regioni anomale
-(|z| oltre la soglia) in formato BED. Ambiente micromamba "datapipe-bio". Dati sintetici.""", """DataPipe — bioinformatics example: genome index with samtools faidx (input and output
+(|z| oltre la soglia) in formato BED. Ambiente conda dei nodi: environment.yml. Dati sintetici.""", """DataPipe — bioinformatics example: genome index with samtools faidx (input and output
 as files), GC content in sliding windows with seqkit and anomalous regions (|z| above
-the threshold) in BED format. micromamba environment "datapipe-bio". Synthetic data."""),
+the threshold) in BED format. conda environment of the nodes: environment.yml. Synthetic data."""),
  "name": tr("GC del genoma", "Genome GC"),
- "vars": [{"name": "env", "value": "datapipe-bio"}, {"name": "win", "value": 500, "min": 100, "max": 5000, "step": 100},
+ "vars": [{"name": "win", "value": 500, "min": 100, "max": 5000, "step": 100},
           {"name": "step", "value": 250, "min": 50, "max": 5000, "step": 50}, {"name": "z", "value": 2.5, "min": 1, "max": 5, "step": 0.5}],
  "nodes": [
   {"id": "g", "type": "input", "label": "genome.fa", "pos": [40, 160], "source": "file", "path": "../data/genome.fa"},
-  {"id": "fai", "type": "command", "label": "samtools faidx", "pos": [320, 40], "program": "micromamba", "args": MM + ["samtools", "faidx", "{in}", "--fai-idx", "{out}"], "input": "file", "output": "file"},
+  {"id": "fai", "type": "command", "label": "samtools faidx", "pos": [320, 40], "program": "samtools", "conda": ENVF, "args": ["faidx", "{in}", "--fai-idx", "{out}"], "input": "file", "output": "file"},
   {"id": "len", "type": "command", "label": tr("Lunghezza dei contig", "Contig lengths"), "pos": [600, 40], "program": "awk", "args": ["BEGIN {print \"contig\\tlength\"} {print $1 \"\\t\" $2}"]},
-  {"id": "win", "type": "command", "label": tr("Finestre scorrevoli", "Sliding windows"), "pos": [320, 220], "program": "micromamba", "args": MM + ["seqkit", "sliding", "-W", "{var:win}", "-s", "{var:step}"]},
-  {"id": "gcw", "type": "command", "label": tr("GC per finestra", "GC per window"), "pos": [600, 220], "program": "micromamba", "args": MM + ["seqkit", "fx2tab", "-n", "-i", "-g"]},
+  {"id": "win", "type": "command", "label": tr("Finestre scorrevoli", "Sliding windows"), "pos": [320, 220], "program": "seqkit", "conda": ENVF, "args": ["sliding", "-W", "{var:win}", "-s", "{var:step}"]},
+  {"id": "gcw", "type": "command", "label": tr("GC per finestra", "GC per window"), "pos": [600, 220], "program": "seqkit", "conda": ENVF, "args": ["fx2tab", "-n", "-i", "-g"]},
   {"id": "outl", "type": "script", "label": tr("Regioni anomale (BED)", "Anomalous regions (BED)"), "pos": [880, 220], "lang": "python", "flags": ["full_input"], "args": ["{var:z}"],
    "code": """import statistics
 import sys
@@ -736,14 +736,14 @@ for contig, start, end, gc in wins:
 BIO.append({"file": tr("proteomica.pipe.yaml", "proteomics.pipe.yaml"),
  "comment": tr("""DataPipe — esempio di proteomica: filtro FDR di una tabella di PSM (escluse le decoy),
 proteine identificate nei campioni A e B confrontate con le porte logiche,
-quantificazione con pandas nell'ambiente micromamba (scripts/protein_quant.py) e
+quantificazione con pandas nell'ambiente conda dei nodi (scripts/protein_quant.py) e
 copertura di sequenza dal FASTA delle proteine (digestione triptica in Python).
 Dati sintetici.""", """DataPipe — proteomics example: FDR filter of a PSM table (decoys excluded), proteins
 identified in samples A and B compared with logic gates, quantification with pandas
-in the micromamba environment (scripts/protein_quant.py) and sequence coverage from
+in the nodes' conda environment (scripts/protein_quant.py) and sequence coverage from
 the protein FASTA (tryptic digestion in Python). Synthetic data."""),
  "name": tr("Proteomica: identificazione e quantificazione", "Proteomics: identification and quantification"),
- "vars": [{"name": "env", "value": "datapipe-bio"}, {"name": "fdr", "value": 0.01, "min": 0.001, "max": 0.1, "step": 0.001}, {"name": "min_psm", "value": 2, "min": 1, "max": 10, "step": 1}],
+ "vars": [{"name": "fdr", "value": 0.01, "min": 0.001, "max": 0.1, "step": 0.001}, {"name": "min_psm", "value": 2, "min": 1, "max": 10, "step": 1}],
  "nodes": [
   {"id": "psm", "type": "input", "label": "psms.tsv", "pos": [40, 160], "source": "file", "path": "../data/psms.tsv"},
   {"id": "fasta", "type": "input", "label": "proteins.fasta", "pos": [40, 520], "source": "file", "path": "../data/proteins.fasta"},
@@ -759,8 +759,8 @@ the protein FASTA (tryptic digestion in Python). Synthetic data."""),
   {"id": "ident", "type": "script", "label": tr("Riepilogo identificazioni", "Identification summary"), "pos": [1160, 140], "lang": "sh", "input": "none", "inputs": 3,
    "args": ["{in}", "{in2}", "{in3}"],
    "code": "for f in \"$1\" \"$2\" \"$3\"; do sort \"$f\" | paste -sd ' ' -; done |\n  awk 'BEGIN {split(\"in_A_and_B only_A only_B\", n)} {print n[NR] \"\\t\" NF \"\\t\" $0}'\n"},
-  {"id": "quant", "type": "command", "label": tr("Quantificazione (pandas)", "Quantification (pandas)"), "pos": [600, 380], "program": "micromamba",
-   "args": MM + ["python", "{dir}/../scripts/protein_quant.py", "--min-psm", "{var:min_psm}"], "flags": ["full_input"]},
+  {"id": "quant", "type": "command", "label": tr("Quantificazione (pandas)", "Quantification (pandas)"), "pos": [600, 380], "program": "python", "conda": ENVF,
+   "args": ["{dir}/../scripts/protein_quant.py", "--min-psm", "{var:min_psm}"], "flags": ["full_input"]},
   {"id": "regulated", "type": "command", "label": tr("Variazione > 2x", "Change > 2x"), "pos": [880, 420], "program": "awk", "args": ["-F", "\t", "NR == 1 || $4 >= 1 || $4 <= -1"]},
   {"id": "cov", "type": "script", "label": tr("Copertura di sequenza", "Sequence coverage"), "pos": [600, 540], "lang": "python", "inputs": 2, "args": ["{in2}"],
    "code": """import csv
@@ -810,7 +810,10 @@ for acc in sorted(peps):
 
 ENV_YML = """# DataPipe — Guido Cauli <guido.cauli@gmail.com>
 # Environment for the bioinformatics examples / ambiente per gli esempi bioinformatici:
-#   micromamba create -f environment.yml
+# DataPipe creates it by itself for the nodes with "conda: ../environment.yml"
+# and writes the lockfile environment.<platform>.lock next to it.
+# DataPipe lo crea da sé per i nodi con "conda: ../environment.yml".
+# By hand / a mano:  micromamba create -f environment.yml
 name: datapipe-bio
 channels:
   - conda-forge

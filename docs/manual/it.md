@@ -274,6 +274,44 @@ sudo chmod 2775 /shared/datapipe-cache
 
 La cache condivisa ha un tetto di 20 GB e una durata di 30 giorni. Chi può scrivere nella cartella può anche alterare i risultati degli altri: va condivisa solo tra utenti di cui ci si fida, come qualsiasi cartella di lavoro comune.
 
+## Riproducibilità: ambienti, versioni e provenance
+
+Una pipeline è riproducibile quando chi la riesegue, anche altrove e mesi dopo, usa gli stessi programmi nelle stesse versioni e può dimostrare da dove vengono i risultati. DataPipe lo fa con tre strumenti: un ambiente conda per nodo con il suo lockfile, le immagini dei container fissate con il digest, e l'export di un run come RO-Crate o W3C PROV.
+
+### Ambiente conda per nodo
+
+Nei nodi Comando, Script e Per ogni, **Ambiente conda (.yml)** indica un file `environment.yml` (percorso relativo alla cartella della pipeline). Il nodo gira in un ambiente creato da quel file: programma e interprete si cercano lì dentro, quindi `seqkit`, `samtools` o un `python` con pandas non devono essere installati sul sistema.
+
+- DataPipe crea l'ambiente alla prima esecuzione con **micromamba**, **mamba** o **conda**, nell'ordine; `DATAPIPE_CONDA` sceglie l'eseguibile. Nel canvas il nodo mostra l'avanzamento della creazione, che può durare qualche minuto.
+- Gli ambienti stanno in `~/.cache/datapipe/conda` (`DATAPIPE_CONDA_DIR` per un'altra cartella) e sono condivisi tra le pipeline che usano lo stesso file: nodi diversi con lo stesso `.yml` usano un solo ambiente.
+- Un nodo con ambiente conda non può girare anche su un host SSH o in un container: per quei casi l'ambiente va preparato sull'host o nell'immagine.
+- `datapipe check` segnala un file `.yml` mancante o l'assenza di micromamba, mamba e conda.
+
+### Lockfile
+
+Alla prima creazione DataPipe scrive accanto al file `.yml` il **lockfile** della piattaforma, per esempio `environment.linux-64.lock` (o `osx-arm64`, `linux-aarch64`…): l'elenco esplicito dei pacchetti con versione, build e hash MD5. Da quel momento l'ambiente si ricrea sempre dal lockfile, su ogni macchina della stessa piattaforma, con le stesse versioni esatte, anche quando i canali pubblicano versioni nuove. Il lockfile va messo sotto controllo di versione insieme alla pipeline.
+
+Il campo del nodo mostra se il lockfile c'è; **Aggiorna lockfile** ricrea l'ambiente dal `.yml` (le versioni più recenti compatibili) e riscrive il lockfile. Cambiare l'ambiente o il lockfile invalida cache e ripresa dei nodi che lo usano.
+
+### Fissare le versioni
+
+**Fissa le versioni** (impostazioni della pipeline, sezione *Riproducibilità*) o da riga di comando
+
+```
+datapipe lock analisi.pipe.yaml
+```
+
+rigenera i lockfile di tutti gli ambienti conda della pipeline e fissa le immagini dei container con il loro digest: `quay.io/biocontainers/samtools:1.21--h50ea8bc_0` diventa `quay.io/biocontainers/samtools:1.21--h50ea8bc_0@sha256:…`, così un tag spostato dal registro non cambia l'immagine usata. Per un singolo nodo c'è **Fissa immagine** accanto al campo dell'immagine. Il digest si legge con `podman` o `docker`, che scaricano l'immagine se manca.
+
+### RO-Crate e W3C PROV
+
+Dallo **Storico**, per il run selezionato:
+
+- **RO-Crate** esporta il run come *Workflow Run Crate* (RO-Crate 1.1, profili Process/Workflow Run Crate 0.5): uno zip con la pipeline, gli output salvati e `ro-crate-metadata.json` in JSON-LD, con un'azione per nodo (comando, programma e versione, inizio e fine, ingressi e uscite con hash SHA-256). È il formato accettato da WorkflowHub e leggibile da Zenodo e dagli strumenti `ro-crate-py`.
+- **PROV** esporta la stessa provenance in **W3C PROV-JSON**: attività (i nodi), entità (i dati con il loro hash), agenti (utente e DataPipe) e le relazioni *used*, *wasGeneratedBy*, *wasAssociatedWith*.
+
+Da riga di comando: `datapipe history file --crate id [-o run.zip]` (con `-o cartella/` scrive la cartella invece dello zip) e `datapipe history file --prov id [-o prov.json]`.
+
 ## Cache e output congelati
 
 ### Cache
@@ -289,10 +327,11 @@ Per un nodo lento o remoto, **Congela output** salva l'output attuale in `.datap
 **Export** produce:
 
 - **Script bash**: uno script autonomo equivalente al run completo;
-- **Makefile**, **Snakemake** o **HTCondor DAGMan**: una cartella con uno script per nodo in `steps/` e il file di orchestrazione. Condizioni e unioni funzionano tramite file di stato in `work/`. DAGMan richiede un filesystem condiviso;
+- **Makefile**, **Snakemake**, **HTCondor DAGMan** o **Nextflow**: una cartella con uno script per nodo in `steps/` e il file di orchestrazione. Condizioni e unioni funzionano tramite file di stato nella cartella di lavoro (`work/`, per Nextflow `work-datapipe/`). DAGMan richiede un filesystem condiviso. Nextflow (DSL2) ha un processo per nodo, `main.nf` e un `nextflow.config` con i profili `standard`, `slurm` e `htcondor` (`nextflow run main.nf -profile slurm`); core e memoria dei nodi diventano `cpus` e `memory` dei processi;
+- **CWL v1.2**: `workflow.cwl` (un `CommandLineTool` per nodo, in forma *packed*), `inputs.yml` con file e variabili, e `README.txt` con le note sui nodi tradotti in modo approssimato. Si esegue con `cwltool workflow.cwl inputs.yml` o con Toil, Arvados e gli altri motori CWL. Le condizioni diventano passi con `when`, i *Per ogni* uno `scatter`, le sotto-pipeline un workflow annidato; l'ambiente conda del nodo diventa un `SoftwareRequirement` (`cwltool --beta-conda-dependencies`), il container un `DockerRequirement`, core e memoria un `ResourceRequirement`;
 - **Workflow Galaxy**: vedere *Export verso Galaxy*.
 
-Le variabili segrete non finiscono nei file esportati: lo script le chiede nell'ambiente.
+Le variabili segrete non finiscono nei file esportati: lo script le chiede nell'ambiente. Nei nodi con ambiente conda gli script esportati usano la funzione `dp_env_run`, che crea l'ambiente dal lockfile (o dal `.yml`) con micromamba, mamba o conda dove lo script gira; il file `.yml` e il lockfile devono essere raggiungibili dagli stessi percorsi. Nell'editor nel browser i formati a cartella si scaricano come zip.
 
 **Pianifica** genera un servizio e un timer systemd (ogni ora, ogni giorno, ogni settimana o un'espressione OnCalendar) e la riga crontab equivalente. **Installa** scrive le unità in `~/.config/systemd/user`. Si può aggiungere un indirizzo per le notifiche email, anche solo in caso di errori, e una cartella da osservare: la pipeline gira allora a ogni file nuovo.
 
@@ -331,7 +370,7 @@ datapipe galaxy servers | add URL [nome] | remove URL | key URL | tools URL
 
 Ogni run completo viene registrato in `.datapipe/runs/<id>/`: la pipeline usata, host, utente, variabili (le segrete oscurate) e, per ogni nodo, stato, durata, comando, versione del programma, hash SHA-256 e output (fino a 16 MB).
 
-**Storico** elenca i run. Per ogni run si vedono gli output salvati, **Verifica** ricontrolla gli hash, **Confronta** mette un output a confronto con l'anteprima attuale, **Ripristina** apre la pipeline di quel run. La registrazione si disattiva nelle impostazioni della pipeline.
+**Storico** elenca i run. Per ogni run si vedono gli output salvati, **Verifica** ricontrolla gli hash, **Confronta** mette un output a confronto con l'anteprima attuale, **Ripristina** apre la pipeline di quel run, **Profilo** mostra tempi e risorse dei nodi, **RO-Crate** e **PROV** esportano il run (vedi *Riproducibilità*). La registrazione si disattiva nelle impostazioni della pipeline.
 
 ## Variabili segrete e sicurezza
 
@@ -357,15 +396,16 @@ Su Linux, con bubblewrap installato, l'impostazione **Sandbox** esegue i comandi
 datapipe run      file.pipe.yaml [-i input] [--set var=valore]... [--sample] [--stream] [--jobs N] [--cache] [--until id]
                   [--resume] [--no-checkpoint] [--profile] [--cluster slurm|htcondor|none] [-q]
 datapipe check    file.pipe.yaml
-datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|galaxy] [-o destinazione]
+datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|nextflow|cwl|galaxy] [-o destinazione]
 datapipe galaxy   servers | add URL [nome] | remove URL | key URL | tools URL
 datapipe import   'cmd | cmd ...' [-o nuova.pipe.yaml]
 datapipe sweep    file.pipe.yaml --var nome --values 5,10,20|min:max:passo [--node id] [--full]
 datapipe watch    file.pipe.yaml --dir cartella [--pattern '*.log'] [--interval 10s] [--input-new]
 datapipe schedule file.pipe.yaml --every hourly|daily|weekly|OnCalendar [--install]
-datapipe history  file.pipe.yaml [--show id] [--verify id]
+datapipe history  file.pipe.yaml [--show id] [--verify id] [--crate id [-o run.zip]] [--prov id [-o prov.json]]
 datapipe cache    [--clear] [--prune]
 datapipe checkpoint file.pipe.yaml [--clear]
+datapipe lock     file.pipe.yaml
 datapipe manual
 ```
 
@@ -398,7 +438,7 @@ Controlla, senza eseguire niente, che programmi, interpreti, file di input e car
 
 ### export
 
-Genera uno script bash (`--format bash`, il default), una cartella di passi per make, Snakemake o HTCondor DAGMan, oppure un workflow Galaxy. `-o` indica il file o la cartella di destinazione.
+Genera uno script bash (`--format bash`, il default), una cartella di passi per make, Snakemake, HTCondor DAGMan o Nextflow, un workflow CWL (`--format cwl`), oppure un workflow Galaxy. `-o` indica il file o la cartella di destinazione.
 
 ### import
 
@@ -412,9 +452,9 @@ Esegue la pipeline per più valori di una variabile e mostra uno accanto all'alt
 
 `watch` osserva una cartella ed esegue la pipeline quando compare o cambia un file che corrisponde a `--pattern`; con `--input-new` il file nuovo diventa l'input. `schedule` genera un servizio e un timer systemd e la riga crontab; con `--install` installa le unità per l'utente.
 
-### history, cache, manual
+### history, cache, lock, manual
 
-`history` elenca i run registrati, `--show id` ne mostra i dettagli e `--verify id` ricontrolla gli hash degli output. `cache --prune` toglie le voci scadute e `cache --clear` svuota la cache su disco. `manual` stampa questo manuale (`--lang it|en`).
+`history` elenca i run registrati, `--show id` ne mostra i dettagli con il profilo, `--verify id` ricontrolla gli hash degli output, `--crate id` e `--prov id` esportano il run come RO-Crate o W3C PROV-JSON. `lock` rigenera i lockfile degli ambienti conda e fissa le immagini dei container con il digest. `cache --prune` toglie le voci scadute e `cache --clear` svuota la cache su disco. `manual` stampa questo manuale (`--lang it|en`).
 
 ## Formato del file .pipe.yaml
 
@@ -481,6 +521,7 @@ Ogni variabile ha `name` e `value` (sempre una stringa). `min`, `max` e `step` l
 | `timeout` | secondi massimi nell'anteprima, per questo nodo |
 | `frozen`, `frozen_file` | output congelato e file che lo contiene |
 | `local` | con un cluster configurato, il nodo gira comunque su questa macchina |
+| `conda` | file `environment.yml` dell'ambiente del nodo (Comando, Script, Per ogni); il lockfile sta accanto |
 
 ### Campi per tipo
 
@@ -564,13 +605,12 @@ datapipe export examples/advanced/it/verifica-inventario.pipe.yaml -o inventario
 
 ## Bioinformatica con micromamba e bioconda
 
-DataPipe non contiene strumenti bioinformatici: usa quelli installati. Il modo più pratico per averli, nelle versioni giuste e senza permessi di amministratore, è un ambiente **conda** con i canali **conda-forge** e **bioconda**, gestito con **micromamba** (un solo eseguibile, molto veloce). Gli esempi in `examples/bio` lo usano.
+DataPipe non contiene strumenti bioinformatici: usa quelli installati. Il modo più pratico per averli, nelle versioni giuste e senza permessi di amministratore, è un ambiente **conda** con i canali **conda-forge** e **bioconda**, gestito con **micromamba** (un solo eseguibile, molto veloce). Gli esempi in `examples/bio` lo usano tramite il campo **Ambiente conda** dei nodi (capitolo *Riproducibilità*).
 
 ### Preparare l'ambiente
 
-1. Installa micromamba (Linux e macOS): `"${SHELL}" <(curl -L micro.mamba.pm/install.sh)`. Su Arch è anche nell'AUR (`micromamba-bin`); su Windows c'è l'installer PowerShell indicato nella documentazione di mamba.
-2. Crea l'ambiente degli esempi: `micromamba create -f examples/bio/environment.yml`. Contiene python 3.12, pandas, numpy, seqkit, samtools e bcftools.
-3. Verifica: `micromamba run -n datapipe-bio seqkit version`.
+1. Installa micromamba (Linux e macOS): `"${SHELL}" <(curl -L micro.mamba.pm/install.sh)`. Su Arch è anche nell'AUR (`micromamba-bin`); su Windows c'è l'installer PowerShell indicato nella documentazione di mamba. Vanno bene anche mamba o conda.
+2. Non serve altro: al primo run DataPipe crea da sé l'ambiente degli esempi da `examples/bio/environment.yml`, con python 3.12, pandas, numpy, seqkit, samtools e bcftools. Il lockfile `environment.linux-64.lock` è già incluso, quindi su Linux x86-64 l'ambiente ha esattamente le versioni con cui gli esempi sono stati provati.
 
 Il file dell'ambiente:
 
@@ -590,9 +630,9 @@ dependencies:
 
 ### Usare un ambiente da un nodo
 
-Non serve attivare l'ambiente prima di lanciare DataPipe. Ogni nodo che usa uno strumento dell'ambiente è un nodo Comando con programma `micromamba` e argomenti `run -n {var:env} strumento opzioni…`. La variabile `env` (default `datapipe-bio`) sceglie l'ambiente: per provare un'altra versione degli strumenti basta crearne un secondo e cambiare la variabile, o usare `--set env=altro`.
+Non serve attivare l'ambiente prima di lanciare DataPipe. Ogni nodo che usa uno strumento dell'ambiente ha programma `seqkit`, `samtools`, `bcftools` o `python` e **Ambiente conda** `../environment.yml`. Per provare altre versioni degli strumenti basta un secondo file `.yml` e cambiare il campo del nodo; **Aggiorna lockfile** porta l'ambiente alle versioni più recenti.
 
-Alternative equivalenti: `conda run -n env …`, `mamba run -n env …`, oppure il percorso diretto dell'eseguibile nell'ambiente (`~/micromamba/envs/datapipe-bio/bin/samtools`). Per isolare del tutto uno strumento c'è l'esecuzione **in un container**, per esempio con un'immagine BioContainers (`quay.io/biocontainers/samtools:<versione>`).
+Alternative equivalenti: un nodo con programma `micromamba` e argomenti `run -n ambiente strumento…` per un ambiente già creato a mano, oppure il percorso diretto dell'eseguibile nell'ambiente. Per isolare del tutto uno strumento c'è l'esecuzione **in un container**, per esempio con un'immagine BioContainers (`quay.io/biocontainers/samtools:<versione>`), da fissare con il digest.
 
 Accorgimenti utili:
 
@@ -600,7 +640,7 @@ Accorgimenti utili:
 - per i programmi che vogliono file con nome (`samtools faidx`), l'ingresso **file {in}** e l'uscita **file {out}**;
 - **Core del programma** e `{cpus}` per gli strumenti multithread (`samtools sort -@ {cpus}`, `seqkit -j {cpus}`);
 - **Per ogni** sui file (`{dir}/../data/*.vcf`) per applicare lo stesso passo a tutti i campioni, con più elementi in parallelo;
-- gli script Python semplici girano con il python di sistema; quelli che usano pandas o numpy girano nell'ambiente (`micromamba run -n {var:env} python script.py`).
+- gli script Python semplici girano con il python di sistema; quelli che usano pandas o numpy hanno l'ambiente conda nel nodo, così l'interprete è quello dell'ambiente.
 
 ### Controllo qualità FASTQ
 
@@ -645,9 +685,9 @@ Il rapporto (`results/fastq-qc-report.txt`) riunisce esito, statistiche e distri
 ### Andare oltre
 
 - **Dati reali**: sostituisci i file in `data/` o usa `-i` per il primo Input; per i FASTQ compressi un nodo `seqkit` legge direttamente i `.gz`.
-- **Cluster**: con **Gestore di code** (capitolo *Esecuzione su cluster*) i nodi `micromamba` diventano job di Slurm o HTCondor senza uscire da DataPipe. In alternativa, l'export **Snakemake** o **HTCondor DAGMan** produce un passo per nodo; nei passi resta `micromamba run -n env`, quindi l'ambiente deve esistere sui nodi di calcolo (o sul filesystem condiviso).
-- **Galaxy**: i nodi `micromamba` non hanno un tool equivalente sui server pubblici; su un server che si amministra diventano tool wrapper. Su usegalaxy.it conviene usare direttamente i tool seqkit, samtools e bcftools del server.
-- **Riproducibilità**: lo storico registra comando e versione di ogni programma; `micromamba env export -n datapipe-bio > env.lock.yml` fissa le versioni dell'ambiente accanto alla pipeline.
+- **Cluster**: con **Gestore di code** (capitolo *Esecuzione su cluster*) i nodi diventano job di Slurm o HTCondor senza uscire da DataPipe. L'ambiente si crea sulla macchina di DataPipe e i job lo usano dallo stesso percorso: `DATAPIPE_CONDA_DIR` va puntata a una cartella del filesystem condiviso. In alternativa, l'export **Snakemake**, **HTCondor DAGMan**, **Nextflow** o **CWL** produce un passo per nodo che crea l'ambiente dal lockfile dove gira.
+- **Galaxy**: su usegalaxy.it conviene usare direttamente i tool seqkit, samtools e bcftools del server; su un server che si amministra i nodi diventano tool wrapper.
+- **Riproducibilità**: lockfile nel controllo di versione, `datapipe lock` quando si aggiornano gli strumenti, e l'export RO-Crate del run da allegare a una pubblicazione o da depositare su WorkflowHub o Zenodo.
 
 ## Scorciatoie da tastiera
 

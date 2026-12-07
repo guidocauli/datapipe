@@ -114,6 +114,12 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 		w("\n")
 	}
 	w("%s", i18n.T("exp.fail_func"))
+	for _, n := range order {
+		if n.Conda != "" {
+			w("%s", condaBashFunc)
+			break
+		}
+	}
 
 	// Stato delle porte e file dei dati.
 	files := map[string]string{} // "nodo.porta" -> file
@@ -236,6 +242,9 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 					}
 					for _, a := range n.Args {
 						argv = append(argv, bashWord(a, argFiles, tmp))
+					}
+					if n.Conda != "" {
+						argv = append([]string{"dp_env_run", bashWord(n.Conda, nil, tmp)}, argv...)
 					}
 				}
 				stdin := "/dev/null"
@@ -430,6 +439,9 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 				if n.Body != "pipeline" {
 					for _, a := range n.Args {
 						argv = append(argv, itemWord(a, itemFiles, tmp))
+					}
+					if n.Conda != "" {
+						argv = append([]string{"dp_env_run", bashWord(n.Conda, nil, tmp)}, argv...)
 					}
 				}
 				codes := n.OkCodes
@@ -834,3 +846,34 @@ func exportSource(w func(string, ...interface{}), n *Node, indent, id, tmp, f st
 	}
 	w("%scase $RC_%s in %s) RC_%s=0 ;; *) cat \"%s\" >&2; fail %s ;; esac\n", indent, id, strings.Join(cs, "|"), id, errF, shq(n.ID))
 }
+
+// condaBashFunc crea (alla prima esecuzione) e usa l'ambiente conda di un nodo,
+// con le stesse regole di DataPipe: lockfile della piattaforma se c'è, cartella
+// che dipende dal contenuto del file, quindi ambienti condivisi con DataPipe.
+const condaBashFunc = `dp_env_run() { # ambiente conda del nodo: dp_env_run file.yml comando...
+  local env=$1; shift
+  local mm=${DATAPIPE_CONDA:-$(command -v micromamba || command -v mamba || command -v conda)}
+  [ -n "$mm" ] || { echo "micromamba, mamba o conda non trovato" >&2; return 127; }
+  local plat; case "$(uname -s)-$(uname -m)" in
+    Linux-x86_64) plat=linux-64;; Linux-aarch64|Linux-arm64) plat=linux-aarch64;;
+    Darwin-arm64) plat=osx-arm64;; Darwin-x86_64) plat=osx-64;; *) plat=unknown;; esac
+  local spec=$env lock="${env%.*}.$plat.lock"
+  [ -f "$lock" ] && spec=$lock
+  local root=${DATAPIPE_CONDA_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/datapipe/conda}
+  local prefix=$root/$( (sha256sum "$spec" 2>/dev/null || shasum -a 256 "$spec") | cut -c1-16)
+  if [ ! -e "$prefix/.datapipe-ready" ]; then
+    mkdir -p "$root"
+    case "$(basename "$mm")" in
+      micromamba*) "$mm" create -y -q -p "$prefix" -f "$spec" >&2 ;;
+      *) if [ "$spec" = "$lock" ]; then "$mm" create -y -q -p "$prefix" --file "$spec" >&2
+         else "$mm" env create -q -p "$prefix" -f "$spec" >&2; fi ;;
+    esac || return 1
+    echo "$spec" > "$prefix/.datapipe-ready"
+  fi
+  case "$(basename "$mm")" in
+    micromamba*) "$mm" run -p "$prefix" "$@" ;;
+    *) "$mm" run --no-capture-output -p "$prefix" "$@" ;;
+  esac
+}
+
+`

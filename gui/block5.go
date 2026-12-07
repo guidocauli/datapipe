@@ -9,6 +9,7 @@ import (
 	"github.com/guidocauli/datapipe/i18n"
 
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -46,6 +47,7 @@ func (a *App) securityInspector(box *fyne.Container) {
 	box.Add(ckpt)
 	a.wizardSetting(box)
 	a.clusterSetting(box)
+	a.reproSetting(box)
 	defer a.languageSetting(box)
 	defer a.cacheSetting(box)
 }
@@ -245,7 +247,45 @@ func (a *App) historyDialog() {
 		}
 		a.showProfile(i18n.T("gui.profile.title")+" — "+cur.ID, cur.Profile(), false)
 	})
-	right := container.NewBorder(container.NewVBox(header, header2, header3, container.NewHBox(verify, compare, restore, profile)), nil, nil, nil,
+	saveRun := func(name string, write func(path string) error) {
+		d := dialog.NewFileSave(func(w fyne.URIWriteCloser, err error) {
+			if err != nil || w == nil {
+				return
+			}
+			path := w.URI().Path()
+			w.Close()
+			if err := write(path); err != nil {
+				dialog.ShowError(err, a.win)
+				return
+			}
+			a.setStatus(i18n.T("gui.status.export_saved") + path)
+		}, a.win)
+		d.SetFileName(name)
+		setDialogDir(d, a.dialogDir())
+		d.Resize(fyne.NewSize(820, 560))
+		d.Show()
+	}
+	crate := tipButton("RO-Crate", i18n.T("gui.tip.crate"), func() {
+		if cur == nil {
+			return
+		}
+		r := cur
+		saveRun("run-"+r.ID+"-crate.zip", func(path string) error { return engine.ExportCrate(r, path) })
+	})
+	prov := tipButton("PROV", i18n.T("gui.tip.prov"), func() {
+		if cur == nil {
+			return
+		}
+		r := cur
+		saveRun("run-"+r.ID+"-prov.json", func(path string) error {
+			b, err := engine.ExportPROV(r)
+			if err != nil {
+				return err
+			}
+			return os.WriteFile(path, append(b, '\n'), 0o644)
+		})
+	})
+	right := container.NewBorder(container.NewVBox(header, header2, header3, container.NewHBox(verify, compare, restore, profile, crate, prov)), nil, nil, nil,
 		func() fyne.CanvasObject {
 			s := container.NewVSplit(nodes, outText)
 			s.Offset = 0.5

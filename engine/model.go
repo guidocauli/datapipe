@@ -178,6 +178,8 @@ type Node struct {
 	// MemLimit: memoria massima (MB) dei processi del nodo; oltre, il nodo
 	// viene fermato con un errore (0 = nessun limite).
 	MemLimit int `yaml:"mem_limit,omitempty" json:"mem_limit,omitempty"`
+	// Conda: file .yml dell'ambiente conda in cui gira il nodo (lockfile accanto).
+	Conda string `yaml:"conda,omitempty" json:"conda,omitempty"`
 	// Local: con un cluster configurato il nodo gira comunque su questa macchina.
 	Local bool `yaml:"local,omitempty" json:"local,omitempty"`
 

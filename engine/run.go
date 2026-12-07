@@ -135,7 +135,8 @@ type Runner struct {
 	done     map[string]chan struct{}
 
 	send     func(Result) // invio dei risultati (stato dei job del cluster)
-	t0       time.Time    // inizio del run (profilo)
+	ctx      context.Context
+	t0       time.Time // inizio del run (profilo)
 	rssMu    sync.Mutex
 	rss      int64
 	rssAt    time.Time
@@ -212,6 +213,7 @@ func Run(ctx context.Context, p *Pipeline, opt Options, cb func(Result)) (map[st
 		cb(res)
 	}
 	r.send = send
+	r.ctx = ctx
 	var wg sync.WaitGroup
 	for _, n := range order {
 		wg.Add(1)
@@ -522,6 +524,9 @@ func (r *Runner) cacheKey(n *Node, ins []inPkt) (string, error) {
 	}
 	if n.Type == TypeCommand || n.Type == TypeScript || n.Type == TypeForEach {
 		r.argFilesKey(h, n)
+		if n.Conda != "" {
+			fmt.Fprintf(h, "|conda=%s", r.condaKey(n))
+		}
 	}
 	if n.Type == TypeForEach && n.Split == "files" {
 		files, _ := r.globFiles(n)
@@ -937,12 +942,19 @@ func (r *Runner) runProcMax(ctx context.Context, n *Node, argv []string, stdin *
 // (o del corpo di un Per ogni), locale, remota via SSH o in container.
 func (r *Runner) buildArgv(n *Node, script bool, tmp string, extra map[string]string) ([]string, error) {
 	switch {
+	case n.Host != "" && n.Conda != "":
+		return nil, errors.New(i18n.T("eng.conda.with_ssh"))
 	case n.Host != "" && n.Container != "":
 		return nil, errors.New(i18n.T("eng.err.ssh_and_container"))
 	case n.Host != "":
 		return r.sshArgv(n, script, extra)
 	case n.Container != "":
+		if n.Conda != "" {
+			return nil, errors.New(i18n.T("eng.conda.with_container"))
+		}
 		return r.containerArgv(n, script, tmp, extra)
+	case n.Conda != "":
+		return r.condaNodeArgv(n, script, tmp, extra)
 	}
 	var argv []string
 	if script {

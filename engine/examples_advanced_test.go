@@ -119,22 +119,16 @@ func TestExamplesAdvanced(t *testing.T) {
 	runExampleGroup(t, "advanced", nil)
 }
 
-// Gli esempi bioinformatici richiedono micromamba e l'ambiente di
-// examples/bio/environment.yml (nome in DATAPIPE_BIO_ENV, default datapipe-bio).
+// Gli esempi bioinformatici girano nell'ambiente conda dei nodi
+// (examples/bio/environment.yml e il suo lockfile): servono micromamba (o
+// mamba/conda) e, la prima volta, la rete per creare l'ambiente. Si saltano
+// senza micromamba o con DATAPIPE_SKIP_BIO.
 func TestExamplesBio(t *testing.T) {
-	mm, err := exec.LookPath("micromamba")
-	if err != nil {
-		t.Skip("micromamba non disponibile")
+	if _, err := CondaFrontend(); err != nil {
+		t.Skip(err.Error())
 	}
-	env := os.Getenv("DATAPIPE_BIO_ENV")
-	if env == "" {
-		env = "datapipe-bio"
+	if os.Getenv("DATAPIPE_SKIP_BIO") != "" {
+		t.Skip("DATAPIPE_SKIP_BIO")
 	}
-	for _, tool := range [][]string{{"seqkit", "version"}, {"samtools", "--version"}, {"bcftools", "--version"}, {"python", "-c", "import pandas"}} {
-		args := append([]string{"run", "-n", env}, tool...)
-		if out, err := exec.Command(mm, args...).CombinedOutput(); err != nil {
-			t.Skipf("ambiente %s incompleto (%s): %s", env, tool[0], strings.TrimSpace(string(out)))
-		}
-	}
-	runExampleGroup(t, "bio", map[string]string{"env": env})
+	runExampleGroup(t, "bio", nil)
 }

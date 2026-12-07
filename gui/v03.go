@@ -9,6 +9,7 @@ import (
 	"github.com/guidocauli/datapipe/i18n"
 
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -36,6 +37,8 @@ func (a *App) programEntry(n *engine.Node, placeholder string) fyne.CanvasObject
 			info.SetText(i18n.T("gui.prog.remote") + n.Host)
 		case n.Container != "":
 			info.SetText(i18n.T("gui.prog.container"))
+		case n.Conda != "":
+			info.SetText(i18n.T("gui.prog.conda") + filepath.Base(n.Conda))
 		default:
 			if p, err := exec.LookPath(s); err == nil {
 				info.SetText(p)
@@ -54,7 +57,7 @@ func (a *App) programEntry(n *engine.Node, placeholder string) fyne.CanvasObject
 	}
 	ver := tipButton(i18n.T("gui.prog.version"), i18n.T("gui.tip.version"), func() {
 		prog := strings.TrimSpace(n.Program)
-		if prog == "" || n.Host != "" || n.Container != "" {
+		if prog == "" || n.Host != "" || n.Container != "" || n.Conda != "" {
 			return
 		}
 		info.SetText(i18n.T("gui.prog.reading_version"))

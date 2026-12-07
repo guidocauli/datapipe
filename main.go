@@ -82,6 +82,8 @@ func main() {
 		err = cmdCache(args)
 	case "checkpoint":
 		err = cmdCheckpoint(args)
+	case "lock":
+		code, err = cmdLock(args)
 	case "manual":
 		err = cmdManual(args)
 	case "galaxy":
@@ -423,7 +425,7 @@ func cmdCheck(args []string) (int, error) {
 func cmdExport(args []string) error {
 	fs := flag.NewFlagSet("export", flag.ExitOnError)
 	out := fs.String("o", "", i18n.T("cli.flag.export_out"))
-	format := fs.String("format", "bash", "bash | makefile | snakemake | dagman | galaxy")
+	format := fs.String("format", "bash", "bash | makefile | snakemake | dagman | nextflow | cwl | galaxy")
 	gxURL := fs.String("galaxy-url", engine.DefaultGalaxyURL, i18n.T("cli.flag.galaxy_url"))
 	gxWrappers := fs.Bool("wrappers", false, i18n.T("cli.flag.galaxy_wrappers"))
 	gxOffline := fs.Bool("offline", false, i18n.T("cli.flag.galaxy_offline"))
@@ -439,6 +441,23 @@ func cmdExport(args []string) error {
 	}
 	if *format == "galaxy" {
 		return exportGalaxy(p, *out, *gxURL, *gxWrappers, *gxOffline, *gxPush)
+	}
+	if *format == "cwl" {
+		res, err := engine.ExportCWL(p, version)
+		if err != nil {
+			return err
+		}
+		if *out == "" {
+			return fmt.Errorf(i18n.T("cli.err.export_dir"), *format)
+		}
+		if err := engine.WriteSteps(res.Files, *out); err != nil {
+			return err
+		}
+		for _, n := range res.Notes {
+			fmt.Fprintln(os.Stderr, "- "+n)
+		}
+		fmt.Fprintf(os.Stderr, i18n.T("cli.export.written"), *format, *out, len(res.Files))
+		return nil
 	}
 	if *format == "bash" {
 		sh, err := engine.ExportBash(p, version)
@@ -726,6 +745,9 @@ func cmdHistory(args []string) (int, error) {
 	fs := flag.NewFlagSet("history", flag.ExitOnError)
 	show := fs.String("show", "", i18n.T("cli.flag.show"))
 	verify := fs.String("verify", "", i18n.T("cli.flag.verify"))
+	crate := fs.String("crate", "", i18n.T("cli.flag.crate"))
+	provID := fs.String("prov", "", i18n.T("cli.flag.prov"))
+	out := fs.String("o", "", i18n.T("cli.flag.out"))
 	fs.Usage = usage
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -748,6 +770,38 @@ func cmdHistory(args []string) (int, error) {
 		return nil
 	}
 	switch {
+	case *crate != "":
+		r := find(*crate)
+		if r == nil {
+			return 1, fmt.Errorf(i18n.T("cli.err.no_run"), *crate)
+		}
+		dest := *out
+		if dest == "" {
+			dest = "run-" + r.ID + "-crate.zip"
+		}
+		if err := engine.ExportCrate(r, dest); err != nil {
+			return 1, err
+		}
+		fmt.Println(i18n.T("cli.history.crate_written"), dest)
+		return 0, nil
+	case *provID != "":
+		r := find(*provID)
+		if r == nil {
+			return 1, fmt.Errorf(i18n.T("cli.err.no_run"), *provID)
+		}
+		b, err := engine.ExportPROV(r)
+		if err != nil {
+			return 1, err
+		}
+		if *out == "" || *out == "-" {
+			os.Stdout.Write(append(b, '\n'))
+			return 0, nil
+		}
+		if err := os.WriteFile(*out, append(b, '\n'), 0o644); err != nil {
+			return 1, err
+		}
+		fmt.Println(i18n.T("cli.history.prov_written"), *out)
+		return 0, nil
 	case *verify != "":
 		r := find(*verify)
 		if r == nil {
@@ -850,6 +904,45 @@ func cmdCache(args []string) error {
 	b, n := dc.Stats()
 	fmt.Printf(i18n.T("cli.cache.stats"), dc.Dir(), n, float64(b)/(1<<20))
 	return nil
+}
+
+// cmdLock fissa ambienti conda (lockfile) e immagini dei container (digest).
+func cmdLock(args []string) (int, error) {
+	fs := flag.NewFlagSet("lock", flag.ExitOnError)
+	fs.Usage = usage
+	pos, err := parse(fs, args)
+	if err != nil {
+		return 2, err
+	}
+	p, err := loadArg(pos)
+	if err != nil {
+		return 2, err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	res := engine.LockPipeline(ctx, p, func(msg string) { fmt.Fprintln(os.Stderr, msg) })
+	for _, l := range res.Lockfiles {
+		fmt.Println(i18n.T("cli.lock.written"), l)
+	}
+	if len(res.Pinned) > 0 {
+		for id, ref := range res.Pinned {
+			fmt.Printf("%s: %s\n", id, ref)
+		}
+		if err := p.Save(pos[0]); err != nil {
+			return 1, err
+		}
+		fmt.Println(i18n.T("cli.lock.saved"), pos[0])
+	}
+	if len(res.Lockfiles) == 0 && len(res.Pinned) == 0 && len(res.Errors) == 0 {
+		fmt.Println(i18n.T("cli.lock.nothing"))
+	}
+	for _, e := range res.Errors {
+		fmt.Fprintln(os.Stderr, "- "+e)
+	}
+	if len(res.Errors) > 0 {
+		return 1, fmt.Errorf(i18n.T("cli.err.lock_failed"), len(res.Errors))
+	}
+	return 0, nil
 }
 
 // cmdCheckpoint mostra o cancella i risultati salvati per riprendere un run.

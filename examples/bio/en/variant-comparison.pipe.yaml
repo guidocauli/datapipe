@@ -1,12 +1,10 @@
 # DataPipe — bioinformatics example: comparison of the variants of two samples (VCF) with
 # bcftools and logic gates (shared variants, private to A and to B), annotation with the
 # genes of the GFF3 (Python script with two inputs) and bcftools statistics of all the
-# VCF files of the folder with "For each". micromamba environment "datapipe-bio". Synthetic data.
+# VCF files of the folder with "For each". conda environment of the nodes: environment.yml. Synthetic data.
 datapipe: 1
 name: "Variant comparison"
 vars:
-  - name: env
-    value: "datapipe-bio"
   - name: min_qual
     value: "30"
     min: 0
@@ -40,26 +38,30 @@ nodes:
     type: command
     label: "Filter A"
     pos: [330, 40]
-    program: "micromamba"
-    args: ["run", "-n", "{var:env}", "bcftools", "view", "-i", "QUAL>={var:min_qual} && INFO/DP>={var:min_dp}", "-"]
+    program: "bcftools"
+    conda: "../environment.yml"
+    args: ["view", "-i", "QUAL>={var:min_qual} && INFO/DP>={var:min_dp}", "-"]
   - id: fb
     type: command
     label: "Filter B"
     pos: [330, 204]
-    program: "micromamba"
-    args: ["run", "-n", "{var:env}", "bcftools", "view", "-i", "QUAL>={var:min_qual} && INFO/DP>={var:min_dp}", "-"]
+    program: "bcftools"
+    conda: "../environment.yml"
+    args: ["view", "-i", "QUAL>={var:min_qual} && INFO/DP>={var:min_dp}", "-"]
   - id: qa
     type: command
     label: "Table A"
     pos: [620, 40]
-    program: "micromamba"
-    args: ["run", "-n", "{var:env}", "bcftools", "query", "-f", "%CHROM:%POS:%REF:%ALT\\t%QUAL\\t%INFO/DP\\n", "-"]
+    program: "bcftools"
+    conda: "../environment.yml"
+    args: ["query", "-f", "%CHROM:%POS:%REF:%ALT\\t%QUAL\\t%INFO/DP\\n", "-"]
   - id: qb
     type: command
     label: "Table B"
     pos: [620, 204]
-    program: "micromamba"
-    args: ["run", "-n", "{var:env}", "bcftools", "query", "-f", "%CHROM:%POS:%REF:%ALT\\t%QUAL\\t%INFO/DP\\n", "-"]
+    program: "bcftools"
+    conda: "../environment.yml"
+    args: ["query", "-f", "%CHROM:%POS:%REF:%ALT\\t%QUAL\\t%INFO/DP\\n", "-"]
   - id: shared
     type: logic
     label: "Shared"
@@ -144,8 +146,9 @@ nodes:
     split: "files"
     glob: "{dir}/../data/*.vcf"
     body: "command"
-    program: "micromamba"
-    args: ["run", "-n", "{var:env}", "bcftools", "stats", "{file}"]
+    program: "bcftools"
+    conda: "../environment.yml"
+    args: ["stats", "{file}"]
     input: "none"
     workers: 2
   - id: sn

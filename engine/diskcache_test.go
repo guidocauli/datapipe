@@ -134,7 +134,16 @@ func TestDiskCachePrune(t *testing.T) {
 	if oc == nil || oc.Outputs["x"] != nil || len(oc.Outputs["out"].Data) != 4<<10 {
 		t.Fatalf("%+v", oc)
 	}
-	// Scadenza.
+	// Scadenza (dopo la pulizia in background avviata da Put, che legge ttl).
+	for i := 0; i < 500; i++ {
+		dc.mu.Lock()
+		busy := dc.busy
+		dc.mu.Unlock()
+		if !busy {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	dc.ttl = time.Nanosecond
 	if dc.Get(keys[4]) != nil {
 		t.Fatal("voce scaduta servita")

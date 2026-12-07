@@ -147,6 +147,9 @@ func (r *Runner) resumeKey(n *Node, ins []inPkt) string {
 	if n.Type == TypeCommand || n.Type == TypeScript || n.Type == TypeForEach || (n.Type == TypeInput && n.Source == SourceCommand) {
 		r.argFilesKey(&sb, n)
 	}
+	if n.Conda != "" {
+		fmt.Fprintf(&sb, "|conda=%s", r.condaKey(n))
+	}
 	// file letti dal nodo: dimensione e data
 	for _, f := range r.resumeFiles(n) {
 		if st, err := os.Stat(f); err == nil {

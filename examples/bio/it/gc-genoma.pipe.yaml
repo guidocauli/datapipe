@@ -1,11 +1,9 @@
 # DataPipe — esempio bioinformatico: indice del genoma con samtools faidx (ingresso e
 # uscita su file), contenuto GC a finestre scorrevoli con seqkit e regioni anomale
-# (|z| oltre la soglia) in formato BED. Ambiente micromamba "datapipe-bio". Dati sintetici.
+# (|z| oltre la soglia) in formato BED. Ambiente conda dei nodi: environment.yml. Dati sintetici.
 datapipe: 1
 name: "GC del genoma"
 vars:
-  - name: env
-    value: "datapipe-bio"
   - name: win
     value: "500"
     min: 100
@@ -32,8 +30,9 @@ nodes:
     type: command
     label: "samtools faidx"
     pos: [330, 40]
-    program: "micromamba"
-    args: ["run", "-n", "{var:env}", "samtools", "faidx", "{in}", "--fai-idx", "{out}"]
+    program: "samtools"
+    conda: "../environment.yml"
+    args: ["faidx", "{in}", "--fai-idx", "{out}"]
     input: "file"
     output: "file"
   - id: len
@@ -46,14 +45,16 @@ nodes:
     type: command
     label: "Finestre scorrevoli"
     pos: [330, 204]
-    program: "micromamba"
-    args: ["run", "-n", "{var:env}", "seqkit", "sliding", "-W", "{var:win}", "-s", "{var:step}"]
+    program: "seqkit"
+    conda: "../environment.yml"
+    args: ["sliding", "-W", "{var:win}", "-s", "{var:step}"]
   - id: gcw
     type: command
     label: "GC per finestra"
     pos: [620, 204]
-    program: "micromamba"
-    args: ["run", "-n", "{var:env}", "seqkit", "fx2tab", "-n", "-i", "-g"]
+    program: "seqkit"
+    conda: "../environment.yml"
+    args: ["fx2tab", "-n", "-i", "-g"]
   - id: outl
     type: script
     label: "Regioni anomale (BED)"

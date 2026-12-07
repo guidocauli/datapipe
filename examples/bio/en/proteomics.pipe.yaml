@@ -1,12 +1,10 @@
 # DataPipe — proteomics example: FDR filter of a PSM table (decoys excluded), proteins
 # identified in samples A and B compared with logic gates, quantification with pandas
-# in the micromamba environment (scripts/protein_quant.py) and sequence coverage from
+# in the nodes' conda environment (scripts/protein_quant.py) and sequence coverage from
 # the protein FASTA (tryptic digestion in Python). Synthetic data.
 datapipe: 1
 name: "Proteomics: identification and quantification"
 vars:
-  - name: env
-    value: "datapipe-bio"
   - name: fdr
     value: "0.01"
     min: 0.001
@@ -81,8 +79,9 @@ nodes:
     type: command
     label: "Quantification (pandas)"
     pos: [620, 368]
-    program: "micromamba"
-    args: ["run", "-n", "{var:env}", "python", "{dir}/../scripts/protein_quant.py", "--min-psm", "{var:min_psm}"]
+    program: "python"
+    conda: "../environment.yml"
+    args: ["{dir}/../scripts/protein_quant.py", "--min-psm", "{var:min_psm}"]
     flags: ["full_input"]
   - id: regulated
     type: command

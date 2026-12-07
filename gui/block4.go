@@ -62,6 +62,9 @@ func (a *App) execFields(box *fyne.Container, n *engine.Node) {
 		loc.OnChanged = func(on bool) { n.Local = on; a.onEdit(false) }
 		box.Add(loc)
 	}
+	if execOf(n) == "local" && !(n.Type == engine.TypeForEach && n.Body == "pipeline") && n.Type != engine.TypeInput {
+		a.condaFields(box, n)
+	}
 	switch execOf(n) {
 	case "ssh":
 		box.Add(row(
@@ -75,6 +78,7 @@ func (a *App) execFields(box *fyne.Container, n *engine.Node) {
 		box.Add(row(
 			field(i18n.T("gui.exec.runtime"), choice([]opt{{"", i18n.T("common.automatic")}, {"podman", "podman"}, {"docker", "docker"}}, n.Runtime, func(v string) { n.Runtime = v; a.onEdit(true) }), ""),
 			container.NewVBox(fieldLabel(" "), netw)))
+		a.imagePinFields(box, n)
 	}
 }
 
@@ -82,17 +86,23 @@ func (a *App) execFields(box *fyne.Container, n *engine.Node) {
 
 func stepsFormat(key, label string) exportFormat {
 	return exportFormat{key: key, label: label, dir: true, gen: func(p *engine.Pipeline, v string) (string, error) {
-		files, err := engine.ExportSteps(p, v, key)
+		files, err := engine.ExportFiles(p, v, key)
 		if err != nil {
 			return "", err
 		}
-		main := map[string]string{engine.FormatMake: "Makefile", engine.FormatSnakemake: "Snakefile", engine.FormatDAGMan: "pipeline.dag"}[key]
+		main := map[string]string{engine.FormatMake: "Makefile", engine.FormatSnakemake: "Snakefile", engine.FormatDAGMan: "pipeline.dag",
+			engine.FormatNextflow: "main.nf", engine.FormatCWL: "workflow.cwl"}[key]
 		var names []string
 		for k := range files {
 			names = append(names, k)
 		}
 		sort.Strings(names)
-		return i18n.T("gui.export.files_generated") + strings.Join(names, ", ") + i18n.T("gui.export.preview_of") + main + ":\n\n" + files[main], nil
+		head := i18n.T("gui.export.files_generated") + strings.Join(names, ", ")
+		if key == engine.FormatCWL {
+			// prima il README, con le note sui nodi non tradotti
+			head += "\n\n" + files["README.txt"]
+		}
+		return head + i18n.T("gui.export.preview_of") + main + ":\n\n" + files[main], nil
 	}}
 }
 
@@ -101,7 +111,7 @@ func (a *App) saveStepsTo(f exportFormat) {
 		if err != nil || u == nil {
 			return
 		}
-		files, err := engine.ExportSteps(clone(a.p), a.Version, f.key)
+		files, err := engine.ExportFiles(clone(a.p), a.Version, f.key)
 		if err != nil {
 			dialog.ShowError(err, a.win)
 			return

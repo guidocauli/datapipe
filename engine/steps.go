@@ -18,6 +18,7 @@ const (
 	FormatMake      = "makefile"
 	FormatSnakemake = "snakemake"
 	FormatDAGMan    = "dagman"
+	FormatNextflow  = "nextflow"
 )
 
 // ExportSteps genera i file di un export a passi: percorso relativo -> contenuto.
@@ -29,7 +30,7 @@ func ExportSteps(p *Pipeline, version, format string) (map[string]string, error)
 		return nil, err
 	}
 	switch format {
-	case FormatMake, FormatSnakemake, FormatDAGMan:
+	case FormatMake, FormatSnakemake, FormatDAGMan, FormatNextflow:
 	default:
 		return nil, fmt.Errorf(i18n.T("eng.err.unknown_format"), format)
 	}
@@ -60,6 +61,9 @@ func ExportSteps(p *Pipeline, version, format string) (map[string]string, error)
 		files["Makefile"] = makefile(header, name, ids, parents, Sinks(p), p)
 	case FormatSnakemake:
 		files["Snakefile"] = snakefile(header, name, ids, parents, p)
+	case FormatNextflow:
+		files["main.nf"] = nextflow(header, name, ids, parents, p)
+		files["nextflow.config"] = nextflowConfig(header)
 	case FormatDAGMan:
 		dag, subs := dagman(header, name, ids, parents, p)
 		files["pipeline.dag"] = dag
@@ -90,6 +94,9 @@ func stepScript(p *Pipeline, version string, b nodeBlock, parents []string) stri
 		w("%s=${%s:-%s}\n", bashVar(v.Name), v.Name, shq(v.Value))
 	}
 	w("%s", i18n.T("exp.fail_func"))
+	if n.Conda != "" {
+		w("%s", condaBashFunc)
+	}
 	w("%s", i18n.T("exp.upstream_state"))
 	for _, up := range parents {
 		un := p.NodeByID(up)
@@ -249,6 +256,7 @@ func stepsReadme(header, name, format string) string {
 		FormatMake:      "make -j4",
 		FormatSnakemake: "snakemake --cores 4",
 		FormatDAGMan:    "mkdir -p logs && condor_submit_dag pipeline.dag",
+		FormatNextflow:  "nextflow run main.nf   (-profile slurm | -profile htcondor)",
 	}[format]
 	return fmt.Sprintf(i18n.T("exp.readme"), header, name, run)
 }
@@ -269,4 +277,67 @@ func WriteSteps(files map[string]string, dir string) error {
 		}
 	}
 	return os.MkdirAll(filepath.Join(dir, "logs"), 0o755)
+}
+
+// nextflow genera main.nf (DSL2): un processo per nodo che esegue il suo passo;
+// le dipendenze passano come valori, i dati restano nella cartella di lavoro
+// condivisa (params.work), come per make, Snakemake e DAGMan.
+func nextflow(header, name string, ids []string, parents map[string][]string, p *Pipeline) string {
+	var sb strings.Builder
+	w := func(f string, a ...interface{}) { fmt.Fprintf(&sb, f, a...) }
+	w("// %s\n// Pipeline: %s\n// nextflow run main.nf\n\nnextflow.enable.dsl = 2\n\n", header, name)
+	w("params.work = \"${launchDir}/work-datapipe\"\n\n")
+	for _, id := range ids {
+		n := p.NodeByID(id)
+		w("process %s {\n", nfName(id))
+		w("    tag %s\n", groovyStr(n.Name()))
+		if c := cpusOf(p, id); c > 1 {
+			w("    cpus %d\n", c)
+		}
+		if m := memOf(p, id); m > 0 {
+			w("    memory '%d MB'\n", m)
+		}
+		if n.Local {
+			w("    executor 'local'\n")
+		}
+		w("    input:\n        val ready\n    output:\n        val %s\n", groovyStr(id))
+		w("    script:\n    \"\"\"\n    mkdir -p ${params.work}\n    DATAPIPE_WORK=${params.work} bash ${projectDir}/steps/%s.sh\n    \"\"\"\n}\n\n", id)
+	}
+	w("workflow {\n    start = Channel.value('start')\n")
+	for _, id := range ids {
+		ps := parents[id]
+		switch len(ps) {
+		case 0:
+			w("    %s = %s(start)\n", nfVar(id), nfName(id))
+		case 1:
+			w("    %s = %s(%s)\n", nfVar(id), nfName(id), nfVar(ps[0]))
+		default:
+			var ch []string
+			for _, up := range ps {
+				ch = append(ch, nfVar(up))
+			}
+			w("    %s = %s(%s.mix(%s).collect())\n", nfVar(id), nfName(id), ch[0], strings.Join(ch[1:], ", "))
+		}
+	}
+	w("}\n")
+	return sb.String()
+}
+
+func nextflowConfig(header string) string {
+	return fmt.Sprintf(`// %s
+// Profili / profiles: nextflow run main.nf -profile slurm (o htcondor)
+process.shell = ['/bin/bash', '-u']
+profiles {
+    standard { process.executor = 'local' }
+    slurm    { process.executor = 'slurm' }
+    htcondor { process.executor = 'condor' }
+}
+`, header)
+}
+
+func nfName(id string) string { return "N_" + sanitize(id) }
+func nfVar(id string) string  { return "n_" + sanitize(id) }
+
+func groovyStr(s string) string {
+	return "'" + strings.NewReplacer(`\`, `\\`, "'", `\'`, "$", `\$`).Replace(s) + "'"
 }
