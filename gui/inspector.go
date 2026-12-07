@@ -315,12 +315,15 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 		}), ""))
 	case engine.TypeForEach:
 		a.forEachInspector(box, n)
+	case engine.TypeRepeat:
+		a.repeatInspector(box, n)
 	case engine.TypeSub:
 		a.subInspector(box, n)
 	case engine.TypeOutput:
 		box.Add(field(i18n.T("gui.output.dest"), entry(n.Path, "{dir}/risultato.txt", true, func(s string) { n.Path = s; a.onEdit(true) }),
 			i18n.T("gui.output.dest_help")))
 	}
+	a.retryFields(box, n)
 	if c := a.connectField(n); c != nil {
 		box.Add(c)
 	}
@@ -335,7 +338,7 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 	del.Importance = widget.DangerImportance
 	box.Add(widget.NewSeparator())
 	box.Add(container.NewGridWithColumns(2, tipButton(i18n.T("common.duplicate"), i18n.T("gui.tip.duplicate"), func() { a.duplicateNode(n) }), del))
-	if n.Type == engine.TypeCommand || n.Type == engine.TypeScript || n.Type == engine.TypeForEach || n.Type == engine.TypeSub {
+	if n.Type == engine.TypeCommand || n.Type == engine.TypeScript || n.HasBody() || n.Type == engine.TypeSub {
 		box.Add(tipButton(i18n.T("gui.templates.save_short"), i18n.T("gui.templates.save_title"), func() { a.saveTemplate(n) }))
 	}
 }

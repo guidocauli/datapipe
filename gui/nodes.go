@@ -37,6 +37,7 @@ func paletteTypes() []paletteType {
 		{"logic", i18n.T("node.type.logic"), i18n.T("node.type.logic_desc"), "∩"},
 		{"output", i18n.T("node.type.output"), i18n.T("node.type.output_desc"), "↧"},
 		{"foreach", i18n.T("node.type.foreach"), i18n.T("node.type.foreach_desc"), "∀"},
+		{"repeat", i18n.T("node.type.repeat"), i18n.T("node.type.repeat_desc"), "↻"},
 		{"subpipeline", i18n.T("node.type.sub"), i18n.T("node.type.sub_desc"), "▣"},
 	}
 }
@@ -98,6 +99,9 @@ func defaultNode(typ string) *engine.Node {
 	case "foreach":
 		n.Split, n.Body, n.Program, n.Args = "lines", "command", "echo", []string{"{index}: {item}"}
 		n.Input, n.Output, n.Workers = "none", "stdout", 4
+	case "repeat":
+		n.Body, n.Program, n.Args = "command", "sed", []string{"s/  */ /g"}
+		n.Input, n.Output, n.Test = "stdin", "stdout", engine.TestConverged
 	case "subpipeline":
 		n.Pipeline = ""
 	}
@@ -191,6 +195,8 @@ func baseSummary(n *engine.Node) string {
 			body = n.Pipeline
 		}
 		return what + ": " + body
+	case "repeat":
+		return repeatSummaryShort(n)
 	case "subpipeline":
 		if n.Pipeline == "" {
 			return i18n.T("gui.node.no_pipeline")

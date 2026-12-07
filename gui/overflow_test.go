@@ -153,7 +153,7 @@ func TestNoTextOverflow(t *testing.T) {
 				id := n.ID
 				states = append(states, func() { a.selectNode(id) })
 			}
-			for _, typ := range []string{"foreach", "subpipeline", "merge", "logic"} {
+			for _, typ := range []string{"foreach", "subpipeline", "merge", "logic", "repeat"} {
 				typ := typ
 				states = append(states, func() { a.addNode(typ) })
 			}
@@ -177,6 +177,7 @@ func TestNoTextOverflow(t *testing.T) {
 			for i, d := range []func(){a.exportDialog, a.scheduleDialog, a.historyDialog, a.importDialog, a.findNodeDialog,
 				func() { a.sweepDialog(&a.p.Vars[0]) }, a.check, func() { a.exportDialogFormat("galaxy") }, a.galaxyServersDialog,
 				func() { a.nodeWizard("input") }, func() { w := a.nodeWizard("logic"); w.next() }, func() { w := a.nodeWizard("input"); w.node.Source = "command"; w.next() },
+				func() { w := a.nodeWizard("repeat"); w.node.Test = "command"; w.next() },
 				func() {
 					a.regexTester(regexTest{pattern: "ERROR|error", flavor: flavorRE2, apply: func(string, bool) {}})
 				}, a.profileDialog, a.compareDialog, func() { a.moduleDialog(func(string) {}) }, a.publishDialog, a.gitDialog, a.examplesDialog, a.aboutDialog,

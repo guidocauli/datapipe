@@ -100,6 +100,8 @@ func (a *App) nodeWizard(typ string) *wizardCtl {
 		steps = a.wizOutput(n)
 	case engine.TypeForEach:
 		steps = a.wizForEach(n)
+	case engine.TypeRepeat:
+		steps = a.wizRepeat(n)
 	case engine.TypeSub:
 		steps = a.wizSub(n)
 	default:

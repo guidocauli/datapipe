@@ -90,6 +90,7 @@ const TYPES = {
   logic:     { name: t('node.type.logic'),     ic: '∩',  color: '#7fb2ff',            desc: t('node.type.logic_desc') },
   output:    { name: t('node.type.output'),     ic: '↧',  color: 'var(--t-output)',    desc: t('node.type.output_desc') },
   foreach:   { name: t('node.type.foreach'),   ic: '∀',  color: '#e07bb0',            desc: t('node.type.foreach_desc') },
+  repeat:    { name: t('node.type.repeat'),    ic: '↻',  color: '#f08a7a',            desc: t('node.type.repeat_desc') },
   subpipeline: { name: t('node.type.sub'), ic: '▣', color: '#9fd36a',       desc: t('node.type.sub_desc') },
 };
 
@@ -174,6 +175,10 @@ function inPorts(n) {
     const k = Math.max(2, n.inputs || 2);
     return Array.from({ length: k }, (_, i) => 'in' + (i + 1));
   }
+  if (n.type === 'repeat') {
+    const k = n.body === 'pipeline' ? 1 : Math.max(1, n.inputs || 1);
+    return Array.from({ length: k }, (_, i) => (i === 0 ? 'in' : 'in' + (i + 1)));
+  }
   if (n.type === 'condition' || n.type === 'output' || n.type === 'foreach' || n.type === 'subpipeline') return ['in'];
   return [];
 }
@@ -181,7 +186,7 @@ function inPorts(n) {
 function outPorts(n) {
   switch (n.type) {
     case 'input': case 'merge': case 'logic': return ['out'];
-    case 'command': case 'script': case 'foreach': case 'subpipeline': return ['out', 'err'];
+    case 'command': case 'script': case 'foreach': case 'subpipeline': case 'repeat': return ['out', 'err'];
     case 'condition': return ['true', 'false'];
   }
   return [];
@@ -194,7 +199,7 @@ const refNode = (r) => r.slice(0, r.lastIndexOf('.'));
 const refPort = (r) => r.slice(r.lastIndexOf('.') + 1);
 
 function newId(type) {
-  const pre = { input: 'in', command: 'cmd', script: 'scr', condition: 'cond', merge: 'merge', logic: 'gate', output: 'out', foreach: 'each', subpipeline: 'sub' }[type];
+  const pre = { input: 'in', command: 'cmd', script: 'scr', condition: 'cond', merge: 'merge', logic: 'gate', output: 'out', foreach: 'each', subpipeline: 'sub', repeat: 'rep' }[type];
   let i = 1;
   while (nodeById(pre + i)) i++;
   return pre + i;
@@ -211,6 +216,7 @@ function defaults(type) {
     case 'output': return { path: 'output.txt' };
     case 'foreach': return { split: 'lines', body: 'command', program: 'echo', args: ['{index}: {item}'], input: 'none', output: 'stdout', workers: 4 };
     case 'subpipeline': return { pipeline: '' };
+    case 'repeat': return { body: 'command', program: 'sed', args: ['s/  */ /g'], input: 'stdin', output: 'stdout', test: 'converged' };
   }
   return {};
 }
@@ -404,6 +410,7 @@ function baseSummary(n) {
     case 'foreach': return t('web.node.foreach') + ({ files: t('eng.prov.file') + (n.glob || ''), blocks: t('eng.prov.block') }[n.split] || t('eng.prov.line')) + ': ' +
       (n.body === 'pipeline' ? n.pipeline : n.body === 'script' ? n.lang + t('gui.node.script_suffix') : [n.program, joinArgs(n.args)].join(' '));
     case 'subpipeline': return '▣ ' + (n.pipeline || t('gui.node.no_pipeline'));
+    case 'repeat': return '↻ ' + (n.body === 'pipeline' ? n.pipeline : n.body === 'script' ? n.lang + t('gui.node.script_suffix') : [n.program, joinArgs(n.args)].join(' '));
   }
   return '';
 }
@@ -617,7 +624,7 @@ function execFields(n) {
   const out = [field(t('gui.exec.where'), sel)];
   if (where === 'ssh') out.push(field(t('gui.exec.host'), textInput(n, 'host', { mono: true, placeholder: 'utente@host' }), t('web.exec.ssh_help')));
   if (where === 'container') out.push(field(t('gui.exec.image'), textInput(n, 'container', { mono: true }), t('web.exec.container_help')));
-  if (S.p.settings && S.p.settings.cluster && where !== 'ssh' && ['command', 'script', 'foreach'].includes(n.type)) {
+  if (S.p.settings && S.p.settings.cluster && where !== 'ssh' && ['command', 'script', 'foreach', 'repeat'].includes(n.type)) {
     out.push(el('div', { class: 'f flags' }, boolBox(n, 'local', t('gui.cluster.node_local'), t('gui.cluster.node_local_help', S.p.settings.cluster))));
   }
   return out;
@@ -673,6 +680,60 @@ function ioFields(n) {
         return el('label', { title: t('web.flag.crlf_help') }, cb, el('span', {}, 'CRLF → LF'));
       })()),
   ];
+}
+
+// Nodo Ripeti: corpo, condizione dei giri, limite.
+function repeatFields(n) {
+  const re = () => { renderInspector(); onEdit(n); };
+  const out = [field(t('gui.foreach.body'), selectInput(n, 'body', [['command', t('gui.foreach.body_command')], ['script', 'script'], ['pipeline', t('gui.foreach.body_sub')]],
+    { onChange: () => { pruneEdges(); re(); } }), t('gui.repeat.body_help'))];
+  if (n.body === 'pipeline') out.push(...subFields(n), field(t('gui.sub.output_node'), textInput(n, 'output_node', { mono: true, placeholder: t('gui.sub.output_node_ph') })));
+  else if (n.body === 'script') out.push(field(t('gui.field.language'), selectInput(n, 'lang', LANGS)), field(t('gui.field.code'), codeArea(n, 'code', 10), t('gui.repeat.code_help')),
+    field(t('gui.field.args'), argsInput(n), t('gui.repeat.args_help')));
+  else out.push(field(t('gui.field.program'), textInput(n, 'program', { mono: true, placeholder: 'sed' })), field(t('gui.field.args'), argsInput(n), t('gui.repeat.args_help')));
+  out.push(el('h4', { text: t('gui.repeat.section') }),
+    field(t('gui.repeat.check'), selectInput(n, 'check', [['after', t('gui.repeat.after')], ['before', t('gui.repeat.before')]], { onChange: re }), t('gui.repeat.check_help')),
+    field(t('gui.repeat.test'), selectInput(n, 'test', [['converged', t('gui.repeat.converged')], ['regex', t('gui.cond.regex')], ['lines', t('gui.cond.lines')],
+      ['empty', t('gui.cond.empty')], ['exitcode', t('gui.repeat.exitcode')], ['command', t('gui.cond.command')]], { onChange: re }), t('gui.repeat.test_help')));
+  if (n.test === 'regex' || !n.test) out.push(field(t('gui.cond.expression'), textInput(n, 'pattern', { mono: true, placeholder: 'ERROR|FATAL' }), t('gui.cond.regex_help')));
+  if (n.test === 'exitcode' || n.test === 'lines') {
+    out.push(el('div', { class: 'f inline' },
+      el('div', {}, el('label', { text: t('gui.cond.operator') }), selectInput(n, 'op', [['=', '='], ['!=', '≠'], ['<', '<'], ['<=', '≤'], ['>', '>'], ['>=', '≥']])),
+      el('div', {}, el('label', { text: t('gui.cond.value') }), textInput(n, 'value', { mono: true, placeholder: t('gui.cond.value_ph') }))));
+  }
+  if (n.test === 'command') {
+    out.push(field(t('gui.field.program'), textInput(n, 'test_program', { mono: true, placeholder: 'grep' })),
+      field(t('gui.field.args'), el('input', {
+        type: 'text', value: joinArgs(n.test_args), spellcheck: 'false', style: 'font-family: var(--mono)', placeholder: '-q DONE',
+        oninput: (ev) => { const a = splitArgs(ev.target.value); if (a.length) n.test_args = a; else delete n.test_args; onEdit(n); },
+      }), t('gui.repeat.command_help')));
+  }
+  out.push(el('div', { class: 'f flags' },
+    boolBox(n, 'negate', t('gui.repeat.negate'), t('gui.repeat.negate_help')),
+    boolBox(n, 'max_fail', t('gui.repeat.max_fail'), t('gui.repeat.max_fail_help'))),
+  field(t('gui.repeat.max_iter'), numInput(n, 'max_iter', { min: 1, max: 10000, step: 1, placeholder: '10' }), t('gui.repeat.max_iter_help', 5)));
+  if (n.body !== 'pipeline') {
+    out.push(...ioFields(n), el('div', { class: 'f inline' },
+      el('div', {}, el('label', { text: t('gui.cpu.program_cores'), title: t('gui.cpu.program_cores_help') }), numInput(n, 'cpus', { min: 1, step: 1, placeholder: '1' })),
+      el('div', {}, el('label', { text: t('gui.mem.limit'), title: t('gui.mem.limit_help') }), numInput(n, 'mem_limit', { min: 0, step: 64, placeholder: '0' }))));
+  }
+  return out;
+}
+
+// Tentativi in caso di errore (Comando, Script, Per ogni, Ripeti).
+function retryFields(n) {
+  return [el('h4', { text: t('gui.retry.section') }),
+    el('div', { class: 'f inline' },
+      el('div', {}, el('label', { text: t('gui.retry.retries'), title: t('gui.retry.retries_help', 20) }), numInput(n, 'retries', { min: 0, max: 20, step: 1, placeholder: '0', rerun: false })),
+      el('div', {}, el('label', { text: t('gui.retry.codes'), title: t('gui.retry.codes_help') }), el('input', {
+        type: 'text', value: (n.retry_codes || []).join(', '), placeholder: t('gui.retry.codes_ph'),
+        oninput: (ev) => {
+          const codes = ev.target.value.split(/[\s,]+/).filter(Boolean).map(Number).filter((x) => Number.isInteger(x));
+          if (codes.length) n.retry_codes = codes; else delete n.retry_codes;
+          onEdit(n, false);
+        },
+      })),
+      el('div', {}, el('label', { text: t('gui.retry.factor'), title: t('gui.retry.factor_help') }), numInput(n, 'retry_factor', { min: 0, max: 100, step: 0.5, placeholder: '1', rerun: false })))];
 }
 
 function boolBox(n, key, label, help) {
@@ -837,11 +898,15 @@ function renderInspector() {
       box.append(...subFields(n),
         field(t('gui.sub.output_node'), textInput(n, 'output_node', { mono: true, placeholder: t('gui.sub.output_node_ph') })));
       break;
+    case 'repeat':
+      box.append(...repeatFields(n));
+      break;
     case 'output':
       box.append(field(t('gui.output.dest'), textInput(n, 'path', { mono: true, placeholder: '{dir}/risultato.txt' }),
         t('gui.output.dest_help')));
       break;
   }
+  if (['command', 'script', 'foreach', 'repeat'].includes(n.type)) box.append(...retryFields(n));
   const conn = connectSelect(n);
   if (conn) box.append(conn);
   if (n.type !== 'output') {
