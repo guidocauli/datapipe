@@ -1,0 +1,32 @@
+# DataPipe — Guido Cauli
+#
+# Build: a ogni push su main che tocca il codice (e a mano) compila tutti i
+# pacchetti con release.yml, senza pubblicare nulla: si scaricano dagli
+# artifact della corsa (datapipe-linux-windows, datapipe-manual e, a mano con
+# la spunta "macos", datapipe-macos).
+name: build
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["README.md", "README.it.md", "CHANGELOG.md", "CONTRIBUTING.md", ".github/release-notes/**",
+                   "docs/site/**", ".github/workflows/ci.yml", ".github/workflows/fuzz.yml",
+                   ".github/workflows/pages.yml", ".github/workflows/prepare-release.yml"]
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: "Compila anche macOS"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ""
+      macos: ${{ inputs.macos == true }}
+    secrets: inherit

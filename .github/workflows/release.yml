@@ -15,6 +15,10 @@
 #
 # Note di rilascio: .github/release-notes/<tag>.md se esiste, altrimenti quelle
 # generate da GitHub.
+#
+# Lo richiamano anche build.yml (a ogni push su main, solo artifact) e
+# prepare-release.yml (release in un clic): un tag spinto con GITHUB_TOKEN non
+# avvia altri workflow, quindi prepare-release lo passa qui come input.
 name: release
 on:
   push:
@@ -28,6 +32,14 @@ on:
         description: "Compila anche macOS"
         type: boolean
         default: true
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        default: ""
+      macos:
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -46,8 +58,8 @@ jobs:
       - name: Sorgente
         id: src
         run: |
-          # a mano: se il tag esiste già si compila quello, altrimenti il ramo scelto
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ -n "$TAG" ] &&
+          # con un tag già esistente si compila quello, altrimenti il ramo scelto
+          if [ -n "$TAG" ] &&
              git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
             git fetch -q --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
             git checkout -q "$TAG"
@@ -127,7 +139,8 @@ jobs:
 
   macos:
     needs: linux-windows
-    if: ${{ (github.event_name == 'push' && vars.BUILD_MACOS != 'false') || (github.event_name == 'workflow_dispatch' && inputs.macos) }}
+    # tag spinto: secondo BUILD_MACOS; a mano o richiamato: secondo l'input macos
+    if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && vars.BUILD_MACOS != 'false') || inputs.macos == true }}
     # runner Mac scelto con la variabile di repository MACOS_RUNNER (es. macos-15-intel)
     runs-on: ${{ vars.MACOS_RUNNER || 'macos-latest' }}
     timeout-minutes: 60

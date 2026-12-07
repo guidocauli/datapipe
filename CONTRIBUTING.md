@@ -92,7 +92,7 @@ A failing input is written to `engine/testdata/fuzz/<Fuzzer>/`: fix the bug and 
 
 ## Releases
 
-Releases are made by the maintainer: the version in `main.go`, the release notes in `.github/release-notes/v<version>.md`, the changelog, then a `v<version>` tag, from which `.github/workflows/release.yml` builds and publishes the packages and the PDF manuals.
+Releases are made by the maintainer with the *prepare-release* workflow (Actions → prepare-release → Run workflow): it sets the version in `main.go` and the READMEs, closes *Unreleased* in the changelog, writes the release notes in `.github/release-notes/v<version>.md`, tags `v<version>` and has `.github/workflows/release.yml` build and publish the packages and the PDF manuals. Every push to `main` also builds the packages as artifacts (`.github/workflows/build.yml`), so build problems show up before a release.
 
 ## License
 

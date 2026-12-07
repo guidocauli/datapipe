@@ -231,6 +231,13 @@ go test ./...
 
 Il workflow `release` (`.github/workflows/release.yml`) parte al push di un tag `v*`, anche quando la release si crea dal sito di GitHub. Controlla che il tag corrisponda alla versione in `main.go`, esegue i test e `build.sh` su Ubuntu, crea la release se manca (note da `.github/release-notes/<tag>.md`, altrimenti generate) e allega i pacchetti Linux e Windows, gli installer e l'archivio complessivo. Un secondo job compila l'app macOS e il `.dmg` su un runner Mac; con la variabile di repository `BUILD_MACOS=false` si salta. Da *Actions → release → Run workflow* si avvia a mano per un tag esistente, o senza tag per avere solo gli artifact.
 
+Altri due workflow lo usano:
+
+- **build** (`.github/workflows/build.yml`): a ogni push su `main` che tocca il codice, e a mano, compila tutti i pacchetti senza pubblicare nulla; si scaricano dagli artifact della corsa (`datapipe-linux-windows`, `datapipe-manual` e `datapipe-macos` se avviato a mano con la spunta *macos*).
+- **prepare-release** (`.github/workflows/prepare-release.yml`): release in un clic da *Actions → prepare-release → Run workflow* su `main`. Imposta la nuova versione (campo vuoto = la successiva `anno.mese.N`) in `main.go` e nei README, chiude la sezione *Unreleased* di `CHANGELOG.md` con versione e data, ne ricava `.github/release-notes/v<versione>.md` (se non c'è già, così le note si possono scrivere prima a mano), esegue gofmt e i test, fa commit, tag e push e avvia la compilazione della release. Si ferma se *Unreleased* è vuota o se il tag esiste. La stessa preparazione si esegue in locale con `.github/scripts/prepare_release.py [versione]`.
+
+A mano, senza i workflow:
+
 ```sh
 git tag v2026.12.4 && git push origin v2026.12.4
 ```

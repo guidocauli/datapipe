@@ -1,0 +1,73 @@
+# DataPipe — Guido Cauli
+#
+# Release in un clic (Actions → prepare-release → Run workflow, sul ramo main):
+#   1. .github/scripts/prepare_release.py: nuova versione in main.go e nei
+#      README, sezione Unreleased del CHANGELOG chiusa con versione e data,
+#      note di rilascio .github/release-notes/v<versione>.md (se non ci sono già)
+#   2. gofmt e test del motore, commit "Release <versione>", tag, push
+#   3. release.yml con il tag: pacchetti compilati e allegati alla release
+#
+# Versione vuota = anno.mese.N successiva a quella di main.go. Si ferma se la
+# sezione Unreleased del CHANGELOG è vuota o se il tag esiste già.
+name: prepare-release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versione (es. 2026.12.5); vuoto = la successiva"
+        required: false
+      macos:
+        description: "Compila anche macOS"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.prep.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Versione, CHANGELOG e note
+        id: prep
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          v=$(python3 .github/scripts/prepare_release.py --check "$VERSION")
+          if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then
+            echo "::error::il tag v$v esiste già"
+            exit 1
+          fi
+          python3 .github/scripts/prepare_release.py "$VERSION"
+          git diff --stat
+      - name: Test
+        run: |
+          test -z "$(gofmt -l .)"
+          go test ./engine/ ./i18n/ ./docs/
+      - name: Commit, tag e push
+        env:
+          TAG: ${{ steps.prep.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898583+github-actions[bot]@users.noreply.github.com"
+          git add main.go README.md README.it.md CHANGELOG.md .github/release-notes
+          git commit -q -m "Release ${TAG#v}"
+          git tag -a "$TAG" -m "DataPipe ${TAG#v}"
+          git push origin HEAD:main "refs/tags/$TAG"
+
+  release:
+    needs: prepare
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.prepare.outputs.tag }}
+      macos: ${{ inputs.macos }}
+    secrets: inherit

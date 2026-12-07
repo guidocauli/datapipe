@@ -27,6 +27,7 @@ All notable changes to DataPipe are listed here, newest first. The format follow
 - **Interactive tutorial** (native interface and browser editor): builds, tries, runs and saves a pipeline step by step, with the area to use highlighted; offered on the first start, then Shift+F1.
 - **Recovery** lists every pipeline left unsaved after a crash, warns when the file on disk is newer and can compare the two; the browser editor also keeps a copy of unsaved changes and offers to restore it.
 - **Accessibility**: interface size and high contrast, keyboard navigation of the canvas (Page Down/Up, arrows, + − 0), **Connect to** in the inspector to link nodes without dragging; in the browser editor focusable nodes with screen-reader labels, announced status, focus kept in dialogs, system contrast and reduced-motion preferences.
+- **Build and release workflows**: every push to `main` builds all the packages as downloadable artifacts; *prepare-release* makes a release in one click (version, changelog, notes, tag, packages).
 
 ### Changed
 - DataPipe is now free software under the **GNU Affero General Public License v3.0 or later** (`LICENSE`, also installed by the packages).
