@@ -6,9 +6,9 @@
 
 [![ci](https://github.com/guidocauli/pipenode-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/guidocauli/pipenode-studio/actions/workflows/ci.yml)
 
-PipeNode Studio è un editor grafico di pipeline a nodi per Linux, Windows e macOS. Ogni nodo è un programma installato (binario, script bash o python, qualsiasi interprete) oppure un costrutto: condizione, unione, ciclo "per ogni", sotto-pipeline. L'anteprima dell'output di ogni nodo si aggiorna dal vivo mentre modifichi.
+PipeNode Studio è un editor grafico di pipeline a nodi per Linux, Windows e macOS. Ogni nodo è un programma installato (binario, script bash o python, qualsiasi interprete) oppure un costrutto: condizione, unione, ciclo "per ogni", sotto-pipeline. L'anteprima dell'output di ogni nodo viene aggiornata in tempo reale durante la modifica.
 
-L'interfaccia è disponibile in **italiano** e in **inglese**, con un manuale d'uso incluso nel programma: **?** nella barra degli strumenti o F1 (nell'editor nel browser **?** lo apre in una nuova scheda; da terminale `pipenode manual`). Ogni pulsante ha la sua spiegazione in un tooltip.
+L'interfaccia è disponibile in **italiano** e in **inglese**, con un manuale d'uso incluso nel programma: **?** nella barra degli strumenti o F1 (nell'editor nel browser **?** lo apre in una nuova scheda; da terminale `pipenode manual`). Ogni pulsante è descritto da un tooltip.
 
 > Fino alla versione 2026.12.5 il programma si chiamava **DataPipe**. File, impostazioni, storico dei run, variabili d'ambiente (`DATAPIPE_*`) e ambienti conda di DataPipe continuano a funzionare; i nuovi pacchetti sostituiscono quello vecchio (dettagli nelle [novità](CHANGELOG.md)).
 
@@ -19,16 +19,16 @@ L'interfaccia è disponibile in **italiano** e in **inglese**, con un manuale d'
 | Debian, Ubuntu | `pipenode_2026.12.5-1_amd64.deb` (o `arm64`) | `sudo apt install ./pipenode_2026.12.5-1_amd64.deb` |
 | RHEL, AlmaLinux, Fedora | `pipenode-2026.12.5-1.x86_64.rpm` (o `aarch64`) | `sudo dnf install ./pipenode-2026.12.5-1.x86_64.rpm` |
 | Arch Linux | `pipenode-2026.12.5-1-x86_64.pkg.tar.zst` (o `aarch64`) | `sudo pacman -U pipenode-2026.12.5-1-x86_64.pkg.tar.zst` |
-| Qualsiasi Linux | `pipenode-linux.tar.gz` | estrai e lancia `./install.sh` (per l'utente, in `~/.local`) o `sudo ./install.sh --system` (in `/usr/local`); `--uninstall` lo rimuove |
-| Windows | `pipenode-windows-setup.exe` | eseguilo; a scelta collegamento sul desktop, voce nel PATH e "Apri con" per i file `.yaml`; si disinstalla da Impostazioni → App |
-| macOS | `pipenode-macos.pkg` | eseguilo: installa PipeNode Studio in Applicazioni ed esempi e manuali in `Library/PipeNodeStudio`, per tutti gli utenti o solo per te (`~/Applications`, `~/Library/PipeNodeStudio`); la prima volta clic destro → Apri (non notarizzato) |
-| macOS | `pipenode-macos.dmg` | contiene lo stesso installer, oppure trascina PipeNode Studio in Applicazioni; accanto ci sono la cartella `Examples` e i manuali |
+| Qualsiasi Linux | `pipenode-linux.tar.gz` | estrarre l'archivio ed eseguire `./install.sh` (per l'utente, in `~/.local`) o `sudo ./install.sh --system` (in `/usr/local`); `--uninstall` lo rimuove |
+| Windows | `pipenode-windows-setup.exe` | eseguire l'installer; sono disponibili il collegamento sul desktop, la voce nel PATH e "Apri con" per i file `.yaml`; la disinstallazione si effettua da Impostazioni → App |
+| macOS | `pipenode-macos.pkg` | eseguire l'installer, che installa PipeNode Studio in Applicazioni ed esempi e manuali in `Library/PipeNodeStudio`, per tutti gli utenti o per il solo utente corrente (`~/Applications`, `~/Library/PipeNodeStudio`); al primo avvio selezionare clic destro → Apri (applicazione non notarizzata) |
+| macOS | `pipenode-macos.dmg` | contiene lo stesso installer; in alternativa è possibile trascinare PipeNode Studio in Applicazioni; sono inclusi la cartella `Examples` e i manuali |
 
 Ogni installer aggiunge PipeNode Studio al menu delle applicazioni con la sua icona.
 
-Gli esempi si installano con ogni pacchetto (`/usr/share/doc/pipenode/examples` su Linux, `C:\Program Files\PipeNodeStudio\examples` su Windows con un collegamento nel menu Start, `Library/PipeNodeStudio/examples` e dentro l'app su macOS) e sono anche incorporati nel programma: **File → Apri esempio…** (o `pipenode examples`) li copia in `~/PipeNodeStudio/examples`, dove si eseguono e si salvano le modifiche. Su Linux la voce `.desktop` registra anche i file `.pipe.yaml`, che si aprono in PipeNode Studio con un doppio clic.
+Gli esempi si installano con ogni pacchetto (`/usr/share/doc/pipenode/examples` su Linux, `C:\Program Files\PipeNodeStudio\examples` su Windows con un collegamento nel menu Start, `Library/PipeNodeStudio/examples` e dentro l'app su macOS) e sono anche incorporati nel programma: **File → Apri esempio…** (o `pipenode examples`) li copia in `~/PipeNodeStudio/examples`, dove è possibile eseguirli e salvarne le modifiche. Su Linux la voce `.desktop` registra anche i file `.pipe.yaml`, che si aprono in PipeNode Studio con un doppio clic.
 
-Pacchetti portabili, da usare senza installare: `pipenode-linux.tar.gz`, `pipenode-windows.zip`, `pipenode-macos.zip` (CLI ed editor nel browser) e `pipenode-macos-app.zip` (l'app), con una cartella per architettura. `pipenode-2026.12.5-bin.tar.gz` contiene tutti i pacchetti, `pipenode-2026.12.5-src.tar.gz` i sorgenti.
+Pacchetti portabili, utilizzabili senza installazione: `pipenode-linux.tar.gz`, `pipenode-windows.zip`, `pipenode-macos.zip` (CLI ed editor nel browser) e `pipenode-macos-app.zip` (l'app), con una cartella per architettura. `pipenode-2026.12.5-bin.tar.gz` contiene tutti i pacchetti, `pipenode-2026.12.5-src.tar.gz` i sorgenti.
 
 ## Avvio
 
@@ -39,7 +39,7 @@ pipenode serve file.pipe.yaml              # editor nel browser (anche da remoto
 pipenode examples                          # esempi incorporati; "examples path NOME" li copia in ~/PipeNodeStudio/examples
 ```
 
-Tutte le funzioni dell'interfaccia nativa sono nella barra dei menu (File, Modifica, Visualizza, Pipeline, Esegui, Versioni, Aiuto), con icone e scorciatoie da tastiera; la barra degli strumenti tiene quelle più usate.
+Tutte le funzioni dell'interfaccia nativa sono nella barra dei menu (File, Modifica, Visualizza, Pipeline, Esegui, Versioni, Aiuto), con icone e scorciatoie da tastiera; la barra degli strumenti contiene quelle di uso più frequente.
 
 ## Funzioni
 
@@ -54,7 +54,7 @@ Tutte le funzioni dell'interfaccia nativa sono nella barra dei menu (File, Modif
 - **Esegui fino a qui**: run completo di un nodo e solo dei nodi da cui dipende (`run --until id`).
 
 **Anteprima live**
-- Si rieseguono solo i nodi la cui configurazione o il cui input è cambiato; gli altri escono dalla cache.
+- Si rieseguono solo i nodi la cui configurazione o il cui input è cambiato; per gli altri si utilizzano i risultati in cache.
 - L'input è un campione (1000 righe o 1 MB, regolabili); il *Per ogni* elabora i primi 20 file; timeout di 10 s per nodo.
 - Viste tabella (CSV/TSV) e albero (JSON), log colorati, confronto con l'output precedente o con un riferimento, sweep di una variabile.
 - **Congela output** fissa l'output di un nodo lento o remoto in `.pipenode/frozen/`.
@@ -62,12 +62,12 @@ Tutte le funzioni dell'interfaccia nativa sono nella barra dei menu (File, Modif
 
 **Esecuzione**
 - In locale, via **SSH** o in un **container** (podman/docker).
-- **Core multipli**: ogni nodo prenota i core che usa (`{cpus}`, `PNS_CPUS`), con precedenza al percorso critico. I filtri riga per riga possono dividere l'input e far girare le parti in parallelo; con un comando di ricomposizione (`sort -m {parts}`) funziona anche per i nodi che richiedono l'input completo.
-- **File grandi**: gli output oltre 32 MB vanno su disco; con `--stream` le catene lineari di comandi girano come una pipe di sistema.
-- **Cache persistente**: i risultati dei nodi locali lenti restano tra una sessione e l'altra; una **cache condivisa** su un filesystem comune serve un intero gruppo.
+- **Core multipli**: ogni nodo prenota i core che usa (`{cpus}`, `PNS_CPUS`), con precedenza al percorso critico. I filtri riga per riga possono dividere l'input ed elaborarne le parti in parallelo; con un comando di ricomposizione (`sort -m {parts}`) funziona anche per i nodi che richiedono l'input completo.
+- **File grandi**: gli output oltre 32 MB vengono scritti su disco; con `--stream` le catene lineari di comandi vengono eseguite come una pipe di sistema.
+- **Cache persistente**: i risultati dei nodi locali lenti vengono conservati tra le sessioni; una **cache condivisa** su un filesystem comune è utilizzabile da un intero gruppo.
 - **Ripresa** di un run completo interrotto: i nodi già completati non si rieseguono (`run --resume`).
 - **Profilo del run**: tempo, CPU, picco di memoria e core di ogni nodo, con diagramma di Gantt (`run --profile`); **limite di memoria** per nodo.
-- **Esecuzione su cluster** **Slurm** o **HTCondor**: i nodi Comando, Script e *Per ogni* diventano job, con il loro stato (in coda, in corso, numero del job) nel canvas.
+- **Esecuzione su cluster** **Slurm** o **HTCondor**: i nodi Comando, Script e *Per ogni* vengono sottomessi come job, con il loro stato (in coda, in corso, numero del job) nel canvas.
 - Export come script **bash** autonomo, come cartella di passi per **make**, **Snakemake**, **HTCondor DAGMan** o **Nextflow**, come workflow **CWL v1.2**, o come workflow **Galaxy** (usegalaxy.it o server personalizzati).
 - Pianificazione con timer systemd o cron, osservazione di cartelle, notifiche email.
 
@@ -86,7 +86,7 @@ Tutte le funzioni dell'interfaccia nativa sono nella barra dei menu (File, Modif
 - **Tutorial interattivo** (Maiusc+F1), proposto al primo avvio.
 - **Messaggi d'errore guidati**: la causa probabile di un errore e, quando possibile, la correzione con un clic.
 - Salvataggio automatico con **recupero** di tutte le pipeline non salvate dopo un crash, anche nell'editor nel browser.
-- **Accessibilità**: dimensione dell'interfaccia, alto contrasto, uso del canvas da tastiera, nodi collegati dall'ispettore senza trascinare, etichette per i lettori di schermo nell'editor nel browser.
+- **Accessibilità**: dimensione dell'interfaccia, alto contrasto, uso del canvas da tastiera, collegamento dei nodi dall'ispettore senza trascinamento, etichette per i lettori di schermo nell'editor nel browser.
 
 ## Riga di comando
 
@@ -116,13 +116,13 @@ Le notifiche (`run`, `watch`, `schedule`) si configurano con `--mail-to a@b,c@d`
 
 ## Lingua
 
-PipeNode Studio segue la lingua del sistema: italiano su un sistema italiano, inglese altrimenti. Per sceglierla:
+PipeNode Studio adotta la lingua del sistema: italiano su un sistema in lingua italiana, inglese negli altri casi. La lingua si imposta come segue:
 
 - **GUI**: impostazioni della pipeline → *Lingua* (applicata al prossimo avvio).
 - **Ambiente**: `PNS_LANG=it` o `PNS_LANG=en`, per GUI, CLI ed editor nel browser.
-- **Editor nel browser**: segue la lingua del browser, salvo `PNS_LANG`.
+- **Editor nel browser**: adotta la lingua del browser, salvo diversa impostazione di `PNS_LANG`.
 
-I testi stanno in `i18n/locales/it.json` e `i18n/locales/en.json` come coppie chiave → testo; un test verifica che le due lingue abbiano le stesse chiavi e gli stessi segnaposto.
+I testi si trovano in `i18n/locales/it.json` e `i18n/locales/en.json` come coppie chiave → testo; un test verifica che le due lingue abbiano le stesse chiavi e gli stessi segnaposto.
 
 ## Nodi
 
@@ -139,26 +139,26 @@ I testi stanno in `i18n/locales/it.json` e `i18n/locales/en.json` come coppie ch
 
 Segnaposto: `{in}` `{in2}` (input come file), `{out}` (il programma scrive su file), `{dir}` (cartella della pipeline), `{tmp}`, `{cpus}`, `{var:nome}`; nel *Per ogni* anche `{item}`, `{index}`, `{file}`.
 
-Flag dei nodi: **effetti** (gira solo nel run completo), **non deterministico** (niente cache), **richiede input completo** (anteprima su campione marcata come parziale).
+Flag dei nodi: **effetti** (eseguito solo nel run completo), **non deterministico** (niente cache), **richiede input completo** (anteprima su campione marcata come parziale).
 
 ## Nodi remoti e container
 
-- **SSH**: il nodo gira sull'host indicato, con la configurazione di `~/.ssh` (alias, chiavi, ProxyJump) in BatchMode. Stdin e stdout passano direttamente; se il comando usa `{in}`, `{in2}`…, `{out}` o `{tmp}`, i file vanno in una cartella temporanea sull'host (`/tmp/pipenode-…`, rimossa alla fine) e viaggiano in un archivio tar sulla stessa connessione: sull'host servono solo `sh` e `tar`. Le variabili d'ambiente del nodo e `PNS_CPUS` valgono sull'host. Il comando SSH è configurabile, quindi si può usare un wrapper.
+- **SSH**: il nodo viene eseguito sull'host indicato, con la configurazione di `~/.ssh` (alias, chiavi, ProxyJump) in BatchMode. Stdin e stdout passano direttamente; se il comando usa `{in}`, `{in2}`…, `{out}` o `{tmp}`, i file vengono collocati in una cartella temporanea sull'host (`/tmp/pipenode-…`, rimossa al termine) e trasferiti in un archivio tar sulla stessa connessione: sull'host sono richiesti solo `sh` e `tar`. Le variabili d'ambiente del nodo e `PNS_CPUS` sono valide sull'host. Il comando SSH è configurabile, ed è quindi possibile utilizzare un wrapper.
 - **Container**: `podman` o `docker run --rm -i`, con la cartella della pipeline su `/work` in sola lettura e i file del nodo su `/pd`; senza rete per default.
 
 ## Cache
 
-- I risultati restano in memoria durante la sessione. Quelli dei nodi locali che impiegano almeno 250 ms vanno anche su disco (`~/.cache/pipenode/results` su Linux), con un tetto di 2 GB e una durata di 7 giorni.
-- Un risultato non vale più se cambiano configurazione, input, l'eseguibile del programma o dell'interprete, o un file citato negli argomenti (per esempio `grep -f modelli.txt`).
-- Non vanno mai su disco i nodi remoti o in container, quelli con variabili segrete e quelli non deterministici.
-- GUI: impostazioni della pipeline → *Cache*. CLI: `pipenode run --cache` la usa, `pipenode cache --clear` la svuota. `PNS_NO_DISK_CACHE=1` la disattiva.
+- I risultati vengono conservati in memoria durante la sessione. Quelli dei nodi locali che impiegano almeno 250 ms vengono scritti anche su disco (`~/.cache/pipenode/results` su Linux), con un tetto di 2 GB e una durata di 7 giorni.
+- Un risultato viene invalidato se cambiano configurazione, input, l'eseguibile del programma o dell'interprete, o un file citato negli argomenti (per esempio `grep -f modelli.txt`).
+- Non vengono mai scritti su disco i risultati dei nodi remoti o in container, quelli con variabili segrete e quelli non deterministici.
+- GUI: impostazioni della pipeline → *Cache*. CLI: `pipenode run --cache` la utilizza, `pipenode cache --clear` la svuota. `PNS_NO_DISK_CACHE=1` la disattiva.
 
 ## Storico e provenance
 
 Ogni run completo (dalla GUI, da `run` o da `watch`) crea `.pipenode/runs/<id>/` con:
 
 - la pipeline usata e il suo hash;
-- host, utente, variabili (le segrete restano oscurate);
+- host, utente, variabili (le variabili segrete vengono oscurate);
 - per ogni nodo: stato, durata, comando, versione del programma, hash SHA-256 e output (fino a 16 MB per output), e se il risultato è stato riusato dalla cache.
 
 `pipenode history --verify` ricontrolla gli hash; `--crate` esporta il run come RO-Crate (per WorkflowHub o Zenodo) e `--prov` come W3C PROV-JSON. Dalla GUI, *Storico* riapre i risultati, li confronta con l'anteprima attuale, mostra il profilo, esporta il run o ripristina la pipeline di quel run.
@@ -169,11 +169,11 @@ Una variabile marcata come segreta non viene mai scritta nel file .pipe.yaml. Il
 
 ## Galaxy
 
-`Export → Workflow Galaxy` (anche `pipenode export --format galaxy`) traduce la pipeline in un workflow Galaxy in formato gxformat2 con i tool installati sul server: **usegalaxy.it** di default, o qualunque server personalizzato aggiunto in *Server…* / `pipenode galaxy add URL`. I comandi di testo (`grep`, `sed`, `awk`, `head`, `tail`, `sort`, `uniq`, `wc`, `cut`, `tr`, `tac`) diventano i tool *Text processing*, le condizioni passi condizionali (`when`), le unioni `pick_value`/`tp_cat`, *Per ogni* sui file una collection list e le sotto-pipeline sottoworkflow. Su un server che si amministra, i **wrapper** trasformano ogni altro nodo in un tool Galaxy (XML) da installare. Il workflow si salva (cartella o zip con i dati da caricare, i wrapper e il rapporto) o si importa direttamente nel proprio account con la chiave API (`--push`, *Invia a Galaxy*). Le variabili segrete non vengono mai scritte in un workflow.
+`Export → Workflow Galaxy` (anche `pipenode export --format galaxy`) traduce la pipeline in un workflow Galaxy in formato gxformat2 con i tool installati sul server: **usegalaxy.it** di default, o qualunque server personalizzato aggiunto in *Server…* / `pipenode galaxy add URL`. I comandi di testo (`grep`, `sed`, `awk`, `head`, `tail`, `sort`, `uniq`, `wc`, `cut`, `tr`, `tac`) diventano i tool *Text processing*, le condizioni passi condizionali (`when`), le unioni `pick_value`/`tp_cat`, *Per ogni* sui file una collection list e le sotto-pipeline sottoworkflow. Su un server amministrato in proprio, i **wrapper** trasformano ogni altro nodo in un tool Galaxy (XML) da installare. Il workflow viene salvato (cartella o zip con i dati da caricare, i wrapper e il rapporto) oppure importato direttamente nell'account dell'utente con la chiave API (`--push`, *Invia a Galaxy*). Le variabili segrete non vengono mai scritte in un workflow.
 
 ## Esempi
 
-Nel programma: **File → Apri esempio…** (Ctrl+Maiusc+E, anche nell'editor nel browser) li elenca per gruppo e li copia in `~/PipeNodeStudio/examples` (o `PNS_EXAMPLES`) prima di aprirli: i file già copiati restano, quindi le modifiche non si perdono, salvo con *Ripristina gli originali*. Da riga di comando: `pipenode examples` li elenca, `pipenode examples install [--force]` li copia tutti, `pipenode examples path NOME` li copia e stampa il percorso di uno.
+Nel programma: **File → Apri esempio…** (Ctrl+Maiusc+E, anche nell'editor nel browser) li elenca per gruppo e li copia in `~/PipeNodeStudio/examples` (o `PNS_EXAMPLES`) prima di aprirli: i file già copiati non vengono sovrascritti, pertanto le modifiche vengono conservate, salvo l'uso di *Ripristina gli originali*. Da riga di comando: `pipenode examples` li elenca, `pipenode examples install [--force]` li copia tutti, `pipenode examples path NOME` li copia e stampa il percorso di uno.
 
 Gli stessi esempi sono in `examples/it` (nomi e testi in italiano) e in `examples/en` (in inglese):
 
@@ -190,7 +190,7 @@ I log `auth-esempio.log` e `auth-sample.log` contengono dati sintetici.
 - `verifica-inventario.pipe.yaml`: inventario dei server confrontato con il monitoraggio (porte logiche su un campo CSV, senza distinguere le maiuscole), riepilogo JSON da uno script Python a quattro ingressi.
 - `spazio-dischi.pipe.yaml`: input da un comando (`df -P -k`) con soglia regolabile.
 
-**Esempi bioinformatici** (`examples/bio`), con seqkit, samtools, bcftools e pandas da un ambiente conda (bioconda). PipeNode Studio crea l'ambiente da sé al primo run, da `environment.yml` e dal suo lockfile; serve solo micromamba, mamba o conda:
+**Esempi bioinformatici** (`examples/bio`), con seqkit, samtools, bcftools e pandas da un ambiente conda (bioconda). PipeNode Studio crea automaticamente l'ambiente al primo run, da `environment.yml` e dal relativo lockfile; è sufficiente disporre di micromamba, mamba o conda:
 
 ```sh
 pipenode run examples/bio/it/confronto-varianti.pipe.yaml
@@ -205,11 +205,11 @@ Tutti i dati sono sintetici; `examples/generate.py` rigenera pipeline e dati. Il
 
 ## Manuale d'uso (PDF)
 
-La release contiene il manuale in PDF (`PipeNodeStudio-manuale.pdf`, `PipeNodeStudio-manual.pdf`), presente anche in ogni pacchetto. Per costruirlo: `docs/pdf/build.sh` (pandoc e xelatex; su Debian/Ubuntu `sudo apt install pandoc texlive-xetex texlive-latex-extra texlive-fonts-recommended texlive-lang-italian fonts-dejavu`, su RedHat/Fedora `sudo dnf install pandoc texlive-xetex texlive-collection-latexextra texlive-collection-langitalian dejavu-sans-fonts dejavu-serif-fonts dejavu-sans-mono-fonts`, su Arch `sudo pacman -S pandoc-cli texlive-xetex texlive-latexextra texlive-langitalian ttf-dejavu`); `--shots` rigenera le schermate.
+La release contiene il manuale in PDF (`PipeNodeStudio-manuale.pdf`, `PipeNodeStudio-manual.pdf`), presente anche in ogni pacchetto. Per generarlo: `docs/pdf/build.sh` (pandoc e xelatex; su Debian/Ubuntu `sudo apt install pandoc texlive-xetex texlive-latex-extra texlive-fonts-recommended texlive-lang-italian fonts-dejavu`, su RedHat/Fedora `sudo dnf install pandoc texlive-xetex texlive-collection-latexextra texlive-collection-langitalian dejavu-sans-fonts dejavu-serif-fonts dejavu-sans-mono-fonts`, su Arch `sudo pacman -S pandoc-cli texlive-xetex texlive-latexextra texlive-langitalian ttf-dejavu`); `--shots` rigenera le schermate.
 
 ## Note Linux
 
-Per eseguire i binari bastano le librerie grafiche di sistema (OpenGL, X11 o Wayland), normalmente già presenti in un desktop.
+Per eseguire i binari sono sufficienti le librerie grafiche di sistema (OpenGL, X11 o Wayland), normalmente già presenti in un desktop.
 
 Voce del menu e icona: i pacchetti e `install.sh` installano `it.guidocauli.pns.desktop` e le icone nel tema hicolor. Il binario del pacchetto portabile, avviato senza installarlo, le registra per l'utente in `~/.local/share` al primo avvio (si disattiva con `PNS_NO_DESKTOP_ENTRY=1`).
 
@@ -223,12 +223,12 @@ Facoltativi: `bubblewrap` (sandbox dell'anteprima), `podman` o `docker` (nodi in
 
 ## Note Windows e macOS
 
-- **Windows**: `pipenode.exe` apre la GUI e offre la CLI dalla console; `pipenode-gui.exe` apre solo la finestra. Gli script bash richiedono Git Bash o WSL. Ogni nodo gira in un job object: alla fine del nodo terminano anche i processi figli rimasti attivi.
-- **macOS**: l'app, l'installer `.pkg` e il `.dmg` si compilano su un Mac con la GitHub Action `.github/workflows/release.yml` (`packaging/macos/make-app.sh`, `packaging/macos/distribution.xml`), che li allega a ogni release pubblicata. Il pacchetto `pipenode-macos.zip` compilato su Linux include solo CLI ed editor nel browser. L'app ha una firma ad hoc ma non è notarizzata: al primo avvio usa clic destro → Apri. Avviato dal Finder, PipeNode Studio legge il PATH della shell di login, quindi trova i programmi installati con Homebrew.
+- **Windows**: `pipenode.exe` apre la GUI e offre la CLI dalla console; `pipenode-gui.exe` apre solo la finestra. Gli script bash richiedono Git Bash o WSL. Ogni nodo viene eseguito in un job object: al termine del nodo vengono terminati anche i processi figli ancora attivi.
+- **macOS**: l'app, l'installer `.pkg` e il `.dmg` si compilano su un Mac con la GitHub Action `.github/workflows/release.yml` (`packaging/macos/make-app.sh`, `packaging/macos/distribution.xml`), che li allega a ogni release pubblicata. Il pacchetto `pipenode-macos.zip` compilato su Linux include solo CLI ed editor nel browser. L'app ha una firma ad hoc ma non è notarizzata: al primo avvio occorre selezionare clic destro → Apri. Avviato dal Finder, PipeNode Studio legge il PATH della shell di login, quindi trova i programmi installati con Homebrew.
 
 ## Compilazione
 
-Serve Go 1.26 o successivo. `build.sh` crea anche gli installer se gli strumenti ci sono: `nfpm` per i pacchetti .deb, .rpm e Arch, `makensis` (NSIS) per il setup Windows, `go-winres` per icona e informazioni di versione degli eseguibili Windows, `zig` (`pip install ziglang`) per un binario Linux con GUI che gira con la glibc 2.28 o successiva.
+È richiesto Go 1.26 o successivo. `build.sh` crea anche gli installer se gli strumenti necessari sono disponibili: `nfpm` per i pacchetti .deb, .rpm e Arch, `makensis` (NSIS) per il setup Windows, `go-winres` per icona e informazioni di versione degli eseguibili Windows, `zig` (`pip install ziglang`) per un binario Linux con GUI compatibile con la glibc 2.28 o successiva.
 
 ```sh
 go build -o pipenode .                # con GUI nativa (CGO)
@@ -240,14 +240,14 @@ go test ./...
 
 ### Release su GitHub
 
-Il workflow `release` (`.github/workflows/release.yml`) parte al push di un tag `v*`, anche quando la release si crea dal sito di GitHub. Controlla che il tag corrisponda alla versione in `main.go`, esegue i test e `build.sh` su Ubuntu, crea la release se manca (note da `.github/release-notes/<tag>.md`, altrimenti generate) e allega i pacchetti Linux e Windows, gli installer e l'archivio complessivo. Un secondo job compila l'app macOS e il `.dmg` su un runner Mac; con la variabile di repository `BUILD_MACOS=false` si salta. Da *Actions → release → Run workflow* si avvia a mano per un tag esistente, o senza tag per avere solo gli artifact.
+Il workflow `release` (`.github/workflows/release.yml`) si avvia al push di un tag `v*`, anche quando la release viene creata dal sito di GitHub. Controlla che il tag corrisponda alla versione in `main.go`, esegue i test e `build.sh` su Ubuntu, crea la release se manca (note da `.github/release-notes/<tag>.md`, altrimenti generate) e allega i pacchetti Linux e Windows, gli installer e l'archivio complessivo. Un secondo job compila l'app macOS e il `.dmg` su un runner Mac; con la variabile di repository `BUILD_MACOS=false` viene omesso. Da *Actions → release → Run workflow* il workflow si avvia manualmente per un tag esistente, o senza tag per avere solo gli artifact.
 
-Altri due workflow lo usano:
+Altri due workflow lo utilizzano:
 
-- **build** (`.github/workflows/build.yml`): a ogni push su `main` che tocca il codice, e a mano, compila tutti i pacchetti senza pubblicare nulla; si scaricano dagli artifact della corsa (`pipenode-linux-windows`, `pipenode-manual` e `pipenode-macos` se avviato a mano con la spunta *macos*).
-- **prepare-release** (`.github/workflows/prepare-release.yml`): release in un clic da *Actions → prepare-release → Run workflow* su `main`. Imposta la nuova versione (campo vuoto = la successiva `anno.mese.N`) in `main.go` e nei README, chiude la sezione *Unreleased* di `CHANGELOG.md` con versione e data, ne ricava `.github/release-notes/v<versione>.md` (se non c'è già, così le note si possono scrivere prima a mano), esegue gofmt e i test, fa commit, tag e push e avvia la compilazione della release. Si ferma se *Unreleased* è vuota o se il tag esiste. La stessa preparazione si esegue in locale con `.github/scripts/prepare_release.py [versione]`.
+- **build** (`.github/workflows/build.yml`): a ogni push su `main` che modifica il codice, oppure manualmente, compila tutti i pacchetti senza pubblicarli; i pacchetti sono scaricabili dagli artifact dell'esecuzione (`pipenode-linux-windows`, `pipenode-manual` e `pipenode-macos` se avviato manualmente con l'opzione *macos*).
+- **prepare-release** (`.github/workflows/prepare-release.yml`): preparazione della release da *Actions → prepare-release → Run workflow* su `main`. Imposta la nuova versione (campo vuoto = la successiva `anno.mese.N`) in `main.go` e nei README, chiude la sezione *Unreleased* di `CHANGELOG.md` con versione e data, ne ricava `.github/release-notes/v<versione>.md` (se non già presente, in modo che le note possano essere redatte in anticipo), esegue gofmt e i test, fa commit, tag e push e avvia la compilazione della release. Si ferma se *Unreleased* è vuota o se il tag esiste. La stessa preparazione si esegue in locale con `.github/scripts/prepare_release.py [versione]`.
 
-A mano, senza i workflow:
+Manualmente, senza i workflow:
 
 ```sh
 git tag v2026.12.5 && git push origin v2026.12.5
@@ -255,12 +255,12 @@ git tag v2026.12.5 && git push origin v2026.12.5
 
 ## Limiti noti
 
-- I dati su disco (spool) restano nella cartella temporanea fino alla chiusura di PipeNode Studio.
+- I dati su disco (spool) vengono conservati nella cartella temporanea fino alla chiusura di PipeNode Studio.
 - Il nodo *Per ogni* in modalità righe o blocchi carica il proprio input in memoria.
-- In streaming i nodi intermedi non si possono congelare e lo storico ne registra solo l'esito.
-- Niente cicli nel grafo: per le ripetizioni c'è il nodo *Per ogni*.
+- In streaming i nodi intermedi non possono essere congelati e lo storico ne registra solo l'esito.
+- Il grafo non ammette cicli: per le ripetizioni è disponibile il nodo *Per ogni*.
 - L'editor nel browser copre modifica ed esecuzione, non tutte le funzioni dell'interfaccia nativa (storico, sweep, pianificazione, impostazioni della cache).
 
 ## Licenza
 
-PipeNode Studio — Guido Cauli <guido.cauli@gmail.com> — è software libero, distribuito con la [GNU Affero General Public License v3.0 o successiva](LICENSE) (`AGPL-3.0-or-later`). Si può usare, studiare, modificare e ridistribuire; le versioni modificate, anche quelle offerte agli utenti in rete (per esempio l'editor nel browser), devono rendere disponibile il loro codice sorgente con la stessa licenza.
+PipeNode Studio — Guido Cauli <guido.cauli@gmail.com> — è software libero, distribuito con la [GNU Affero General Public License v3.0 o successiva](LICENSE) (`AGPL-3.0-or-later`). Può essere utilizzato, studiato, modificato e ridistribuito; le versioni modificate, anche quelle offerte agli utenti in rete (per esempio l'editor nel browser), devono rendere disponibile il loro codice sorgente con la stessa licenza.

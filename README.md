@@ -6,7 +6,7 @@
 
 [![ci](https://github.com/guidocauli/pipenode-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/guidocauli/pipenode-studio/actions/workflows/ci.yml)
 
-PipeNode Studio is a graphical editor of node pipelines for Linux, Windows and macOS. Each node is an installed program (a binary, a bash or python script, any interpreter) or a construct: condition, merge, "for each" loop, sub-pipeline. The output preview of every node updates live while you edit.
+PipeNode Studio is a graphical editor of node pipelines for Linux, Windows and macOS. Each node is an installed program (a binary, a bash or python script, any interpreter) or a construct: condition, merge, "for each" loop, sub-pipeline. The output preview of every node is updated in real time during editing.
 
 The interface is available in **English** and **Italian**, with a user manual built into the program: **?** in the toolbar or F1 (in the browser editor, **?** opens it in a new tab; from the terminal, `pipenode manual`). Every button explains itself in a tooltip.
 
@@ -20,13 +20,13 @@ The interface is available in **English** and **Italian**, with a user manual bu
 | RHEL, AlmaLinux, Fedora | `pipenode-2026.12.5-1.x86_64.rpm` (or `aarch64`) | `sudo dnf install ./pipenode-2026.12.5-1.x86_64.rpm` |
 | Arch Linux | `pipenode-2026.12.5-1-x86_64.pkg.tar.zst` (or `aarch64`) | `sudo pacman -U pipenode-2026.12.5-1-x86_64.pkg.tar.zst` |
 | Any Linux | `pipenode-linux.tar.gz` | unpack, then `./install.sh` (for the user, in `~/.local`) or `sudo ./install.sh --system` (in `/usr/local`); `--uninstall` removes it |
-| Windows | `pipenode-windows-setup.exe` | run it; optional desktop shortcut, PATH entry and "Open with" for `.yaml` files; uninstall from Settings → Apps |
-| macOS | `pipenode-macos.pkg` | run it: it installs PipeNode Studio in Applications and examples and manuals in `Library/PipeNodeStudio`, for all users or only for you (`~/Applications`, `~/Library/PipeNodeStudio`); the first time, right click → Open (not notarised) |
+| Windows | `pipenode-windows-setup.exe` | run the installer; a desktop shortcut, the PATH entry and "Open with" for `.yaml` files are optional; uninstallation is performed from Settings → Apps |
+| macOS | `pipenode-macos.pkg` | run the installer, which installs PipeNode Studio in Applications and examples and manuals in `Library/PipeNodeStudio`, for all users or for the current user only (`~/Applications`, `~/Library/PipeNodeStudio`); on first start, select right click → Open (the application is not notarised) |
 | macOS | `pipenode-macos.dmg` | contains the same installer, or drag PipeNode Studio to Applications; the `Examples` folder and the manuals are beside it |
 
 Every installer adds PipeNode Studio to the applications menu with its icon.
 
-The examples are installed with every package (`/usr/share/doc/pipenode/examples` on Linux, `C:\Program Files\PipeNodeStudio\examples` on Windows with a Start menu shortcut, `Library/PipeNodeStudio/examples` and inside the app on macOS) and are also built into the program: **File → Open example…** (or `pipenode examples`) copies them to `~/PipeNodeStudio/examples`, where they run and your changes are saved. On Linux the `.desktop` entry also registers `.pipe.yaml` files, so they open in PipeNode Studio with a double click.
+The examples are installed with every package (`/usr/share/doc/pipenode/examples` on Linux, `C:\Program Files\PipeNodeStudio\examples` on Windows with a Start menu shortcut, `Library/PipeNodeStudio/examples` and inside the app on macOS) and are also built into the program: **File → Open example…** (or `pipenode examples`) copies them to `~/PipeNodeStudio/examples`, where they can be run and their changes saved. On Linux the `.desktop` entry also registers `.pipe.yaml` files, so they open in PipeNode Studio with a double click.
 
 Portable packages, to run without installing: `pipenode-linux.tar.gz`, `pipenode-windows.zip`, `pipenode-macos.zip` (CLI and browser editor) and `pipenode-macos-app.zip` (the app), one folder per architecture. `pipenode-2026.12.5-bin.tar.gz` contains all the packages, `pipenode-2026.12.5-src.tar.gz` the source code.
 
@@ -45,7 +45,7 @@ All the functions of the native interface are in the menu bar (File, Edit, View,
 
 **Building pipelines**
 - Nodes for any program, inline scripts (bash, sh, python, PowerShell, node, perl, ruby or any interpreter), conditions, merges, *For each* (lines, blocks, files) and sub-pipelines.
-- Import of a shell one-liner (`cat log | grep -i error | sort | uniq -c`) as a chain of nodes; 40 built-in node templates plus your own.
+- Import of a shell one-liner (`cat log | grep -i error | sort | uniq -c`) as a chain of nodes; 40 built-in node templates plus user-defined templates.
 - Undo/redo, autosave with recovery after a crash, multiple selection, alignment, copy/paste of node groups between pipelines, node search.
 - Program autocompletion from the PATH, with the resolved path and the version on request.
 - Input from a file, pasted text, the **output of a command** with its options or a **stream** (character device, FIFO), with limits of lines, bytes and seconds.
@@ -169,11 +169,11 @@ A variable marked as secret is never written to the .pipe.yaml file. Its value i
 
 ## Galaxy
 
-`Export → Galaxy workflow` (also `pipenode export --format galaxy`) translates the pipeline into a Galaxy workflow in gxformat2 format using the tools installed on the server: **usegalaxy.it** by default, or any custom server added in *Servers…* / `pipenode galaxy add URL`. Text commands (`grep`, `sed`, `awk`, `head`, `tail`, `sort`, `uniq`, `wc`, `cut`, `tr`, `tac`) become the *Text processing* tools, conditions become conditional steps (`when`), merges become `pick_value`/`tp_cat`, *For each* over files becomes a list collection and sub-pipelines become subworkflows. On a server you administer, **wrappers** turn every other node into a Galaxy tool (XML) to install. The workflow can be saved (folder or zip with data to upload, wrappers and report) or imported directly into your account with the API key (`--push`, *Send to Galaxy*). Secret variables are never written into a workflow.
+`Export → Galaxy workflow` (also `pipenode export --format galaxy`) translates the pipeline into a Galaxy workflow in gxformat2 format using the tools installed on the server: **usegalaxy.it** by default, or any custom server added in *Servers…* / `pipenode galaxy add URL`. Text commands (`grep`, `sed`, `awk`, `head`, `tail`, `sort`, `uniq`, `wc`, `cut`, `tr`, `tac`) become the *Text processing* tools, conditions become conditional steps (`when`), merges become `pick_value`/`tp_cat`, *For each* over files becomes a list collection and sub-pipelines become subworkflows. On a self-administered server, **wrappers** turn every other node into a Galaxy tool (XML) to install. The workflow can be saved (folder or zip with data to upload, wrappers and report) or imported directly into the user account with the API key (`--push`, *Send to Galaxy*). Secret variables are never written into a workflow.
 
 ## Examples
 
-In the program: **File → Open example…** (Ctrl+Shift+E, also in the browser editor) lists them by group and copies them to `~/PipeNodeStudio/examples` (or `PNS_EXAMPLES`) before opening them: files already copied are kept, so your changes stay, unless you tick *Restore the original files*. From the command line: `pipenode examples` lists them, `pipenode examples install [--force]` copies them all, `pipenode examples path NAME` copies them and prints the path of one.
+In the program: **File → Open example…** (Ctrl+Shift+E, also in the browser editor) lists them by group and copies them to `~/PipeNodeStudio/examples` (or `PNS_EXAMPLES`) before opening them: files already copied are not overwritten, so any changes are preserved unless *Restore the original files* is selected. From the command line: `pipenode examples` lists them, `pipenode examples install [--force]` copies them all, `pipenode examples path NAME` copies them and prints the path of one.
 
 The same examples are in `examples/en` (English names and texts) and `examples/it` (Italian):
 
@@ -190,7 +190,7 @@ The logs `auth-sample.log` and `auth-esempio.log` contain synthetic data.
 - `inventory-check.pipe.yaml`: server inventory against the monitoring system (logic gates on a CSV field, case-insensitive), JSON summary from a four-input Python script.
 - `disk-usage.pipe.yaml`: input from a command (`df -P -k`) with an adjustable threshold.
 
-**Bioinformatics examples** (`examples/bio`), with seqkit, samtools, bcftools and pandas from a conda environment (bioconda). PipeNode Studio creates the environment by itself on the first run, from `environment.yml` and its lockfile; it only needs micromamba, mamba or conda:
+**Bioinformatics examples** (`examples/bio`), with seqkit, samtools, bcftools and pandas from a conda environment (bioconda). PipeNode Studio creates the environment automatically on the first run, from `environment.yml` and its lockfile; micromamba, mamba or conda is required:
 
 ```sh
 pipenode run examples/bio/en/variant-comparison.pipe.yaml
@@ -224,7 +224,7 @@ Optional: `bubblewrap` (preview sandbox), `podman` or `docker` (container nodes)
 ## Windows and macOS notes
 
 - **Windows**: `pipenode.exe` opens the GUI and offers the CLI from the console; `pipenode-gui.exe` opens only the window. Bash scripts need Git Bash or WSL. Every node runs in a job object, so child processes still running at the end of the node are terminated too.
-- **macOS**: the app, the `.pkg` installer and the `.dmg` are built on a Mac by the GitHub Action `.github/workflows/release.yml` (`packaging/macos/make-app.sh`, `packaging/macos/distribution.xml`), which attaches them to each published release. The `pipenode-macos.zip` package built on Linux includes only the CLI and the browser editor. The app is signed ad hoc but not notarised: on first start use right click → Open. Started from the Finder, PipeNode Studio reads the PATH of the login shell, so programs installed with Homebrew are found.
+- **macOS**: the app, the `.pkg` installer and the `.dmg` are built on a Mac by the GitHub Action `.github/workflows/release.yml` (`packaging/macos/make-app.sh`, `packaging/macos/distribution.xml`), which attaches them to each published release. The `pipenode-macos.zip` package built on Linux includes only the CLI and the browser editor. The app is signed ad hoc but not notarised: on first start, select right click → Open. Started from the Finder, PipeNode Studio reads the PATH of the login shell, so programs installed with Homebrew are found.
 
 ## Building
 
@@ -240,14 +240,14 @@ go test ./...
 
 ### Releases on GitHub
 
-The `release` workflow (`.github/workflows/release.yml`) runs when a `v*` tag is pushed, also when the release is created on the GitHub site. It checks that the tag matches the version in `main.go`, runs the tests and `build.sh` on Ubuntu, creates the release if missing (notes from `.github/release-notes/<tag>.md`, otherwise generated) and attaches the Linux and Windows packages, the installers and the combined archive. A second job builds the macOS app and `.dmg` on a Mac runner; set the repository variable `BUILD_MACOS=false` to skip it. From *Actions → release → Run workflow* it can be started by hand for an existing tag, or without a tag to get only the artifacts.
+The `release` workflow (`.github/workflows/release.yml`) runs when a `v*` tag is pushed, also when the release is created on the GitHub site. It checks that the tag matches the version in `main.go`, runs the tests and `build.sh` on Ubuntu, creates the release if missing (notes from `.github/release-notes/<tag>.md`, otherwise generated) and attaches the Linux and Windows packages, the installers and the combined archive. A second job builds the macOS app and `.dmg` on a Mac runner; the repository variable `BUILD_MACOS=false` disables it. From *Actions → release → Run workflow* the workflow can be started manually for an existing tag, or without a tag to get only the artifacts.
 
 Two more workflows use it:
 
-- **build** (`.github/workflows/build.yml`): at every push to `main` that touches the code, and by hand, builds all the packages without publishing anything; they are downloadable from the run's artifacts (`pipenode-linux-windows`, `pipenode-manual`, and `pipenode-macos` when started by hand with *macos* ticked).
-- **prepare-release** (`.github/workflows/prepare-release.yml`): release in one click from *Actions → prepare-release → Run workflow* on `main`. It sets the new version (empty field = the next `year.month.N`) in `main.go` and the READMEs, closes the *Unreleased* section of `CHANGELOG.md` with version and date, writes `.github/release-notes/v<version>.md` from it (unless already present, so the notes can be written by hand beforehand), runs gofmt and the tests, commits, tags, pushes and starts the release build. It stops if *Unreleased* is empty or the tag exists. The same preparation runs locally with `.github/scripts/prepare_release.py [version]`.
+- **build** (`.github/workflows/build.yml`): at every push to `main` that modifies the code, or manually, builds all the packages without publishing them; they are downloadable from the run's artifacts (`pipenode-linux-windows`, `pipenode-manual`, and `pipenode-macos` when started manually with the *macos* option).
+- **prepare-release** (`.github/workflows/prepare-release.yml`): release preparation from *Actions → prepare-release → Run workflow* on `main`. It sets the new version (empty field = the next `year.month.N`) in `main.go` and the READMEs, closes the *Unreleased* section of `CHANGELOG.md` with version and date, writes `.github/release-notes/v<version>.md` from it (unless already present, so that the notes can be written in advance), runs gofmt and the tests, commits, tags, pushes and starts the release build. It stops if *Unreleased* is empty or the tag exists. The same preparation runs locally with `.github/scripts/prepare_release.py [version]`.
 
-By hand, without the workflows:
+Manually, without the workflows:
 
 ```sh
 git tag v2026.12.5 && git push origin v2026.12.5
@@ -263,4 +263,4 @@ git tag v2026.12.5 && git push origin v2026.12.5
 
 ## License
 
-PipeNode Studio — Guido Cauli <guido.cauli@gmail.com> — is free software, distributed under the [GNU Affero General Public License v3.0 or later](LICENSE) (`AGPL-3.0-or-later`). You can use, study, modify and redistribute it; modified versions, including those offered to users over a network (for example the browser editor), must make their source code available under the same license.
+PipeNode Studio — Guido Cauli <guido.cauli@gmail.com> — is free software, distributed under the [GNU Affero General Public License v3.0 or later](LICENSE) (`AGPL-3.0-or-later`). It may be used, studied, modified and redistributed; modified versions, including those offered to users over a network (for example the browser editor), must make their source code available under the same license.

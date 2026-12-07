@@ -2,9 +2,9 @@
 
 ## Introduction
 
-PipeNode Studio builds **pipelines**: chains of programs that pass text or files to each other, drawn as nodes connected by edges. Each node is a program installed on your system (grep, sed, awk, jq, python, Rscript, samtools…), an inline script, or a construct: condition, merge, "for each" loop, sub-pipeline.
+PipeNode Studio builds **pipelines**: chains of programs that pass text or files to each other, drawn as nodes connected by edges. Each node is a program installed on the system (grep, sed, awk, jq, python, Rscript, samtools…), an inline script, or a construct: condition, merge, "for each" loop, sub-pipeline.
 
-While you edit, PipeNode Studio runs the pipeline on a **sample** of the input and shows the output of every node. When the result is right, a **full run** processes the whole input and writes the files.
+During editing, PipeNode Studio runs the pipeline on a **sample** of the input and shows the output of every node. When the result is right, a **full run** processes the whole input and writes the files.
 
 A pipeline is saved as a readable `.pipe.yaml` file, which can be versioned with git, run from the command line, scheduled, or exported as a bash script or as steps for make, Snakemake and HTCondor DAGMan.
 
@@ -25,15 +25,15 @@ The pipeline is an acyclic graph: nodes run in dependency order, independent one
 - **Debian and Ubuntu**: `sudo apt install ./pipenode_<version>_amd64.deb`.
 - **RHEL, AlmaLinux, Fedora**: `sudo dnf install ./pipenode-<version>.x86_64.rpm`.
 - **Arch Linux**: `sudo pacman -U pipenode-<version>-x86_64.pkg.tar.zst`.
-- **Other Linux distributions**: unpack `pipenode-linux.tar.gz` and run `./install.sh` (for your user) or `sudo ./install.sh --system` (for everybody). `./install.sh --uninstall` removes it.
-- **Windows**: run `pipenode-windows-setup.exe`. You can choose a desktop shortcut, the PATH entry for the command line and "Open with" for `.yaml` files. PipeNode Studio is uninstalled from Settings → Apps.
+- **Other Linux distributions**: unpack `pipenode-linux.tar.gz` and run `./install.sh` (for the current user) or `sudo ./install.sh --system` (for everybody). `./install.sh --uninstall` removes it.
+- **Windows**: run `pipenode-windows-setup.exe`. The installer offers a desktop shortcut, the PATH entry for the command line and "Open with" for `.yaml` files. PipeNode Studio is uninstalled from Settings → Apps.
 - **macOS**: run `pipenode-macos.pkg`, which installs the app in Applications and examples and manuals in `Library/PipeNodeStudio`, or open `pipenode-macos.dmg` and drag PipeNode Studio to Applications. The first time, right click → Open, because the app is not notarised.
 
 From the terminal the command is `pipenode`; on Linux there is also the `pns` shortcut.
 
 Up to version 2026.12.5 the program was called **DataPipe**. The new packages replace the old one, and everything DataPipe wrote still applies: files with `datapipe:` (they become `pipenode:` when saved again), the history in `.datapipe/runs`, the `DATAPIPE_*` variables, modules, templates, conda environments, secrets in the keyring and the interface settings.
 
-After installing, PipeNode Studio is in the applications menu, with its icon. On Linux the binary of the portable package, started without installing it, also registers the menu entry and the icon for the user on first start (in `~/.local/share`); the entry follows the program if it is moved and gives way to the package's one if the package is installed. `PNS_NO_DESKTOP_ENTRY=1` turns this off. On Linux, `.pipe.yaml` files open in PipeNode Studio with a double click. The programs used by the nodes (grep, python…) are those installed on the system: PipeNode Studio does not include them.
+After installing, PipeNode Studio is in the applications menu, with its icon. On Linux the binary of the portable package, started without installing it, also registers the menu entry and the icon for the user on first start (in `~/.local/share`); the entry follows the program if it is moved and gives way to the entry of the package if the package is installed. `PNS_NO_DESKTOP_ENTRY=1` turns this off. On Linux, `.pipe.yaml` files open in PipeNode Studio with a double click. The programs used by the nodes (grep, python…) are those installed on the system: PipeNode Studio does not include them.
 
 ### System libraries on Linux
 
@@ -49,9 +49,9 @@ Building PipeNode Studio from source needs Go, gcc and the development libraries
 
 ## First steps
 
-The quickest way to learn is the **interactive tutorial**: PipeNode Studio offers it on the first start, and it opens later from the manual (**Interactive tutorial** button), with Shift+F1 or, in the browser editor, with the mortarboard button. In a new pipeline it guides you to build, try, run and save a small pipeline; each step completes by itself when you do what it asks, and the area of the interface to use has an amber frame.
+The recommended starting point is the **interactive tutorial**: PipeNode Studio offers it on the first start, and it opens later from the manual (**Interactive tutorial** button), with Shift+F1 or, in the browser editor, with the mortarboard button. In a new pipeline it guides the user through building, testing, running and saving a small pipeline; each step is completed automatically once the requested operation has been performed, and the relevant area of the interface is highlighted by an amber frame.
 
-1. Open an example: **File → Open example…** (Ctrl+Shift+E) and choose *Failed login attempts*. PipeNode Studio copies it to your examples folder (`~/PipeNodeStudio/examples`) and opens it from there, already authorized: you can run it, change it and save it.
+1. Open an example: **File → Open example…** (Ctrl+Shift+E) and choose *Failed login attempts*. PipeNode Studio copies it to the user's examples folder (`~/PipeNodeStudio/examples`) and opens it from there, already authorised, so that it can be run, modified and saved.
 2. A pipeline opened with **File → Open…** instead first shows the programs that it launches and asks whether to trust it: **Authorise and run** runs it.
 3. Click a node: the **Preview** at the bottom shows its output, the **inspector** on the right its settings.
 4. Change something, for example the `threshold` variable on the left: the previews update by themselves (the **Live** box in the toolbar must be checked).
@@ -60,7 +60,7 @@ The quickest way to learn is the **interactive tutorial**: PipeNode Studio offer
 
 To build a new pipeline: **New**, then add nodes from the **Nodes** palette on the left and connect them by dragging from an output port (right side of a node) to an input port (left side of another node).
 
-A quick way to start: **Import** turns a shell command with pipes, such as `cat auth.log | grep -i failed | sort | uniq -c`, into a chain of nodes.
+As an alternative starting point, **Import** turns a shell command with pipes, such as `cat auth.log | grep -i failed | sort | uniq -c`, into a chain of nodes.
 
 Unsaved changes are copied automatically every 20 seconds (every 5 seconds in the browser editor, in the browser's storage). If PipeNode Studio closes without saving, because of a crash or a shutdown, at the next start the **Recovery** window lists the pipelines to reopen, with the date of the copy; **Recover and compare** reopens one and compares it with the file on disk, useful if the file was changed afterwards. A recovered pipeline must be authorised again before running it.
 
@@ -79,7 +79,7 @@ Unsaved changes are copied automatically every 20 seconds (every 5 seconds in th
 - **Toolbar**: icons for New, Open, Save, Save as, undo/redo, **Live**, **Full run** (▶), **Stop**, Import, Check, Export, Schedule, History and this manual (?). Hover over an icon to see the name of the command and what it does.
 - **Left panel**: the node palette, the node **templates** (ready-made commands, searchable) and the pipeline **variables**.
 - **Canvas**: the nodes and their connections. Drag the background to move the view, use the mouse wheel to zoom and the icons at the bottom right to zoom and fit the view.
-- **Inspector** (right): the settings of the selected node; with no node selected, the settings of the pipeline. The **i** icons next to the fields explain them when you hover over them.
+- **Inspector** (right): the settings of the selected node; with no node selected, the settings of the pipeline. The **i** icons next to the fields show a description when the pointer is placed over them.
 - **Preview** (bottom): the output of the selected node, with the tabs Output, Text, Errors, Compare and Details.
 
 The status line at the top right reports the result of the last run; the core meter shows how many processor cores are in use.
@@ -153,7 +153,7 @@ With **⚙** a variable becomes a **typed parameter**: type (*string*, *integer*
 
 ## Live preview and full run
 
-The **live preview** runs every time you change something, if **Live** is checked:
+The **live preview** runs after every change, if **Live** is checked:
 
 - the input is a sample: the first 1000 lines or 1 MB, adjustable in the pipeline settings;
 - only the nodes whose configuration or input changed are run again; the others come from the cache;
@@ -225,7 +225,7 @@ A **Sub-pipeline** node runs another `.pipe.yaml` file or a module of the librar
 
 PipeNode Studio runs independent nodes at the same time and assigns the cores of the machine:
 
-- **Program cores**: how many cores a program uses on its own (`sort --parallel`, `samtools -@`). The scheduler reserves them, and the value is available as `{cpus}` and in the `PNS_CPUS` variable.
+- **Program cores**: the number of cores used by the program itself (`sort --parallel`, `samtools -@`). The scheduler reserves them, and the value is available as `{cpus}` and in the `PNS_CPUS` variable.
 - **Split the input**: a line-by-line filter (grep, sed, awk, `jq -c`) can split its input at line boundaries and run the parts in parallel; the results are joined in order. Inputs under 256 KB are not split.
 - **Recombination**: for nodes that need the full input, a command recombines the parts: `sort -m {parts}` for `sort`, `awk '{s+=$1} END {print s}'` for `wc -l`.
 - **Maximum cores** (pipeline settings) limits the cores used by the pipeline; from the command line `--jobs N`.
@@ -254,7 +254,7 @@ A node is resumed only if configuration, variables used and upstream nodes are t
 
 ### Memory limit
 
-**Memory limit (MB)**, in Command, Script and For each nodes, stops the node with the error *memory limit exceeded* when its processes (with their children) go beyond the threshold, before they slow down or freeze the machine. On Linux and macOS PipeNode Studio checks the memory of the node's process group; on Windows the limit is the one of the job object (allocations beyond the threshold fail).
+**Memory limit (MB)**, in Command, Script and For each nodes, stops the node with the error *memory limit exceeded* when its processes (with their children) go beyond the threshold, before they slow down or freeze the machine. On Linux and macOS PipeNode Studio checks the memory of the node's process group; on Windows the limit is that of the job object (allocations beyond the threshold fail).
 
 The limit is also passed to the exports: `resources: mem_mb` in Snakemake and `request_memory` in HTCondor DAGMan, together with the program cores (`threads`, `request_cpus`).
 
@@ -344,12 +344,12 @@ The parameters of a module are its variables (chapter *Placeholders and variable
 
 ### Version and publishing
 
-In the pipeline inspector, section **Module and versions**, you set the **version** (semver `major.minor.patch`: major for incompatible changes of parameters or outputs, minor for additions, patch for fixes) and the **description**.
+In the pipeline inspector, section **Module and versions**, the **version** is set (semver `major.minor.patch`: major for incompatible changes of parameters or outputs, minor for additions, patch for fixes) and the **description**.
 
 **Publish as module** copies the saved pipeline into the library as a new version: `<library>/<name>/<version>/module.pipe.yaml`, together with the local files it uses (conda environments with their lockfiles, input files, scripts referenced as `{dir}/…`, sub-pipelines). A published version is never modified again: a fix is a new version, so whoever uses 1.2.0 always gets the same result. From the command line:
 
 ```
-pipenode module publish qc.pipe.yaml                  # next version (patch) or the pipeline's own
+pipenode module publish qc.pipe.yaml                  # next version (patch) or the version of the pipeline
 pipenode module publish qc.pipe.yaml --bump minor --lib /shared/pipenode-modules
 pipenode module list
 pipenode module show qc@^1
@@ -424,11 +424,11 @@ For a slow or remote node, **Freeze output** saves its current output in `.pipen
 
 Secret variables are not written to the exported files: the script asks for them in the environment. For nodes with a conda environment the exported scripts use the `dp_env_run` function, which creates the environment from the lockfile (or the `.yml`) with micromamba, mamba or conda where the script runs; the `.yml` file and the lockfile must be reachable at the same paths. In the browser editor the folder formats are downloaded as a zip.
 
-**Schedule** generates a systemd service and timer (hourly, daily, weekly or an OnCalendar expression) and the equivalent crontab line. **Install** writes the units to `~/.config/systemd/user`. You can add an address for e-mail notifications, also only on errors, and a folder to watch: the pipeline then runs on every new file.
+**Schedule** generates a systemd service and timer (hourly, daily, weekly or an OnCalendar expression) and the equivalent crontab line. **Install** writes the units to `~/.config/systemd/user`. An address for e-mail notifications (optionally only on errors) and a folder to watch can also be specified: the pipeline then runs on every new file.
 
 ## Export to Galaxy
 
-**Export → Galaxy workflow (gxformat2)** translates the pipeline into a [Galaxy](https://galaxyproject.org) workflow that uses the tools installed on the server. The default server is **usegalaxy.it**; **Servers…** adds custom servers (your institute's Galaxy, a local instance) and stores the API key of each one in the system keyring. PipeNode Studio reads the list of tools installed on the chosen server (kept in cache for one day; **Reload tools** reads it again) and uses only tools that are present.
+**Export → Galaxy workflow (gxformat2)** translates the pipeline into a [Galaxy](https://galaxyproject.org) workflow that uses the tools installed on the server. The default server is **usegalaxy.it**; **Servers…** adds custom servers (an institutional Galaxy server, a local instance) and stores the API key of each one in the system keyring. PipeNode Studio reads the list of tools installed on the chosen server (kept in cache for one day; **Reload tools** reads it again) and uses only tools that are present.
 
 How the nodes are translated:
 
@@ -444,9 +444,9 @@ How the nodes are translated:
 
 Variables get their current values; **secret variables are never written** into a workflow. SSH and container nodes, `{dir}` and `{tmp}`, the `.err` port and nested conditions cannot be exported. The report lists, node by node, the translation and any approximation (for example `sort` emulated with `gawk` in the C locale).
 
-**Wrappers** (custom servers): a node without an equivalent tool becomes a Galaxy tool written for it (`tools/pipenode_….xml`, with the script and the accepted exit codes), plus `tools/pipenode_tool_conf.xml` to add to `tool_config_file` in `galaxy.yml`. On a server you administer this makes every pipeline exportable, including conditions on the exit code. On public servers such as usegalaxy.it you cannot install tools: leave the option off.
+**Wrappers** (custom servers): a node without an equivalent tool becomes a Galaxy tool written for it (`tools/pipenode_….xml`, with the script and the accepted exit codes), plus `tools/pipenode_tool_conf.xml` to add to `tool_config_file` in `galaxy.yml`. On a self-administered server this makes every pipeline exportable, including conditions on the exit code. On public servers such as usegalaxy.it tools cannot be installed, and the option must remain disabled.
 
-**Save…** writes a folder with the workflow (`.gxwf.yml`), the data to upload, the wrappers and `REPORT.txt`. The workflow can be imported from *Workflows → Import* in Galaxy. **Send to Galaxy** imports it directly into your account through the API: the key is in *User → Preferences → Manage API Key*.
+**Save…** writes a folder with the workflow (`.gxwf.yml`), the data to upload, the wrappers and `REPORT.txt`. The workflow can be imported from *Workflows → Import* in Galaxy. **Send to Galaxy** imports it directly into the user account through the API: the key is in *User → Preferences → Manage API Key*.
 
 From the command line:
 
@@ -461,13 +461,13 @@ pipenode galaxy servers | add URL [name] | remove URL | key URL | tools URL
 
 Every full run is recorded in `.pipenode/runs/<id>/`: the pipeline used, host, user, variables (secret ones masked) and, for each node, status, duration, command, program version, SHA-256 hash and output (up to 16 MB).
 
-**History** lists the runs. For each run you can see the saved outputs, **Verify** the hashes, **Compare** an output with the current preview, **Restore** the pipeline of that run, see the **Profile** with times and resources of the nodes, and export the run as **RO-Crate** or **PROV** (see *Reproducibility*). Recording can be turned off in the pipeline settings.
+**History** lists the runs. For each run it is possible to view the saved outputs, **Verify** the hashes, **Compare** an output with the current preview, **Restore** the pipeline of that run, view the **Profile** with times and resources of the nodes, and export the run as **RO-Crate** or **PROV** (see *Reproducibility*). Recording can be turned off in the pipeline settings.
 
 ## Secret variables and security
 
 ### Trusting a pipeline
 
-A pipeline is executable code. When you open a file, PipeNode Studio lists the programs it launches and runs nothing until you authorise it.
+A pipeline is executable code. When a file is opened, PipeNode Studio lists the programs it launches and runs nothing until the pipeline is authorised.
 
 ### Secret variables
 
@@ -656,7 +656,7 @@ vars:
 | `subpipeline` | `pipeline` (path of the file or `module:name@constraint`), `output_node`, `set_vars` |
 | `output` | `path` |
 
-For long arguments or arguments with quotes the YAML list form is handy (`args: ["-F", "\t", "$3 > 10"]`); script code is written as a `|` block.
+For long arguments or arguments with quotes the YAML list form is preferable (`args: ["-F", "\t", "$3 > 10"]`); script code is written as a `|` block.
 
 ### Edges and ports
 
@@ -676,7 +676,7 @@ A node with `input: none` receives no data on stdin, but it can still have input
 
 The examples are built into the program and installed with every package, in two versions with the same structure: `it` (names and texts in Italian) and `en` (in English). The results are the same in both languages.
 
-**File → Open example…** (also in the browser editor) shows them grouped as *Basic*, *Advanced* and *Bioinformatics*, with a description of each. When opened, the examples are copied, with their data and scripts, to the user's `~/PipeNodeStudio/examples` folder (or the one set by `PNS_EXAMPLES`), and the pipeline opens from there: it runs, changes and saves without touching the installed files. Files already copied are not overwritten, so your changes stay; **Restore the original files** brings them back to the program's version.
+**File → Open example…** (also in the browser editor) shows them grouped as *Basic*, *Advanced* and *Bioinformatics*, with a description of each. When opened, the examples are copied, with their data and scripts, to the user's `~/PipeNodeStudio/examples` folder (or the one set by `PNS_EXAMPLES`), and the pipeline opens from there: it can be run, modified and saved without altering the installed files. Files already copied are not overwritten, so any changes are preserved; **Restore the original files** brings them back to the program's version.
 
 | System | Installed examples |
 | --- | --- |
@@ -713,7 +713,7 @@ The `max_5xx` and `top` variables have a slider: moving them shows at once how t
 
 - *to block*: three-input exclusion, that is the IPs with failures that are neither already blocked nor trusted;
 - *already blocked*: intersection with the blocklist;
-- *trusted with failures*: intersection with the allowlist, to check by hand.
+- *trusted with failures*: intersection with the allowlist, to be verified manually.
 
 If there are IPs to block, an `awk` node writes the `nft` rules to `results/ban-rules.nft`; the report joins the three sections.
 
@@ -740,7 +740,7 @@ PipeNode Studio contains no bioinformatics tools: it uses the installed ones. Th
 ### Preparing the environment
 
 1. Install micromamba (Linux and macOS): `"${SHELL}" <(curl -L micro.mamba.pm/install.sh)`. On Arch it is also in the AUR (`micromamba-bin`); on Windows there is the PowerShell installer described in the mamba documentation. mamba or conda work too.
-2. Nothing else is needed: on the first run PipeNode Studio creates the environment of the examples by itself from `examples/bio/environment.yml`, with python 3.12, pandas, numpy, seqkit, samtools and bcftools. The lockfile `environment.linux-64.lock` is included, so on Linux x86-64 the environment has exactly the versions the examples were tested with.
+2. Nothing else is needed: on the first run PipeNode Studio creates the environment of the examples automatically from `examples/bio/environment.yml`, with python 3.12, pandas, numpy, seqkit, samtools and bcftools. The lockfile `environment.linux-64.lock` is included, so on Linux x86-64 the environment has exactly the versions the examples were tested with.
 
 The environment file:
 
@@ -762,7 +762,7 @@ dependencies:
 
 There is no need to activate the environment before starting PipeNode Studio. Every node that uses a tool of the environment has program `seqkit`, `samtools`, `bcftools` or `python` and **Conda environment** `../environment.yml`. To try other versions of the tools, write a second `.yml` file and change the node field; **Update lockfile** brings the environment to the latest versions.
 
-Equivalent alternatives: a node with program `micromamba` and arguments `run -n environment tool…` for an environment created by hand, or the direct path of the executable in the environment. To isolate a tool completely there is the **container** execution, for example with a BioContainers image (`quay.io/biocontainers/samtools:<version>`), to be pinned by digest.
+Equivalent alternatives: a node with program `micromamba` and arguments `run -n environment tool…` for an environment created manually, or the direct path of the executable in the environment. To isolate a tool completely there is the **container** execution, for example with a BioContainers image (`quay.io/biocontainers/samtools:<version>`), to be pinned by digest.
 
 Useful tips:
 
@@ -782,7 +782,7 @@ Useful tips:
 4. a Condition with a **command** test (`awk -v m={var:min_kept} 'NR == 1 { exit !($2 < m) }'`) compares the share with the threshold and chooses between a warning and a confirmation;
 5. `seqkit fx2tab -n -i -l -g` gives the GC and length of every read, and another script makes the histogram.
 
-The report (`results/fastq-qc-report.txt`) joins the verdict, the statistics and the GC distribution. With the `min_len` and `min_qual` sliders you see at once how many reads are lost.
+The report (`results/fastq-qc-report.txt`) joins the verdict, the statistics and the GC distribution. The `min_len` and `min_qual` sliders show immediately the number of discarded reads.
 
 ### Variant comparison
 
@@ -812,11 +812,11 @@ The report (`results/fastq-qc-report.txt`) joins the verdict, the statistics and
 3. quantification with pandas in the environment (`scripts/protein_quant.py`): intensities summed per protein and sample and log2 of the B/A ratio; an `awk` keeps the proteins that change more than twofold;
 4. sequence coverage: a script reads the FASTA on stdin and the PSMs as `{in2}`, maps the peptides onto the sequences and counts the theoretical tryptic peptides.
 
-### Going further
+### Further developments
 
 - **Real data**: replace the files in `data/` or use `-i` for the first Input; for compressed FASTQ files a `seqkit` node reads the `.gz` files directly.
 - **Clusters**: with **Queue manager** (chapter *Cluster execution*) the nodes become Slurm or HTCondor jobs without leaving PipeNode Studio. The environment is created on the PipeNode Studio machine and the jobs use it from the same path: point `PNS_CONDA_DIR` to a folder on the shared filesystem. Alternatively, the **Snakemake**, **HTCondor DAGMan**, **Nextflow** or **CWL** export produces one step per node that creates the environment from the lockfile where it runs.
-- **Galaxy**: on usegalaxy.it it is better to use the server's own seqkit, samtools and bcftools tools directly; on a server you administer the nodes become wrapper tools.
+- **Galaxy**: on usegalaxy.it it is preferable to use the seqkit, samtools and bcftools tools of the server directly; on a self-administered server the nodes become wrapper tools.
 - **Reproducibility**: lockfile under version control, `pipenode lock` when updating the tools, and the RO-Crate export of the run to attach to a publication or deposit on WorkflowHub or Zenodo.
 
 ## Keyboard shortcuts
@@ -855,7 +855,7 @@ The interface follows the language of the system: Italian on an Italian system, 
 
 - **"program not found"**: the program is not in the PATH. Give its full path, or check with **Check**.
 - **A node is "partial"**: it needs the full input; the preview works on a sample. The full run gives the real result.
-- **grep fails when nothing matches**: add 1 to the accepted codes (`0, 1`); the **Accept code 1** button in the preview does it for you.
+- **grep fails when nothing matches**: add 1 to the accepted codes (`0, 1`); the **Accept code 1** button in the preview applies the correction automatically.
 - **Nothing runs after opening a file**: the pipeline is not authorised yet; check **Live**.
 - **An SSH node fails with code 255**: the connection failed. Try `ssh -o BatchMode=yes host true` in a terminal; key authentication is required.
 - **The output is cut**: in the preview only the first part of large outputs is kept; the full run keeps everything.
