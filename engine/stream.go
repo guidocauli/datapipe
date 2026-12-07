@@ -26,6 +26,10 @@ func (r *Runner) streamable(n *Node) bool {
 	if n.Host != "" || n.Container != "" || n.Frozen || n.CRLFToLF || n.NumInputs() != 1 {
 		return false
 	}
+	// un nodo con tentativi si riesegue da solo: non può stare in una pipe
+	if n.Retries > 0 {
+		return false
+	}
 	if n.Input == "file" || n.Input == "none" || n.Output == "file" {
 		return false
 	}

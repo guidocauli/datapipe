@@ -637,3 +637,15 @@ func TestRepeatGalaxy(t *testing.T) {
 		t.Fatalf("converged senza wrapper accettato: %v", err)
 	}
 }
+
+func TestRetryNotStreamed(t *testing.T) {
+	dir := t.TempDir()
+	c := &Node{ID: "c", Type: TypeScript, Lang: "sh", Retries: 2,
+		Code: "n=$(cat count 2>/dev/null || echo 0); echo $((n+1)) > count; [ $n -ge 1 ] || exit 3; cat\n"}
+	p := &Pipeline{Dir: dir, Nodes: []*Node{textIn("a", "x\n"), cmd("b", "cat"), c, cmd("d", "cat")},
+		Edges: []Edge{{"a.out", "b.in"}, {"b.out", "c.in"}, {"c.out", "d.in"}}}
+	outs := run(t, p, Options{Mode: ModeFull, Stream: true})
+	if oc := outs["d"]; data(oc, "out") != "x\n" || outs["c"].Result.Attempt != 2 {
+		t.Fatalf("%q, tentativo %d: %s", data(oc, "out"), outs["c"].Result.Attempt, outs["c"].Result.Message)
+	}
+}
