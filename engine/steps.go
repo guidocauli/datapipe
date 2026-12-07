@@ -170,6 +170,9 @@ func snakefile(header, name string, ids []string, parents map[string][]string, p
 		if c := cpusOf(p, id); c > 1 {
 			w("    threads: %d\n", c)
 		}
+		if m := memOf(p, id); m > 0 {
+			w("    resources:\n        mem_mb=%d\n", m)
+		}
 		w("    shell:\n        %q\n\n", "bash steps/"+id+".sh")
 	}
 	return sb.String()
@@ -184,6 +187,22 @@ func ruleName(id string) string {
 		r = "n_all"
 	}
 	return r
+}
+
+// memOf è il limite di memoria del nodo in MB (0 = nessuno).
+func memOf(p *Pipeline, id string) int {
+	if n := p.NodeByID(id); n != nil && n.MemLimit > 0 {
+		return n.MemLimit
+	}
+	return 0
+}
+
+// condorMemory è la memoria richiesta a HTCondor: il limite del nodo o 1 GB.
+func condorMemory(p *Pipeline, id string) string {
+	if m := memOf(p, id); m > 0 {
+		return fmt.Sprintf("%dMB", m)
+	}
+	return "1GB"
 }
 
 func cpusOf(p *Pipeline, id string) int {
@@ -211,10 +230,10 @@ should_transfer_files   = NO
 output                  = logs/%s.out
 error                   = logs/%s.err
 log                     = logs/pipeline.log
-request_cpus            = 1
-request_memory          = 1GB
+request_cpus            = %d
+request_memory          = %s
 queue
-`, header, id, id, id)
+`, header, id, id, id, cpusOf(p, id), condorMemory(p, id))
 	}
 	w("\n")
 	for _, id := range ids {

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"sync"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -79,3 +80,51 @@ func afterWait(cmd *exec.Cmd) {
 }
 
 func signaledPipe(ps *os.ProcessState) bool { return false }
+
+// Su Windows il limite di memoria è quello del job object del processo.
+const memPollInterval = time.Second
+
+const memSampling = false
+
+func groupRSS(pid int) int64 { return 0 }
+func selfRSS() int64         { return 0 }
+func procHWM(pid int) int64  { return 0 }
+
+func killGroup(cmd *exec.Cmd) {
+	if cmd.Process != nil {
+		cmd.Process.Kill()
+	}
+}
+
+func setJobMemory(cmd *exec.Cmd, limit int64) {
+	jobsMu.Lock()
+	job, ok := jobs[cmd]
+	jobsMu.Unlock()
+	if !ok {
+		return
+	}
+	info := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
+	info.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | windows.JOB_OBJECT_LIMIT_JOB_MEMORY
+	info.JobMemoryLimit = uintptr(limit)
+	windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
+		uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info)))
+}
+
+// jobPeakMemory è il picco di memoria del job (da chiamare prima di afterWait).
+func jobPeakMemory(cmd *exec.Cmd) int64 {
+	jobsMu.Lock()
+	job, ok := jobs[cmd]
+	jobsMu.Unlock()
+	if !ok {
+		return 0
+	}
+	info := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
+	var ret uint32
+	if err := windows.QueryInformationJobObject(job, int32(windows.JobObjectExtendedLimitInformation),
+		uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info)), &ret); err != nil {
+		return 0
+	}
+	return int64(info.PeakJobMemoryUsed)
+}
+
+func maxRSS(ps *os.ProcessState) int64 { return 0 }

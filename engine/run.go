@@ -77,6 +77,14 @@ type Result struct {
 	Sample   bool            `json:"sample,omitempty"`
 	Partial  bool            `json:"partial,omitempty"`
 	Active   map[string]bool `json:"active,omitempty"`
+	Resumed  bool            `json:"resumed,omitempty"` // ripreso da un run interrotto
+
+	// Profilo: inizio rispetto al run (ms), tempo di CPU dei processi (ms),
+	// picco di memoria residente (byte) e core concessi.
+	Start  float64 `json:"start_ms,omitempty"`
+	CPU    float64 `json:"cpu_ms,omitempty"`
+	MaxRSS int64   `json:"max_rss,omitempty"`
+	Cores  int     `json:"cores,omitempty"`
 }
 
 // Outcome è il risultato interno completo di un nodo.
@@ -94,7 +102,11 @@ type Options struct {
 	Parallel   int      // core usabili (0 = impostazione della pipeline o tutti)
 	Pool       *CPUPool // pool condiviso tra più esecuzioni (sweep, GUI); nil = nuovo
 	Stream     bool     // run completo: le catene lineari di comandi girano come una pipe
-	depth      int      // annidamento delle sotto-pipeline
+	// Checkpoint: nel run completo i risultati dei nodi riusciti si salvano qui;
+	// con Resume i nodi già completati in un run interrotto non si rieseguono.
+	Checkpoint *Checkpoint
+	Resume     bool
+	depth      int // annidamento delle sotto-pipeline
 }
 
 type Runner struct {
@@ -116,6 +128,14 @@ type Runner struct {
 	mu       sync.Mutex
 	outcomes map[string]*Outcome
 	done     map[string]chan struct{}
+
+	t0       time.Time // inizio del run (profilo)
+	rssMu    sync.Mutex
+	rss      int64
+	rssAt    time.Time
+	stats    sync.Map // id nodo -> *nodeStats
+	rkeys    sync.Map // id nodo -> chiave di ripresa
+	ckptKeep sync.Map // chiavi del checkpoint usate o scritte in questo run
 }
 
 // Run esegue la pipeline. cb riceve ogni risultato appena pronto (anche "running").
@@ -152,7 +172,7 @@ func Run(ctx context.Context, p *Pipeline, opt Options, cb func(Result)) (map[st
 		cb = func(Result) {}
 	}
 	r := &Runner{p: p, opt: opt, order: order, vars: map[string]string{},
-		outcomes: map[string]*Outcome{}, done: map[string]chan struct{}{}}
+		outcomes: map[string]*Outcome{}, done: map[string]chan struct{}{}, t0: time.Now()}
 	for _, v := range p.Vars {
 		r.vars[v.Name] = v.Value
 		if v.Secret {
@@ -201,6 +221,9 @@ func Run(ctx context.Context, p *Pipeline, opt Options, cb func(Result)) (map[st
 				oc = r.chainOutcome(n, head)
 			} else {
 				oc = r.runNode(ctx, n, send)
+				if k, ok := r.rkeys.Load(n.ID); ok && r.chains[n.ID] == nil && ctx.Err() == nil {
+					r.saveCheckpoint(n, k.(string), oc)
+				}
 			}
 			r.mu.Lock()
 			r.outcomes[n.ID] = oc
@@ -212,6 +235,7 @@ func Run(ctx context.Context, p *Pipeline, opt Options, cb func(Result)) (map[st
 	if ctx.Err() != nil {
 		return r.outcomes, ctx.Err()
 	}
+	r.finishCheckpoint()
 	return r.outcomes, nil
 }
 
@@ -282,6 +306,10 @@ func (r *Runner) runNode(ctx context.Context, n *Node, send func(Result)) *Outco
 		base.Status = StCancelled
 		return &Outcome{Result: base}
 	}
+	rkey := ""
+	if r.opt.Checkpoint != nil {
+		rkey = r.resumeKey(n, ins)
+	}
 
 	// Stato degli ingressi: saltato, bloccato o pronto.
 	var active []inPkt
@@ -337,6 +365,12 @@ func (r *Runner) runNode(ctx context.Context, n *Node, send func(Result)) *Outco
 			oc.FailedAt = n.Name()
 		}
 		return oc
+	}
+
+	if rkey != "" {
+		if oc := r.tryResume(n, rkey, ins); oc != nil {
+			return oc
+		}
 	}
 
 	if n.HasEffects() && !(r.opt.Mode == ModeFull && r.opt.RunEffects) {
@@ -414,6 +448,7 @@ func (r *Runner) runNode(ctx context.Context, n *Node, send func(Result)) *Outco
 	oc.Result.Node = n.ID
 	oc.Result.Mode = r.opt.Mode
 	oc.Result.Duration = float64(time.Since(t0).Microseconds()) / 1000
+	r.profile(n, &oc.Result, t0)
 	oc.Result.Sample = oc.Result.Sample || sample
 	if sample && n.HasFlag(FlagFullInput) {
 		oc.Result.Partial = true
@@ -861,10 +896,9 @@ func (r *Runner) runProcMax(ctx context.Context, n *Node, argv []string, stdin *
 	setProcGroup(cmd)
 	cmd.WaitDelay = 2 * time.Second
 	var err error
-	if err = cmd.Start(); err == nil {
-		afterStart(cmd)
-		err = cmd.Wait()
-		afterWait(cmd)
+	var w *procWatch
+	if w, err = r.startProc(n, cmd); err == nil {
+		err = w.wait()
 	}
 	pr := procResult{stderr: se.buf.Bytes(), outTrunc: so.trunc}
 	if cmd.ProcessState != nil {
@@ -874,7 +908,7 @@ func (r *Runner) runProcMax(ctx context.Context, n *Node, argv []string, stdin *
 		pr.timedOut = true
 	}
 	var ee *exec.ExitError
-	if err != nil && !errors.As(err, &ee) {
+	if err != nil && (!errors.As(err, &ee) || errors.Is(err, ErrMemLimit)) {
 		pr.err = err
 	}
 	out, perr := so.packet(pr.code, false)

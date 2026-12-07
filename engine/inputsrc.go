@@ -177,10 +177,9 @@ func (r *Runner) execInputCommand(ctx context.Context, n *Node) *Outcome {
 	cmd.Stdout, cmd.Stderr = lw, se
 	setProcGroup(cmd)
 	cmd.WaitDelay = 2 * time.Second
-	if err = cmd.Start(); err == nil {
-		afterStart(cmd)
-		err = cmd.Wait()
-		afterWait(cmd)
+	var w *procWatch
+	if w, err = r.startProc(n, cmd); err == nil {
+		err = w.wait()
 	}
 	tmu.Lock()
 	tOut := timedOut
@@ -205,7 +204,7 @@ func (r *Runner) execInputCommand(ctx context.Context, n *Node) *Outcome {
 			code = cmd.ProcessState.ExitCode()
 		}
 		var ee *exec.ExitError
-		if err != nil && !errors.As(err, &ee) {
+		if err != nil && (!errors.As(err, &ee) || errors.Is(err, ErrMemLimit)) {
 			oc = fail(err.Error())
 		} else if !n.okCode(code) {
 			oc = fail(fmt.Sprintf(i18n.T("eng.msg.exit_code"), code))

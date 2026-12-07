@@ -46,6 +46,8 @@ const ICONS = {
   add: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z',
   zoom_in: 'M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zm2.5-4h-2v2H9v-2H7V9h2V7h1v2h2v1z',
   zoom_out: 'M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zM7 9h5v1H7z',
+  resume: 'M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z',
+  profile: 'M4 22H2V2h2v20zM22 7H6v3h16V7zm-6 7H6v3h10v-3z',
   fit: 'M17 4h3c1.1 0 2 .9 2 2v2h-2V6h-3V4zM4 8V6h3V4H4c-1.1 0-2 .9-2 2v2h2zm16 8v2h-3v2h3c1.1 0 2-.9 2-2v-2h-2zM7 18H4v-2H2v2c0 1.1.9 2 2 2h3v-2zM18 8H6v8h12V8z',
 };
 
@@ -612,7 +614,8 @@ function coreFields(n) {
   sel.value = String(n.parallel || 0);
   const out = [el('div', { class: 'f inline' },
     el('div', {}, el('label', { text: t('gui.cpu.program_cores') }), numInput(n, 'cpus', { min: 1, step: 1, placeholder: '1' })),
-    el('div', {}, el('label', { text: t('gui.cpu.split') }), sel))];
+    el('div', {}, el('label', { text: t('gui.cpu.split') }), sel)),
+    field(t('gui.mem.limit'), numInput(n, 'mem_limit', { min: 0, step: 64, placeholder: '0' }), t('gui.mem.limit_help'))];
   if (n.parallel && n.parallel !== 1) out.push(field(t('gui.cpu.reduce'), textInput(n, 'reduce', { mono: true, placeholder: t('web.cpu.reduce_help') })));
   return out;
 }
@@ -702,6 +705,11 @@ function renderInspector() {
         const cb = el('input', { type: 'checkbox', onchange: (ev) => { S.p.settings.stream = ev.target.checked || undefined; markDirty(); } });
         cb.checked = !!S.p.settings.stream;
         return el('div', { class: 'f flags' }, el('label', { title: t('web.stream.help') }, cb, el('span', {}, t('gui.stream.short'))));
+      })(),
+      (() => {
+        const cb = el('input', { type: 'checkbox', onchange: (ev) => { S.p.settings.no_checkpoint = !ev.target.checked || undefined; markDirty(); } });
+        cb.checked = !S.p.settings.no_checkpoint;
+        return el('div', { class: 'f flags' }, el('label', { title: t('gui.resume.setting_help') }, cb, el('span', {}, t('gui.resume.setting'))));
       })(),
       el('div', { class: 'help', style: 'color:var(--faint);font-size:12px;margin-top:14px' },
         t('gui.inspector.hint')));
@@ -961,7 +969,7 @@ async function runUntil(n) {
   runPipeline('full', n.id);
 }
 
-async function runPipeline(mode, until) {
+async function runPipeline(mode, until, resume) {
   if (S.ctrl) S.ctrl.abort();
   const ctrl = new AbortController();
   S.ctrl = ctrl;
@@ -974,7 +982,7 @@ async function runPipeline(mode, until) {
     const res = await api('/api/run', {
       method: 'POST', signal: ctrl.signal,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pipeline: payload(), mode, until: until || '' }),
+      body: JSON.stringify({ pipeline: payload(), mode, until: until || '', path: S.path || '', resume: !!resume }),
     });
     const reader = res.body.getReader();
     const dec = new TextDecoder();
@@ -1000,6 +1008,7 @@ async function runPipeline(mode, until) {
         if (S.ctrl !== ctrl) return;
         if (msg.done) {
           S.stale.clear();
+          if (mode === 'full') $('#btn-resume').hidden = !msg.can_resume;
           if (msg.error) setStatus(msg.error, 'bad');
           else {
             const hits = msg.cache_hits ? t('gui.status.run_cached', msg.cache_hits) : '';
@@ -1042,6 +1051,67 @@ async function fullRun() {
   }
   clearTimeout(S.runTimer);
   runPipeline('full');
+}
+
+// Riprende il run completo interrotto (checkpoint del file della pipeline).
+async function resumeRun() {
+  if (!S.path) return;
+  const info = await (await api('/api/checkpoint?path=' + encodeURIComponent(S.path))).json();
+  if (!info.nodes) { $('#btn-resume').hidden = true; return; }
+  const go = await confirmModal(t('gui.toolbar.resume'), [el('p', { text: t('gui.resume.confirm', info.nodes, info.last) })], t('gui.resume.do'));
+  if (!go) return;
+  clearTimeout(S.runTimer);
+  runPipeline('full', '', true);
+}
+
+async function checkResume() {
+  const b = $('#btn-resume');
+  if (!S.path) { b.hidden = true; return; }
+  try {
+    const info = await (await api('/api/checkpoint?path=' + encodeURIComponent(S.path))).json();
+    b.hidden = !info.nodes;
+  } catch (e) { b.hidden = true; }
+}
+
+function fmtMs(ms) {
+  if (ms < 1000) return Math.round(ms) + 'ms';
+  if (ms < 60000) return (ms / 1000).toFixed(1) + 's';
+  const s = Math.floor(ms / 1000);
+  return s < 3600 ? Math.floor(s / 60) + 'm' + String(s % 60).padStart(2, '0') + 's' : Math.floor(s / 3600) + 'h' + String(Math.floor(s / 60) % 60).padStart(2, '0') + 'm';
+}
+
+// Profilo dell'ultimo run: diagramma di Gantt con tempi, CPU, memoria e core.
+function profileDialog() {
+  const rows = S.p.nodes.map((n) => ({ n, r: S.results[n.id] }))
+    .filter((x) => x.r && ['ok', 'error', 'cancelled'].includes(x.r.status))
+    .sort((a, b) => (a.r.start_ms || 0) - (b.r.start_ms || 0));
+  if (!rows.length) { alertModal(t('gui.profile.title'), t('gui.profile.empty')); return; }
+  let end = 0, cpu = 0, peak = 0;
+  for (const { r } of rows) {
+    end = Math.max(end, (r.start_ms || 0) + (r.ms || 0));
+    cpu += r.cpu_ms || 0;
+    peak = Math.max(peak, r.max_rss || 0);
+  }
+  end = end || 1;
+  const table = el('table', { class: 'profile' },
+    el('tr', {}, [t('eng.prof.node'), t('eng.prof.timeline'), t('eng.prof.time'), 'CPU', 'RSS', t('eng.prof.cores')].map((h) => el('th', { text: h }))),
+    rows.map(({ n, r }) => {
+      const a = (r.start_ms || 0) / end * 100, w = Math.max((r.ms || 0) / end * 100, 0.6);
+      const cls = r.status === 'error' ? 'bad' : r.status === 'cancelled' ? 'off' : (r.cached || r.resumed) ? 'dim' : '';
+      const dur = r.resumed ? t('gui.profile.resumed') : r.cached ? t('gui.profile.cached') : fmtMs(r.ms || 0);
+      return el('tr', {},
+        el('td', {}, el('a', { href: '#', text: n.label || n.id, onclick: (ev) => { ev.preventDefault(); $('#modal-root').textContent = ''; select({ kind: 'node', id: n.id }); } })),
+        el('td', { class: 'gantt' }, el('div', { class: 'track' }, el('div', { class: 'bar ' + cls, style: `left:${Math.min(a, 99.4)}%;width:${w}%` }))),
+        el('td', { class: 'num', text: dur }),
+        el('td', { class: 'num', text: r.cpu_ms ? fmtMs(r.cpu_ms) : '' }),
+        el('td', { class: 'num', text: r.max_rss ? fmtSize(r.max_rss) : '' }),
+        el('td', { class: 'num', text: r.cores ? String(r.cores) : '' }));
+    }));
+  modal(t('gui.profile.title'), [
+    el('p', { text: t('gui.profile.summary', fmtMs(end), fmtMs(cpu), (cpu / end).toFixed(1), peak ? fmtSize(peak) : '—') }),
+    el('div', { class: 'profile-wrap' }, table),
+    el('p', { class: 'muted', text: t('gui.profile.note') }),
+  ], [{ text: t('common.close'), primary: true, value: () => null }]);
 }
 
 // ---------------------------------------------------------------- modifiche al grafo
@@ -1299,6 +1369,7 @@ function loadPipeline(p, path) {
   S.path = path || '';
   S.dirty = false;
   S.results = {};
+  checkResume();
   S.argsText = {};
   S.sel = null;
   updateTitle();
@@ -1340,6 +1411,7 @@ async function savePipeline(as) {
     const dirChanged = res.dir !== S.p.dir;
     S.path = res.path;
     S.p.dir = res.dir;
+    checkResume();
     S.dirty = false;
     updateTitle();
     renderInspector();
@@ -1500,6 +1572,8 @@ function setupUI() {
   $('#btn-save').onclick = () => savePipeline(false);
   $('#btn-saveas').onclick = () => savePipeline(true);
   $('#btn-run').onclick = fullRun;
+  $('#btn-resume').onclick = resumeRun;
+  $('#btn-profile').onclick = profileDialog;
   $('#btn-export').onclick = exportDialog;
   $('#btn-manual').onclick = () => window.open('/manual?lang=' + I18N.lang, '_blank', 'noopener');
   $('#btn-check').onclick = checkPipeline;

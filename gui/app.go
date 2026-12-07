@@ -53,6 +53,7 @@ type App struct {
 
 	p       *engine.Pipeline
 	path    string
+	resume  bool // il prossimo run completo riprende quello interrotto
 	dirty   bool
 	trusted bool
 	cwd     string
@@ -82,9 +83,9 @@ type App struct {
 	runWhat   string
 	nodeStart map[string]time.Time
 
-	undoBtn, redoBtn, stopBtn, errBtn *ttwidget.Button
-	manualWin                         fyne.Window
-	toolbar, toolRight                *fyne.Container
+	undoBtn, redoBtn, stopBtn, errBtn, resumeBtn *ttwidget.Button
+	manualWin                                    fyne.Window
+	toolbar, toolRight                           *fyne.Container
 
 	graph     *GraphView
 	inspector *container.Scroll
@@ -190,6 +191,9 @@ func (a *App) build() {
 	runBtn.Importance = widget.HighImportance
 	a.stopBtn = iconButton(theme.MediaStopIcon(), "gui.toolbar.stop", "gui.tip.stop", a.stopRun)
 	a.stopBtn.Disable()
+	a.resumeBtn = iconButton(iconResume, "gui.toolbar.resume", "gui.tip.resume", a.resumeRun)
+	a.resumeBtn.Hide()
+	profBtn := iconButton(iconProfile, "gui.toolbar.profile", "gui.tip.profile", a.profileDialog)
 	a.undoBtn = iconButton(theme.ContentUndoIcon(), "", "gui.tip.undo", a.doUndo)
 	a.redoBtn = iconButton(theme.ContentRedoIcon(), "", "gui.tip.redo", a.doRedo)
 	a.undoBtn.Disable()
@@ -207,7 +211,7 @@ func (a *App) build() {
 			iconButton(iconSaveAs, "gui.toolbar.save_as", "gui.tip.save_as", func() { a.save(true) }),
 			a.undoBtn, a.redoBtn,
 			widget.NewSeparator(),
-			a.live, runBtn, a.stopBtn,
+			a.live, runBtn, a.resumeBtn, a.stopBtn, profBtn,
 			widget.NewSeparator(),
 			iconButton(iconTerminal, "gui.toolbar.import", "gui.tip.import", a.importDialog),
 			iconButton(iconCheck, "gui.toolbar.check", "gui.tip.check", a.check),
@@ -307,6 +311,7 @@ func (a *App) load(p *engine.Pipeline, path string) {
 	}
 	a.p = p
 	a.path = path
+	defer a.updateResumeButton()
 	a.dirty = false
 	a.results = map[string]engine.Result{}
 	a.outcomes = map[string]*engine.Outcome{}
@@ -669,6 +674,9 @@ func (a *App) runWith(mode, until string) {
 			a.cancel = nil
 			a.runStart = time.Time{}
 			a.stopBtn.Disable()
+			if mode == engine.ModeFull {
+				a.updateResumeButton()
+			}
 			a.stale = map[string]bool{}
 			defer a.updateErrorButton()
 			if ctx.Err() == nil && outs != nil && until != "" {

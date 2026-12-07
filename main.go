@@ -80,6 +80,8 @@ func main() {
 		err = cmdSchedule(args)
 	case "cache":
 		err = cmdCache(args)
+	case "checkpoint":
+		err = cmdCheckpoint(args)
 	case "manual":
 		err = cmdManual(args)
 	case "galaxy":
@@ -193,6 +195,9 @@ func cmdRun(args []string) (int, error) {
 	result := fs.Bool("result", false, i18n.T("cli.flag.result"))
 	resultNode := fs.String("result-node", "", i18n.T("cli.flag.result_node"))
 	until := fs.String("until", "", i18n.T("cli.flag.until"))
+	resume := fs.Bool("resume", false, i18n.T("cli.flag.resume"))
+	noCkpt := fs.Bool("no-checkpoint", false, i18n.T("cli.flag.no_checkpoint"))
+	profile := fs.Bool("profile", false, i18n.T("cli.flag.profile"))
 	var sets setFlags
 	fs.Var(&sets, "set", i18n.T("cli.flag.set"))
 	fs.Usage = usage
@@ -203,6 +208,9 @@ func cmdRun(args []string) (int, error) {
 	p, err := loadArg(pos)
 	if err != nil {
 		return 2, err
+	}
+	if *resume && *noCkpt {
+		return 2, errors.New(i18n.T("cli.err.resume_no_ckpt"))
 	}
 	for _, s := range sets {
 		k, v, ok := strings.Cut(s, "=")
@@ -249,6 +257,22 @@ func cmdRun(args []string) (int, error) {
 			return 1, err
 		}
 	}
+	// Checkpoint: nel run completo i nodi riusciti si salvano per la ripresa.
+	if mode == engine.ModeFull && !*noCkpt && (p.Settings == nil || !p.Settings.NoCheckpoint) {
+		if opt.Checkpoint, err = engine.OpenCheckpoint(pos[0]); err != nil {
+			fmt.Fprintln(os.Stderr, i18n.T("cli.run.ckpt_failed"), err)
+			opt.Checkpoint = nil
+		}
+	}
+	if *resume {
+		if opt.Checkpoint == nil {
+			return 2, errors.New(i18n.T("cli.err.resume_no_ckpt"))
+		}
+		if nodes, _ := opt.Checkpoint.Info(); nodes == 0 {
+			fmt.Fprintln(os.Stderr, i18n.T("cli.run.nothing_to_resume"))
+		}
+		opt.Resume = true
+	}
 	outs, err := engine.Run(ctx, p, opt, func(r engine.Result) {
 		if r.Status == engine.StRunning || *quiet && r.Status != engine.StError {
 			return
@@ -257,6 +281,9 @@ func cmdRun(args []string) (int, error) {
 		line := fmt.Sprintf("%-10s %-24s %8.1f ms", engine.StatusWord(r.Status), n.Name(), r.Duration)
 		if r.Cached {
 			line += i18n.T("cli.run.cached")
+		}
+		if r.Resumed {
+			line += i18n.T("cli.run.resumed")
 		}
 		if r.Branch != "" {
 			b := map[string]string{"true": i18n.T("common.true"), "false": i18n.T("common.false")}[r.Branch]
@@ -277,6 +304,12 @@ func cmdRun(args []string) (int, error) {
 		} else if rec != nil && !*quiet {
 			fmt.Fprintln(os.Stderr, i18n.T("cli.run.history"), rec.ID)
 		}
+	}
+	if *profile && outs != nil {
+		fmt.Fprint(os.Stderr, "\n"+engine.FormatProfile(engine.Profile(p, outs), 40))
+	}
+	if opt.Checkpoint != nil && engine.HasCheckpoint(pos[0]) && !*quiet {
+		fmt.Fprintln(os.Stderr, i18n.T("cli.run.can_resume"))
 	}
 	if cfg := mail.config(); len(cfg.To) > 0 {
 		sum := engine.Summarize(p, pos[0], mode, start, outs, err)
@@ -745,6 +778,7 @@ func cmdHistory(args []string) (int, error) {
 			}
 			fmt.Println(line)
 		}
+		fmt.Print("\n" + engine.FormatProfile(r.Profile(), 40))
 		return 0, nil
 	}
 	if len(runs) == 0 {
@@ -801,6 +835,38 @@ func cmdCache(args []string) error {
 	}
 	b, n := dc.Stats()
 	fmt.Printf(i18n.T("cli.cache.stats"), dc.Dir(), n, float64(b)/(1<<20))
+	return nil
+}
+
+// cmdCheckpoint mostra o cancella i risultati salvati per riprendere un run.
+func cmdCheckpoint(args []string) error {
+	fs := flag.NewFlagSet("checkpoint", flag.ExitOnError)
+	clear := fs.Bool("clear", false, i18n.T("cli.flag.ckpt_clear"))
+	fs.Usage = usage
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) == 0 {
+		return errors.New(i18n.T("cli.err.need_file"))
+	}
+	c, err := engine.OpenCheckpoint(pos[0])
+	if err != nil {
+		return err
+	}
+	if *clear {
+		if err := c.Clear(); err != nil {
+			return err
+		}
+		fmt.Println(i18n.T("cli.ckpt.cleared"))
+		return nil
+	}
+	nodes, last := c.Info()
+	if nodes == 0 {
+		fmt.Println(i18n.T("cli.ckpt.none"))
+		return nil
+	}
+	fmt.Printf(i18n.T("cli.ckpt.info"), nodes, last.Format("2006-01-02 15:04:05"), c.Dir())
 	return nil
 }
 

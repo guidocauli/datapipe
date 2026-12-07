@@ -174,7 +174,7 @@ func TestNoTextOverflow(t *testing.T) {
 				func() { a.nodeWizard("input") }, func() { w := a.nodeWizard("logic"); w.next() }, func() { w := a.nodeWizard("input"); w.node.Source = "command"; w.next() },
 				func() {
 					a.regexTester(regexTest{pattern: "ERROR|error", flavor: flavorRE2, apply: func(string, bool) {}})
-				}} {
+				}, a.profileDialog} {
 				d()
 				checkOverflow(t, a, "", bad)
 				snap(t, a, fmt.Sprintf("dialog-%s-%.0f-%d.png", lang, sz.Width, i))

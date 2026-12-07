@@ -155,6 +155,12 @@ func (p *preview) update() {
 	if r.Cached {
 		p.chips.Add(chip(i18n.T("gui.chip.cached"), colMuted))
 	}
+	if r.Resumed {
+		p.chips.Add(chip(i18n.T("gui.chip.resumed"), colMuted))
+	}
+	if r.MaxRSS > 0 && r.Mode == engine.ModeFull {
+		p.chips.Add(chip("RSS "+fmtSize(int(r.MaxRSS)), colMuted))
+	}
 	if strings.HasPrefix(r.Message, i18n.T("eng.msg.parallel_prefix")) {
 		p.chips.Add(chip(strings.SplitN(r.Message, ",", 2)[0], colRun))
 	}

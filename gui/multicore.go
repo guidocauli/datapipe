@@ -23,6 +23,14 @@ import (
 // altrimenti quello dell'applicazione, condiviso tra anteprima, run e sweep.
 func (a *App) runOptions(mode string) engine.Options {
 	opt := engine.Options{Mode: mode, RunEffects: mode == engine.ModeFull, Cache: a.cache}
+	// checkpoint per la ripresa: solo nel run completo di una pipeline salvata
+	if mode == engine.ModeFull && a.path != "" && (a.p.Settings == nil || !a.p.Settings.NoCheckpoint) {
+		if c, err := engine.OpenCheckpoint(a.path); err == nil {
+			opt.Checkpoint = c
+			opt.Resume = a.resume
+		}
+	}
+	a.resume = false
 	if a.p.Settings != nil && a.p.Settings.MaxCPUs > 0 {
 		opt.Parallel = a.p.Settings.MaxCPUs
 	} else {
@@ -48,10 +56,15 @@ func (a *App) coreFields(box *fyne.Container, n *engine.Node, dataParallel bool)
 		n.CPUs = int(v)
 		a.onEdit(true)
 	}), i18n.T("gui.cpu.program_cores_help"))
+	mem := field(i18n.T("gui.mem.limit"), numEntry(float64(n.MemLimit), "0", func(v float64, _ bool) {
+		n.MemLimit = int(v)
+		a.onEdit(false)
+	}), i18n.T("gui.mem.limit_help"))
 	if !dataParallel {
-		box.Add(cpus)
+		box.Add(row(cpus, mem))
 		return
 	}
+	defer box.Add(mem)
 	par := field(i18n.T("gui.cpu.split"), choice(parallelOpts(), strconv.Itoa(n.Parallel), func(v string) {
 		n.Parallel, _ = strconv.Atoi(v)
 		a.renderInspector()

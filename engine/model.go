@@ -79,6 +79,8 @@ type Settings struct {
 	Stream bool `yaml:"stream,omitempty" json:"stream,omitempty"`
 	// Provenance: registra ogni run completo in .datapipe/runs (default attivo).
 	NoHistory bool `yaml:"no_history,omitempty" json:"no_history,omitempty"`
+	// NoCheckpoint: il run completo non salva i risultati per la ripresa.
+	NoCheckpoint bool `yaml:"no_checkpoint,omitempty" json:"no_checkpoint,omitempty"`
 }
 
 type Var struct {
@@ -166,6 +168,9 @@ type Node struct {
 	CPUs     int    `yaml:"cpus,omitempty" json:"cpus,omitempty"`
 	Parallel int    `yaml:"parallel,omitempty" json:"parallel,omitempty"`
 	Reduce   string `yaml:"reduce,omitempty" json:"reduce,omitempty"`
+	// MemLimit: memoria massima (MB) dei processi del nodo; oltre, il nodo
+	// viene fermato con un errore (0 = nessun limite).
+	MemLimit int `yaml:"mem_limit,omitempty" json:"mem_limit,omitempty"`
 
 	// Frozen: l'output resta quello congelato in FrozenData, senza rieseguire il nodo.
 	Frozen     bool   `yaml:"frozen,omitempty" json:"frozen,omitempty"`

@@ -45,7 +45,13 @@ type NodeRecord struct {
 	Outputs  map[string]Digest `json:"outputs,omitempty"`
 	Inputs   map[string]string `json:"inputs,omitempty"` // porta -> nodo.porta
 	Frozen   bool              `json:"frozen,omitempty"`
-	Cached   bool              `json:"cached,omitempty"` // risultato riusato dalla cache, non rieseguito
+	Cached   bool              `json:"cached,omitempty"`  // risultato riusato dalla cache, non rieseguito
+	Resumed  bool              `json:"resumed,omitempty"` // ripreso da un run interrotto
+	// profilo: inizio rispetto al run, tempo di CPU, picco di memoria, core
+	StartMs float64 `json:"start_ms,omitempty"`
+	CPUMs   float64 `json:"cpu_ms,omitempty"`
+	MaxRSS  int64   `json:"max_rss,omitempty"`
+	Cores   int     `json:"cores,omitempty"`
 }
 
 type Digest struct {
@@ -229,7 +235,8 @@ func Record(p *Pipeline, path, mode, version string, start time.Time, outs map[s
 		if oc != nil {
 			r := oc.Result
 			nr.Status, nr.Message, nr.ExitCode, nr.Ms = r.Status, r.Message, r.ExitCode, r.Duration
-			nr.Cached = r.Cached
+			nr.Cached, nr.Resumed = r.Cached, r.Resumed
+			nr.StartMs, nr.CPUMs, nr.MaxRSS, nr.Cores = r.Start, r.CPU, r.MaxRSS, r.Cores
 			if r.Status == StError || r.Status == StBlocked {
 				rec.OK = false
 			}

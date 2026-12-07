@@ -815,6 +815,9 @@ func (r *graphRenderer) node(n *engine.Node) {
 			if res.Cached {
 				stText = "cache"
 			}
+			if res.Resumed {
+				stText = i18n.T("gui.node.resumed")
+			}
 			if res.Partial {
 				stText = i18n.T("gui.node.partial")
 			}

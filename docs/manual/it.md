@@ -210,6 +210,32 @@ DataPipe esegue insieme i nodi indipendenti e distribuisce i core della macchina
 
 Quando i core non bastano, parte prima il nodo con più lavoro a valle.
 
+## Run lunghi: ripresa, profilo e memoria
+
+### Riprendere un run interrotto
+
+Nel run completo il risultato di ogni nodo riuscito si salva in un *checkpoint* (nella cache utente, `~/.cache/datapipe/checkpoints`). Se il run si ferma per un errore, un annullamento o la macchina spenta, **Riprendi run** (accanto a **Esegui**, visibile solo quando c'è qualcosa da riprendere) riparte da dove si era fermato: i nodi già completati non si rieseguono, neppure quelli con effetti collaterali.
+
+Un nodo si riprende solo se configurazione, variabili usate e nodi a monte sono gli stessi e se anche tutti i nodi a monte sono stati ripresi; per gli Input da file e per i file citati negli argomenti contano dimensione e data. Gli Input da comando o da stream ripresi non si rileggono: si usano i dati catturati allora. Basta quindi correggere il nodo che ha fallito (o i dati) e riprendere: si riesegue solo ciò che dipende dalla modifica. Quando un run completo finisce senza errori il checkpoint si cancella.
+
+- La ripresa vale per le pipeline salvate su file; i nodi con variabili segrete non si salvano su disco e si rieseguono.
+- Nelle impostazioni della pipeline, **Salva i risultati per la ripresa** disattiva il checkpoint (`no_checkpoint: true`): utile quando gli output sono enormi e lo spazio su disco conta.
+- Da riga di comando: `datapipe run file --resume`; `datapipe checkpoint file` mostra cosa è salvato, `--clear` lo cancella.
+
+### Profilo del run
+
+**Profilo** (barra degli strumenti) mostra l'ultimo run come diagramma di Gantt: per ogni nodo inizio e durata, tempo di CPU, picco di memoria (RSS) e core concessi. In cima ci sono la durata totale, la CPU complessiva e i core occupati in media: un valore vicino a 1 su una macchina con molti core dice che la pipeline è in gran parte sequenziale. Le barre chiare sono nodi presi dalla cache o ripresi. Un clic sul nome seleziona il nodo.
+
+- Il profilo si registra anche nello storico: **Profilo** nella finestra dello storico, `datapipe history file --show id`.
+- `datapipe run file --profile` stampa la tabella con la sequenza temporale in testo.
+- CPU e memoria sono quelle dei processi avviati dal nodo (sommate per CPU, il massimo per la memoria); per i nodi remoti o in container si riferiscono al client locale. Su Linux la memoria si legge durante il run completo; su macOS e Windows è quella riportata dal sistema alla fine del processo.
+
+### Limite di memoria
+
+**Limite di memoria (MB)**, nei nodi Comando, Script e Per ogni, ferma il nodo con l'errore *superato il limite di memoria* quando i suoi processi (con i loro figli) superano la soglia, prima che rallentino o blocchino la macchina. Su Linux e macOS DataPipe controlla la memoria del gruppo di processi del nodo; su Windows il limite è quello del job object (le allocazioni oltre la soglia falliscono).
+
+Il limite passa anche agli export: `resources: mem_mb` in Snakemake e `request_memory` in HTCondor DAGMan, insieme ai core del programma (`threads`, `request_cpus`).
+
 ## Nodi remoti e container
 
 Nel campo **Esecuzione** di un nodo Comando o Script:
@@ -299,7 +325,8 @@ Su Linux, con bubblewrap installato, l'impostazione **Sandbox** esegue i comandi
 ## Riga di comando
 
 ```
-datapipe run      file.pipe.yaml [-i input] [--set var=valore]... [--sample] [--stream] [--jobs N] [--cache] [--until id] [-q]
+datapipe run      file.pipe.yaml [-i input] [--set var=valore]... [--sample] [--stream] [--jobs N] [--cache] [--until id]
+                  [--resume] [--no-checkpoint] [--profile] [-q]
 datapipe check    file.pipe.yaml
 datapipe export   file.pipe.yaml [--format bash|makefile|snakemake|dagman|galaxy] [-o destinazione]
 datapipe galaxy   servers | add URL [nome] | remove URL | key URL | tools URL
@@ -309,6 +336,7 @@ datapipe watch    file.pipe.yaml --dir cartella [--pattern '*.log'] [--interval 
 datapipe schedule file.pipe.yaml --every hourly|daily|weekly|OnCalendar [--install]
 datapipe history  file.pipe.yaml [--show id] [--verify id]
 datapipe cache    [--clear] [--prune]
+datapipe checkpoint file.pipe.yaml [--clear]
 datapipe manual
 ```
 
@@ -326,6 +354,8 @@ Esegue la pipeline senza interfaccia e scrive su stdout i dati dei nodi finali (
 - `--stream`: le catene lineari di comandi girano come una pipe di sistema, senza conservare gli output intermedi.
 - `--jobs N`: core usabili. `--cache`: usa la cache su disco. `-q`: niente esito per nodo.
 - `--until id`: solo il nodo indicato e quelli da cui dipende; il run non va nello storico.
+- `--resume`: riprende il run completo interrotto (vedi *Run lunghi*); `--no-checkpoint` non salva i risultati per la ripresa.
+- `--profile`: alla fine stampa il profilo del run (tempi, CPU, memoria, core e sequenza temporale).
 
 ```
 datapipe run examples/it/accessi-falliti.pipe.yaml --set soglia=5
@@ -399,6 +429,7 @@ edges:
 | `max_cpus` | core usabili dalla pipeline (0 = tutti) |
 | `stream` | run completo in streaming per le catene lineari |
 | `no_history` | non registrare i run completi nello storico |
+| `no_checkpoint` | non salvare i risultati dei nodi per la ripresa |
 
 ### Variabili (vars)
 
@@ -422,7 +453,7 @@ Ogni variabile ha `name` e `value` (sempre una stringa). `min`, `max` e `step` l
 | Tipo | Campi |
 | --- | --- |
 | `input` | `source` (`file`, `text`, `command`, `stream`), `path`, `text`, `program` e `args` (sorgente comando), `limit_lines`, `limit_bytes`, `limit_seconds`, `ok_codes`, `crlf_to_lf` |
-| `command` | `program`, `args`, `input` (`stdin`, `file`, `none`), `output` (`stdout`, `file`), `ok_codes`, `inputs`, `cpus`, `parallel`, `reduce`, `host`, `ssh_command`, `container`, `runtime`, `container_network` |
+| `command` | `program`, `args`, `input` (`stdin`, `file`, `none`), `output` (`stdout`, `file`), `ok_codes`, `inputs`, `cpus`, `parallel`, `reduce`, `mem_limit` (MB), `host`, `ssh_command`, `container`, `runtime`, `container_network` |
 | `script` | come `command`, più `lang` (`bash`, `sh`, `python`, `powershell`, `node`, `perl`, `ruby`), `interpreter`, `code` |
 | `condition` | `test` (`regex`, `exitcode`, `lines`, `empty`, `command`), `pattern`, `op` (`==`, `!=`, `<`, `<=`, `>`, `>=`), `value`, `program` e `args` (test comando) |
 | `merge` | `mode` (`first`, `concat`), `inputs` |

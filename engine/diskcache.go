@@ -199,6 +199,10 @@ func (d *DiskCache) Put(key string, oc *Outcome) error {
 }
 
 func copyPacket(pk *Packet, dst string) error {
+	// un file intero si collega invece di copiarlo (stesso filesystem)
+	if pk.File != "" && pk.wholeFile() && os.Link(pk.File, dst) == nil {
+		return nil
+	}
 	rc, err := pk.Open()
 	if err != nil {
 		return err

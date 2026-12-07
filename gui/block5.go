@@ -40,6 +40,10 @@ func (a *App) securityInspector(box *fyne.Container) {
 	hist.SetChecked(!set.NoHistory)
 	hist.OnChanged = func(on bool) { set.NoHistory = !on; a.markDirty() }
 	box.Add(hist)
+	ckpt := tipCheck(i18n.T("gui.resume.setting"), i18n.T("gui.resume.setting_help"), nil)
+	ckpt.SetChecked(!set.NoCheckpoint)
+	ckpt.OnChanged = func(on bool) { set.NoCheckpoint = !on; a.markDirty() }
+	box.Add(ckpt)
 	a.wizardSetting(box)
 	defer a.languageSetting(box)
 	defer a.cacheSetting(box)
@@ -234,7 +238,13 @@ func (a *App) historyDialog() {
 		}
 		do()
 	})
-	right := container.NewBorder(container.NewVBox(header, header2, header3, container.NewHBox(verify, compare, restore)), nil, nil, nil,
+	profile := tipButton(i18n.T("gui.toolbar.profile"), i18n.T("gui.tip.profile_run"), func() {
+		if cur == nil {
+			return
+		}
+		a.showProfile(i18n.T("gui.profile.title")+" — "+cur.ID, cur.Profile(), false)
+	})
+	right := container.NewBorder(container.NewVBox(header, header2, header3, container.NewHBox(verify, compare, restore, profile)), nil, nil, nil,
 		func() fyne.CanvasObject {
 			s := container.NewVSplit(nodes, outText)
 			s.Offset = 0.5

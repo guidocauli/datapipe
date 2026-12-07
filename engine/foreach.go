@@ -309,7 +309,9 @@ func (r *Runner) execSub(ctx context.Context, n *Node, in *Packet, extra map[str
 	opt := r.opt
 	opt.depth++
 	opt.Parallel = 1
+	opt.Checkpoint, opt.Resume = nil, false // la sotto-pipeline si salva come un nodo solo
 	outs, err := Run(ctx, sub, opt, nil)
+	r.addSubStats(n.ID, outs)
 	if err != nil {
 		return fail(err.Error())
 	}

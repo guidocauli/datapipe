@@ -179,6 +179,7 @@ type chainProc struct {
 	err    error
 	t0     time.Time
 	dur    time.Duration
+	w      *procWatch
 }
 
 // execChain esegue la catena e restituisce il risultato della testa; quelli degli
@@ -261,7 +262,8 @@ func (r *Runner) execChain(ctx context.Context, chain []*Node, in *Packet, sampl
 	}
 	for i, cp := range procs {
 		cp.t0 = time.Now()
-		if err := cp.cmd.Start(); err != nil {
+		w, err := r.startProc(cp.n, cp.cmd)
+		if err != nil {
 			cp.err = err
 			// I processi già avviati vanno fermati.
 			for _, prev := range procs[:i] {
@@ -270,11 +272,11 @@ func (r *Runner) execChain(ctx context.Context, chain []*Node, in *Packet, sampl
 				}
 			}
 			for _, prev := range procs[:i] {
-				prev.cmd.Wait()
+				prev.w.wait()
 			}
 			return fail(fmt.Sprintf("%s: %v", cp.n.Name(), err))
 		}
-		afterStart(cp.cmd)
+		cp.w = w
 	}
 	var wg sync.WaitGroup
 	exited := make([]bool, len(procs))
@@ -283,8 +285,7 @@ func (r *Runner) execChain(ctx context.Context, chain []*Node, in *Packet, sampl
 		wg.Add(1)
 		go func(i int, cp *chainProc) {
 			defer wg.Done()
-			cp.err = cp.cmd.Wait()
-			afterWait(cp.cmd)
+			cp.err = cp.w.wait()
 			cp.dur = time.Since(cp.t0)
 			// Chi scriveva verso questo processo deve accorgersi che ha finito.
 			if cp.inR != nil {
@@ -362,6 +363,7 @@ func (r *Runner) execChain(ctx context.Context, chain []*Node, in *Packet, sampl
 			head = oc
 			continue
 		}
+		r.profile(cp.n, &oc.Result, cp.t0)
 		r.mu.Lock()
 		r.chainOuts[cp.n.ID] = oc
 		r.mu.Unlock()

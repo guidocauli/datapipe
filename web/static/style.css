@@ -175,3 +175,24 @@ button.icon svg { width: 20px; height: 20px; fill: currentColor; }
 button.mini.icon { padding: 0 2px; }
 button.mini.icon svg { width: 16px; height: 16px; }
 .zoombox button.icon svg { width: 18px; height: 18px; }
+
+/* profilo del run (diagramma di Gantt) */
+.profile-wrap { max-height: 56vh; overflow: auto; }
+table.profile { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+table.profile th { text-align: left; font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--panel); }
+table.profile td { padding: 3px 8px; white-space: nowrap; }
+table.profile td.num { text-align: right; font-family: var(--mono); }
+table.profile td.gantt { width: 55%; min-width: 220px; }
+table.profile .track { position: relative; height: 10px; border-radius: 3px; background: rgba(136, 146, 162, 0.16); }
+table.profile .bar { position: absolute; top: 0; height: 10px; border-radius: 3px; background: #5cc98b; }
+table.profile .bar.dim { background: #2f6b4b; }
+table.profile .bar.bad { background: #f06b6b; }
+table.profile .bar.off { background: #8892a2; }
+.modal:has(.profile-wrap) { width: min(980px, 94vw); }
+.modal p.muted { opacity: .7; font-size: 12px; }
+[hidden] { display: none !important; }
+table.profile a { color: var(--text); text-decoration: none; }
+table.profile a:hover { color: var(--accent); text-decoration: underline; }
+table.profile .bar { background: var(--ok); }
+table.profile .bar.bad { background: var(--err); }
+table.profile .bar.off { background: var(--muted); }

@@ -119,6 +119,8 @@ type runReq struct {
 	Pipeline *engine.Pipeline `json:"pipeline"`
 	Mode     string           `json:"mode"`
 	Until    string           `json:"until"`
+	Path     string           `json:"path"`   // file della pipeline (checkpoint)
+	Resume   bool             `json:"resume"` // riprende il run completo interrotto
 }
 
 func (s *server) handleRun(w http.ResponseWriter, r *http.Request) {
@@ -170,11 +172,19 @@ func (s *server) handleRun(w http.ResponseWriter, r *http.Request) {
 	}
 	t0 := time.Now()
 	hits0 := s.cache.Hits()
-	_, err := engine.Run(ctx, req.Pipeline, engine.Options{
-		Mode: mode, RunEffects: mode == engine.ModeFull, Cache: s.cache, Until: req.Until,
-	}, func(res engine.Result) { emit(res) })
+	opt := engine.Options{Mode: mode, RunEffects: mode == engine.ModeFull, Cache: s.cache, Until: req.Until}
+	path := s.ckptPath(req)
+	if path != "" {
+		if c, err := engine.OpenCheckpoint(path); err == nil {
+			opt.Checkpoint, opt.Resume = c, req.Resume
+		}
+	}
+	_, err := engine.Run(ctx, req.Pipeline, opt, func(res engine.Result) { emit(res) })
 	done := map[string]interface{}{"done": true, "ms": time.Since(t0).Milliseconds(), "mode": mode,
 		"cache_hits": s.cache.Hits() - hits0}
+	if path != "" {
+		done["can_resume"] = engine.HasCheckpoint(path)
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return
@@ -182,6 +192,35 @@ func (s *server) handleRun(w http.ResponseWriter, r *http.Request) {
 		done["error"] = err.Error()
 	}
 	emit(done)
+}
+
+// ckptPath è il file della pipeline per il checkpoint, se il run lo prevede.
+func (s *server) ckptPath(req runReq) string {
+	if req.Mode != engine.ModeFull || req.Path == "" {
+		return ""
+	}
+	if st := req.Pipeline.Settings; st != nil && st.NoCheckpoint {
+		return ""
+	}
+	path := expandHome(req.Path)
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(s.cwd, path)
+	}
+	return path
+}
+
+// handleCheckpoint: GET ?path= dice se c'è un run da riprendere.
+func (s *server) handleCheckpoint(w http.ResponseWriter, r *http.Request) {
+	path := expandHome(r.URL.Query().Get("path"))
+	out := map[string]interface{}{"nodes": 0}
+	if path != "" && engine.HasCheckpoint(path) {
+		if c, err := engine.OpenCheckpoint(path); err == nil {
+			n, last := c.Info()
+			out["nodes"], out["last"] = n, last.Format("2006-01-02 15:04")
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(out)
 }
 
 func (s *server) handleOpen(w http.ResponseWriter, r *http.Request) {
@@ -331,6 +370,7 @@ func serve(addrPort int, initial string, browser bool) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/init", s.guard(s.handleInit))
 	mux.HandleFunc("/api/run", s.guard(s.handleRun))
+	mux.HandleFunc("/api/checkpoint", s.guard(s.handleCheckpoint))
 	mux.HandleFunc("/api/open", s.guard(s.handleOpen))
 	mux.HandleFunc("/api/save", s.guard(s.handleSave))
 	mux.HandleFunc("/api/export", s.guard(s.handleExport))
