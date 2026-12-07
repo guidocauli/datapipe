@@ -6,6 +6,17 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+### Added
+- **Repeat node**: runs its body (command, script or sub-pipeline) on its own output until a condition, checked after each iteration (repeat until) or before (repeat while): data unchanged (convergence), regular expression, number of lines, empty data, exit code or command, optionally negated; mandatory iteration limit (`max_iter`, default 10) and optional error when it is reached (`max_fail`); constant inputs `in2`… and the `{iter}` placeholder. The preview stops at 5 iterations.
+- **Retries after an error** for Command, Script, For each and Repeat nodes, in the full run: `retries`, `retry_codes` (memory limit and timeout always trigger a retry) and `retry_factor`, which multiplies memory limit and timeout at each attempt.
+- Exports: loops and retries run in the steps of bash and make; Snakemake (`retries`, resources by attempt), Nextflow (`errorStrategy`, `maxRetries`, `memory` and `time` by attempt) and HTCondor DAGMan (`RETRY`, `$(RETRY)`, POST script for the retry codes) retry natively; CWL and Galaxy, which have no loops, get the Repeat node unrolled up to `max_iter` with `when` gates.
+- Examples: *Repeated URL decoding* (advanced) and *GC baseline* with iterative sigma clipping (bioinformatics).
+
+### Changed
+- File format 3, used only by pipelines with Repeat nodes or retries.
+- The bash export applies the node timeouts (`timeout` from coreutils, `gtimeout` on macOS), as the full run does; an exported script that fails exits with the exit code of the failed node.
+- Documentation, site and in-app help in a formal, impersonal register.
+
 ## [2026.12.6] — 2026-12-07
 
 ### Changed

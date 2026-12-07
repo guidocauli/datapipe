@@ -19,6 +19,11 @@
    "it": "spazio-dischi.pipe.yaml",
    "en": "disk-usage.pipe.yaml",
    "final": null
+  },
+  {
+   "it": "decodifica-url.pipe.yaml",
+   "en": "url-decoding.pipe.yaml",
+   "final": "report"
   }
  ],
  "bio": [
@@ -35,6 +40,11 @@
   {
    "it": "gc-genoma.pipe.yaml",
    "en": "genome-gc.pipe.yaml",
+   "final": "report"
+  },
+  {
+   "it": "gc-fondo.pipe.yaml",
+   "en": "gc-baseline.pipe.yaml",
    "final": "report"
   },
   {

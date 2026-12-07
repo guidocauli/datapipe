@@ -1,0 +1,111 @@
+# PipeNode Studio — bioinformatics example: robust estimate of the baseline GC content of the
+# genome with iterative sigma clipping. At each iteration the Repeat node discards the windows
+# with |z| above the threshold, recomputing mean and standard deviation on the remaining
+# windows, until no window is discarded. The excluded windows are the regions with anomalous
+# GC. The seqkit node has two retries when it runs out of memory (code 137), with the memory
+# limit doubled at each attempt. conda environment of the nodes: environment.yml. Synthetic data.
+pipenode: 3
+name: "GC baseline (iterative sigma clipping)"
+vars:
+  - name: win
+    value: "500"
+    min: 100
+    max: 5000
+    step: 100
+  - name: step
+    value: "250"
+    min: 50
+    max: 5000
+    step: 50
+  - name: k
+    value: "2.5"
+    min: 1.5
+    max: 5
+    step: 0.5
+nodes:
+  - id: g
+    type: input
+    label: "genome.fa"
+    pos: [40, 40]
+    source: "file"
+    path: "../data/genome.fa"
+  - id: win
+    type: command
+    label: "Sliding windows"
+    pos: [330, 40]
+    program: "seqkit"
+    conda: "../environment.yml"
+    args: ["sliding", "-W", "{var:win}", "-s", "{var:step}"]
+    mem_limit: 1024
+    retries: 2
+    retry_codes: [137]
+    retry_factor: 2
+  - id: gcw
+    type: command
+    label: "GC per window"
+    pos: [620, 40]
+    program: "seqkit"
+    conda: "../environment.yml"
+    args: ["fx2tab", "-n", "-i", "-g"]
+  - id: bed
+    type: command
+    label: "Windows as BED with GC"
+    pos: [910, 40]
+    program: "awk"
+    args: ["-F", "\t", "{ n = split($1, a, \"_sliding:\"); split(a[2], r, \"-\"); printf \"%s\\t%d\\t%d\\t%s\\n\", a[1], r[1] - 1, r[2], $2 }"]
+  - id: clip
+    type: repeat
+    label: "Sigma clipping"
+    pos: [1200, 40]
+    program: "awk"
+    test: "converged"
+    max_iter: 20
+    args: ["-F", "\t", "-v", "k={var:k}", "{ l[NR] = $0; g[NR] = $4; s += $4; ss += $4 * $4 } END { if (NR == 0) exit; m = s / NR; sd = sqrt(ss / NR - m * m); if (sd == 0) sd = 1; for (i = 1; i <= NR; i++) { z = (g[i] - m) / sd; if (z <= k && z >= -k) print l[i] } }"]
+  - id: base
+    type: command
+    label: "Baseline GC"
+    pos: [1490, 40]
+    program: "awk"
+    args: ["-F", "\t", "{ s += $4; ss += $4 * $4 } END { m = s / NR; printf \"windows\\t%d\\nmean_gc\\t%.2f\\nsd_gc\\t%.2f\\n\", NR, m, sqrt(ss / NR - m * m) }"]
+  - id: excl
+    type: logic
+    label: "Excluded windows"
+    pos: [1490, 204]
+    logic_op: "diff"
+    inputs: 2
+  - id: t_report_in1
+    type: command
+    label: "Title: Baseline GC (retained windows)"
+    pos: [1780, 40]
+    program: "sed"
+    args: ["1i == Baseline GC (retained windows) =="]
+  - id: t_report_in2
+    type: command
+    label: "Title: Excluded windows (BED, GC %)"
+    pos: [1780, 204]
+    program: "sed"
+    args: ["1i == Excluded windows (BED, GC %) =="]
+  - id: report
+    type: merge
+    label: "Report"
+    pos: [2070, 122]
+    mode: "concat"
+    inputs: 2
+  - id: out
+    type: output
+    label: "Save report"
+    pos: [2360, 122]
+    path: "{dir}/results/gc-baseline.tsv"
+edges:
+  - [g.out, win.in]
+  - [win.out, gcw.in]
+  - [gcw.out, bed.in]
+  - [bed.out, clip.in]
+  - [clip.out, base.in]
+  - [bed.out, excl.in1]
+  - [clip.out, excl.in2]
+  - [base.out, t_report_in1.in]
+  - [excl.out, t_report_in2.in]
+  - [report.out, out.in]
+  - [t_report_in1.out, report.in1]
+  - [t_report_in2.out, report.in2]

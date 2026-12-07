@@ -1,0 +1,73 @@
+# PipeNode Studio — advanced example: repeated decoding of HTTP requests encoded several times
+# (multi-level percent-encoding, a common technique to evade filters). The Repeat node decodes
+# one level per iteration until the data no longer change (convergence), then a filter finds
+# path traversal, SQL injection and XSS. Synthetic data.
+pipenode: 3
+name: "Repeated URL decoding"
+nodes:
+  - id: req
+    type: input
+    label: "Requests (path and query)"
+    pos: [40, 40]
+    source: "file"
+    path: "../data/encoded-requests.txt"
+  - id: dec
+    type: repeat
+    label: "Decode until convergence"
+    pos: [330, 40]
+    body: "script"
+    lang: "python"
+    test: "converged"
+    max_iter: 8
+    code: |
+      import sys
+      from urllib.parse import unquote
+
+      # un livello di percent-encoding per giro
+      for line in sys.stdin:
+          sys.stdout.write(unquote(line))
+  - id: attacks
+    type: command
+    label: "Suspicious requests"
+    pos: [620, 40]
+    program: "grep"
+    args: ["-E", "-i", "\\.\\.[/\\\\]|' or |;drop |<script"]
+    ok_codes: [0, 1]
+  - id: count
+    type: command
+    label: "Count per type"
+    pos: [910, 40]
+    program: "awk"
+    args: ["{ t = tolower($0) ~ /<script/ ? \"xss\" : tolower($0) ~ /( or |;drop )/ ? \"sqli\" : \"traversal\"; c[t]++ } END { for (k in c) print k \"\\t\" c[k] }"]
+  - id: t_report_in1
+    type: command
+    label: "Title: Suspicious requests by type"
+    pos: [1200, 40]
+    program: "sed"
+    args: ["1i == Suspicious requests by type =="]
+  - id: t_report_in2
+    type: command
+    label: "Title: Decoded requests"
+    pos: [910, 204]
+    program: "sed"
+    args: ["1i == Decoded requests =="]
+  - id: report
+    type: merge
+    label: "Report"
+    pos: [1490, 122]
+    mode: "concat"
+    inputs: 2
+  - id: out
+    type: output
+    label: "Save report"
+    pos: [1780, 122]
+    path: "{dir}/results/decoded-attacks.txt"
+edges:
+  - [req.out, dec.in]
+  - [dec.out, attacks.in]
+  - [attacks.out, count.in]
+  - [count.out, t_report_in1.in]
+  - [attacks.out, t_report_in2.in]
+  - [report.out, out.in]
+  - [t_report_in1.out, report.in1]
+  - [t_report_in2.out, report.in2]

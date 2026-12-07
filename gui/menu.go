@@ -242,8 +242,13 @@ func (a *App) aboutDialog() {
 	}, "\n"))
 	site, _ := url.Parse(siteURL)
 	src, _ := url.Parse(sourceURL)
-	body := container.NewBorder(nil, nil, container.NewGridWrap(fyne.NewSize(64, 64), logo), nil,
-		container.NewVBox(name, text,
-			container.NewHBox(widget.NewHyperlink(i18n.T("gui.menu.website"), site), widget.NewHyperlink(i18n.T("gui.menu.source"), src))))
+	disclaimer := widget.NewLabel(i18n.T("gui.about.disclaimer"))
+	disclaimer.Wrapping = fyne.TextWrapWord
+	disclaimer.Importance = widget.LowImportance
+	info := container.NewVBox(name, text,
+		container.NewHBox(widget.NewHyperlink(i18n.T("gui.menu.website"), site), widget.NewHyperlink(i18n.T("gui.menu.source"), src)))
+	body := container.NewVBox(
+		container.NewBorder(nil, nil, container.NewGridWrap(fyne.NewSize(64, 64), logo), nil, info),
+		disclaimer)
 	dialog.ShowCustom(i18n.T("gui.menu.about"), i18n.T("common.close"), body, a.win)
 }

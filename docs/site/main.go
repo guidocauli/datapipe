@@ -34,13 +34,20 @@ const repo = "https://github.com/guidocauli/pipenode-studio"
 
 type lang struct {
 	Code, Name, Readme, Manual, Contents, Search, Prev, Next, Home, Source, Download, Changelog, NoResults string
+	Disclaimer                                                                                             string
 }
 
 var langs = []lang{
 	{"en", "English", "README.md", "User manual", "Contents", "Search the manual", "Previous", "Next", "Home",
-		"Source code", "Download", "Changelog", "No results"},
+		"Source code", "Download", "Changelog", "No results",
+		"Free software under the GNU AGPL-3.0-or-later, provided \"as is\", without warranty of any kind. " +
+			"The author accepts no liability for damage, data loss or incorrect results arising from its use; " +
+			"results of biological analyses are not intended for diagnosis or clinical decisions."},
 	{"it", "Italiano", "README.it.md", "Manuale d'uso", "Indice", "Cerca nel manuale", "Precedente", "Successivo", "Home",
-		"Codice sorgente", "Download", "Novità", "Nessun risultato"},
+		"Codice sorgente", "Download", "Novità", "Nessun risultato",
+		"Software libero distribuito con la licenza GNU AGPL-3.0-or-later, fornito «così com'è», senza garanzie di alcun tipo. " +
+			"L'autore non risponde di danni, perdite di dati o risultati errati derivanti dal suo utilizzo; " +
+			"i risultati delle analisi biologiche non sono destinati alla diagnosi né a decisioni cliniche."},
 }
 
 type image struct {
@@ -349,7 +356,7 @@ const pageTpl = `<!doctype html>
 </div>{{end}}
 </main>
 </div>
-<footer>PipeNode Studio {{.Version}} — Guido Cauli &lt;guido.cauli@gmail.com&gt;</footer>
+<footer>PipeNode Studio {{.Version}} — Guido Cauli &lt;guido.cauli@gmail.com&gt;<p class="disclaimer">{{.L.Disclaimer}}</p></footer>
 {{if .IsManual}}<script src="search-data.js"></script><script src="{{.Root}}search.js"></script>{{end}}
 <script src="{{.Root}}lightbox.js"></script>
 </body>
@@ -443,6 +450,7 @@ ol.toc > li { margin: 6px 0; font-weight: 600; }
 ol.toc ul { font-weight: 400; font-size: 15px; }
 .pn { display: flex; justify-content: space-between; gap: 16px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--border); }
 footer { text-align: center; color: var(--muted); font-size: 13px; padding: 30px 0; }
+footer .disclaimer { max-width: 760px; margin: 8px auto 0; font-size: 12px; line-height: 1.5; }
 .wrap.home { max-width: 1080px; }
 .hero h1 { font-size: 40px; margin-bottom: 4px; }
 .hero .tagline { font-size: 21px; color: var(--muted); margin-top: 0; }

@@ -1814,6 +1814,8 @@ async function init() {
     S.version = info.version;
     S.cwd = info.cwd;
     $('#ver').textContent = info.version;
+    const lic = document.querySelector('footer.credits a');
+    if (lic) lic.title = t('gui.about.disclaimer');
     if (info.error) alertModal(t('web.init.open_failed'), info.error);
     if (info.pipeline) {
       if (!(await trustAndLoad(info))) { loadPipeline(emptyPipeline(), ''); scheduleRun(0); }

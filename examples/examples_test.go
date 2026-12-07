@@ -23,7 +23,7 @@ func TestList(t *testing.T) {
 				t.Errorf("%s: descrizione non ripulita: %q", ex.Path, ex.Description)
 			}
 		}
-		if groups[GroupBasic] != 4 || groups[GroupAdvanced] != 4 || groups[GroupBio] != 4 {
+		if groups[GroupBasic] != 4 || groups[GroupAdvanced] != 5 || groups[GroupBio] != 5 {
 			t.Errorf("%s: gruppi %v", lang, groups)
 		}
 		// ordine dell'indice: il primo esempio biologico è il controllo qualità

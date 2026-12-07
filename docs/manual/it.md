@@ -95,6 +95,7 @@ La riga di stato in alto a destra riporta l'esito dell'ultima esecuzione; l'indi
 | **Unione** | Ricongiunge i rami: il primo ramo attivo, oppure tutti i rami concatenati. |
 | **Porta logica** | Combina i flussi come insiemi: unione, intersezione, esclusione, differenza simmetrica, presenza in almeno K ingressi, in base a una chiave. |
 | **Per ogni** | Esegue un comando, uno script o una sotto-pipeline per ciascuna riga, blocco o file. |
+| **Ripeti** | Esegue più volte un comando, uno script o una sotto-pipeline sui propri dati, fino al verificarsi di una condizione (ad esempio la convergenza). |
 | **Sotto-pipeline** | Utilizza un altro file `.pipe.yaml` come singolo nodo. |
 | **Output** | Scrive i dati in un file, esclusivamente nel run completo. |
 
@@ -123,7 +124,7 @@ Il programma viene cercato nel PATH oppure indicato con il percorso completo; il
 - **Uscita**: `stdout`, oppure `file {out}` quando il programma scrive in un file indicato negli argomenti.
 - **Codici accettati**: i codici di uscita considerati come esecuzione riuscita (per `grep` il codice 1 indica "nessuna corrispondenza": impostare `0, 1`).
 - **Ingressi**: il numero di porte di ingresso del nodo (per programmi come `diff` o `join`).
-- **Timeout**: il numero di secondi dopo il quale l'anteprima interrompe il programma.
+- **Timeout**: il numero di secondi dopo il quale il programma viene interrotto, nell'anteprima e nel run completo; senza valore, nell'anteprima vale il timeout della pipeline (10 secondi) e nel run completo non è previsto alcun limite.
 
 ### Flag dei nodi
 
@@ -217,6 +218,45 @@ Il nodo **Per ogni** ripete un'elaborazione per ciascun elemento del proprio inp
 Gli output dei singoli elementi vengono uniti nell'ordine degli elementi stessi. Nell'anteprima vengono elaborati solo i primi 20 file.
 
 Un nodo **Sotto-pipeline** esegue un altro file `.pipe.yaml` o un modulo della libreria (capitolo *Moduli, versioni e collaborazione*): i dati vengono forniti al primo nodo Input della sotto-pipeline, e l'output è costituito da quanto giunge ai suoi nodi Output o, in loro assenza, dall'output dei suoi nodi finali (o del nodo indicato in *Nodo di uscita*). Se la sotto-pipeline dichiara variabili, l'ispettore presenta un campo per ciascuna di esse, con il valore di default come suggerimento; in caso contrario le variabili si indicano una per riga nella forma `nome=valore`. **Apri** apre la sotto-pipeline per la modifica.
+
+## Ripetizioni e tentativi
+
+Il grafo di una pipeline non ammette cicli: le ripetizioni si esprimono con il nodo **Ripeti**, che contiene il ciclo al proprio interno, e con i **tentativi** dei singoli nodi. Gli altri bisogni che in un programma si risolverebbero con un salto sono coperti da costrutti già presenti: per saltare dei passi si utilizzano una **Condizione** e un'**Unione**, per ripartire da un punto si utilizzano **Esegui fino a qui** e la ripresa del run interrotto.
+
+### Nodo Ripeti
+
+Il nodo **Ripeti** esegue il proprio corpo (un comando, uno script o una sotto-pipeline) più volte: l'output di ciascun giro diventa l'input del giro successivo. Le applicazioni tipiche sono i procedimenti iterativi che si arrestano alla convergenza: correzione ripetuta di un assemblaggio (polishing), mapping iterativo su un consenso, rimozione iterativa degli outlier (sigma clipping), decodifica di dati codificati più volte.
+
+- **Verifica**: *ripeti fino a quando* (verifica dopo ogni giro: il corpo viene eseguito almeno una volta e il ciclo termina quando la condizione è vera) oppure *ripeti mentre* (verifica prima di ogni giro: il ciclo prosegue finché la condizione è vera e può non eseguire alcun giro).
+- **Condizione**: *dati invariati* (vera quando l'ultimo giro non ha modificato i dati: è il criterio di convergenza), espressione regolare, numero di righe, dati vuoti, codice di uscita dell'ultimo giro, oppure un comando che riceve i dati su stdin (vero con codice 0). **Condizione negata** inverte la condizione, ad esempio per ripetere mentre i dati non sono vuoti.
+- **Massimo dei giri**: limite obbligatorio, 10 per default. Al raggiungimento del limite il nodo restituisce i dati dell'ultimo giro; con **Errore al raggiungimento del limite** termina invece con un errore.
+- **Ingressi costanti**: con un corpo comando o script, gli ingressi `in2`, `in3`… restano invariati a ogni giro (ad esempio le letture, mentre il riferimento cambia); si utilizzano negli argomenti come `{in2}`, `{in3}`.
+- **Segnaposto**: `{iter}` è il numero del giro, da 1; `{in}` contiene i dati del giro su file.
+
+Nell'anteprima i giri si fermano a 5 e il risultato è contrassegnato come parziale. Il messaggio del nodo indica il numero di giri eseguiti e il motivo dell'arresto; lo storico registra il numero di giri.
+
+### Tentativi in caso di errore
+
+I nodi Comando, Script, Per ogni e Ripeti dispongono della sezione **Tentativi in caso di errore**, che vale per il run completo (nell'anteprima un errore viene mostrato subito):
+
+- **Tentativi aggiuntivi**: numero massimo di nuove esecuzioni dopo un errore (fino a 20);
+- **Codici che fanno ripetere**: codici di uscita per cui si ripete, ad esempio 137 (processo terminato per esaurimento della memoria) o 140 (limite di tempo di Slurm); con il campo vuoto si ripete dopo qualsiasi errore. Il superamento del limite di memoria o del timeout del nodo fa sempre ripetere;
+- **Fattore delle risorse**: a ogni nuovo tentativo il limite di memoria e il timeout vengono moltiplicati per il fattore indicato (con 2: 4 GB, 8 GB, 16 GB); il valore 1 li lascia invariati. Sui cluster il fattore si applica alle risorse richieste ai job.
+
+Il messaggio del nodo riporta il tentativo con cui è terminato; lo storico lo registra.
+
+### Ripetizioni e tentativi negli export
+
+| Export | Nodo Ripeti | Tentativi |
+| --- | --- | --- |
+| Script bash, Makefile | ciclo `while` nel passo del nodo | ciclo dei tentativi nel passo, con timeout e fattore |
+| Snakemake | ciclo nel passo del nodo | `retries` e risorse (`mem_mb`, `runtime`) in funzione del tentativo; Snakemake ripete dopo qualsiasi errore |
+| Nextflow | ciclo nel passo del nodo | `errorStrategy` con i codici indicati, `maxRetries`, `memory` e `time` in funzione di `task.attempt` |
+| HTCondor DAGMan | ciclo nel passo del nodo | `RETRY`, `request_memory` in funzione di `$(RETRY)`; con i codici indicati, uno script POST decide se ripetere |
+| CWL | srotolato fino al massimo dei giri: ogni giro dopo il primo è un passo con `when` | non tradotti: si configurano nel motore (ad esempio `toil-cwl-runner --retryCount`) |
+| Galaxy | srotolato fino al massimo dei giri, con `when` e `pick_value`; la condizione *dati invariati* richiede i wrapper | non tradotti: si configurano sul server |
+
+CWL e Galaxy non prevedono cicli: lo srotolamento produce un passo per giro fino al massimo indicato, e ciascun giro successivo al primo viene eseguito solo se la condizione lo richiede; il risultato è quello dell'ultimo giro eseguito. Il rapporto dell'export segnala lo srotolamento e le parti non tradotte.
 
 ## Core multipli
 
@@ -414,7 +454,7 @@ Per un nodo lento o remoto, **Congela output** salva l'output corrente in `.pipe
 
 **Export** produce:
 
-- **Script bash**: uno script autonomo equivalente al run completo;
+- **Script bash**: uno script autonomo equivalente al run completo, compresi i timeout dei nodi (con il comando `timeout` di coreutils, o `gtimeout` su macOS);
 - **Makefile**, **Snakemake**, **HTCondor DAGMan** o **Nextflow**: una cartella con uno script per nodo in `steps/` e il file di orchestrazione. Condizioni e unioni sono realizzate tramite file di stato nella cartella di lavoro (`work/`, per Nextflow `work-pipenode/`). DAGMan richiede un filesystem condiviso. L'export Nextflow (DSL2) prevede un processo per nodo, il file `main.nf` e un `nextflow.config` con i profili `standard`, `slurm` e `htcondor` (`nextflow run main.nf -profile slurm`); core e memoria dei nodi vengono tradotti in `cpus` e `memory` dei processi;
 - **CWL v1.2**: `workflow.cwl` (un `CommandLineTool` per nodo, in forma *packed*), `inputs.yml` con file e variabili, e `README.txt` con le note sui nodi tradotti in modo approssimato. Il workflow si esegue con `cwltool workflow.cwl inputs.yml` oppure con Toil, Arvados e gli altri motori CWL. Le condizioni diventano passi con `when`, i *Per ogni* uno `scatter`, le sotto-pipeline un workflow annidato; l'ambiente conda del nodo diventa un `SoftwareRequirement` (`cwltool --beta-conda-dependencies`), il container un `DockerRequirement`, core e memoria un `ResourceRequirement`;
 - **Workflow Galaxy**: si veda *Export verso Galaxy*.
@@ -588,7 +628,7 @@ edges:
 
 ### Versioni del formato
 
-Il campo `pipenode:` indica la versione del formato. PipeNode Studio salva ciascun file con la versione più bassa in grado di descriverne il contenuto: una pipeline che non utilizza le funzioni del formato 2 (parametri tipizzati, moduli e versioni, ambienti conda, limite di memoria, cluster) rimane al formato 1 ed è leggibile anche dalle versioni 2026.12.4 e precedenti; una pipeline che le utilizza dichiara il formato 2, e una versione precedente del programma la rifiuta con un messaggio anziché ignorare tali campi. I file in un formato precedente vengono aggiornati automaticamente all'apertura. I file scritti da DataPipe con il campo `datapipe:` vengono letti senza modifiche.
+Il campo `pipenode:` indica la versione del formato. PipeNode Studio salva ciascun file con la versione più bassa in grado di descriverne il contenuto: una pipeline che non utilizza le funzioni del formato 2 (parametri tipizzati, moduli e versioni, ambienti conda, limite di memoria, cluster) rimane al formato 1 ed è leggibile anche dalle versioni 2026.12.4 e precedenti; una pipeline che le utilizza dichiara il formato 2. Il formato 3 è richiesto dai nodi Ripeti e dai tentativi in caso di errore (versioni successive alla 2026.12.6). Una versione precedente del programma rifiuta un formato più recente con un messaggio, anziché ignorarne i campi. I file in un formato precedente vengono aggiornati automaticamente all'apertura. I file scritti da DataPipe con il campo `datapipe:` vengono letti senza modifiche.
 
 `pipenode check` (e **Verifica** nell'interfaccia) segnala i campi non riconosciuti da PipeNode Studio, con il relativo numero di riga: si tratta di norma di errori di battitura (`condaa`, `tipe`), che altrimenti verrebbero ignorati e persi al primo salvataggio.
 
@@ -629,12 +669,13 @@ vars:
 | Campo | Significato |
 | --- | --- |
 | `id` | identificatore univoco, utilizzato negli archi e da `--until` |
-| `type` | `input`, `command`, `script`, `condition`, `merge`, `logic`, `foreach`, `subpipeline`, `output` |
+| `type` | `input`, `command`, `script`, `condition`, `merge`, `logic`, `foreach`, `repeat`, `subpipeline`, `output` |
 | `label` | etichetta visualizzata nel canvas |
 | `pos` | posizione `[x, y]` nel canvas |
 | `flags` | `effects`, `nondeterministic`, `full_input` |
 | `env` | variabili d'ambiente del programma (`NOME: valore`) |
-| `timeout` | durata massima in secondi nell'anteprima, per il singolo nodo |
+| `timeout` | durata massima in secondi del nodo, nell'anteprima e nel run completo (per Per ogni e Ripeti: di ciascun elemento o giro) |
+| `retries`, `retry_codes`, `retry_factor` | tentativi aggiuntivi, codici di uscita che fanno ripetere, fattore di crescita di memoria e timeout (Comando, Script, Per ogni, Ripeti) |
 | `frozen`, `frozen_file` | output congelato e file che lo contiene |
 | `local` | con un cluster configurato, il nodo viene comunque eseguito sulla macchina locale |
 | `conda` | file `environment.yml` dell'ambiente del nodo (Comando, Script, Per ogni); il lockfile si trova nella stessa cartella |
@@ -650,6 +691,7 @@ vars:
 | `merge` | `mode` (`first`, `concat`), `inputs` |
 | `logic` | `logic_op` (`union`, `intersect`, `diff`, `xor`, `atleast`), `inputs`, `min_count`, `key` (`line`, `fields`, `regex`), `key_fields`, `key_sep`, `key_regex`, `ignore_case`, `trim`, `keep_dups` |
 | `foreach` | `split` (`lines`, `blocks`, `files`), `glob`, `body` (`command`, `script`, `pipeline`), `workers`, oltre ai campi del corpo |
+| `repeat` | `body` (`command`, `script`, `pipeline`) e i campi del corpo, `check` (`after`, `before`), `test` (`converged`, `regex`, `lines`, `empty`, `exitcode`, `command`), `pattern`, `op`, `value`, `test_program` e `test_args` (test comando), `negate`, `max_iter` (default 10), `max_fail`, `inputs` (ingressi costanti) |
 | `subpipeline` | `pipeline` (percorso del file o `module:nome@vincolo`), `output_node`, `set_vars` |
 | `output` | `path` |
 
@@ -715,6 +757,8 @@ Le variabili `max_5xx` e `top` dispongono di un cursore, che consente di osserva
 In presenza di indirizzi da bloccare, un nodo `awk` scrive le regole `nft` in `results/ban-rules.nft`; il rapporto riunisce le tre sezioni.
 
 **Verifica dell'inventario** (`verifica-inventario.pipe.yaml`). Confronta l'inventario dei server (CSV) con l'elenco del sistema di monitoraggio. La chiave delle porte logiche è il campo 1 con separatore `,`, con le opzioni **Ignora maiuscole** e **Togli spazi**, poiché il sistema di monitoraggio riporta alcuni nomi in maiuscolo o con uno spazio iniziale. Uno script Python con quattro ingressi (`input: none`, argomenti `{in}`…`{in4}`) produce un riepilogo JSON: host monitorati, non monitorati, non presenti in inventario, non attivi.
+
+**Decodifica ripetuta degli URL** (`decodifica-url.pipe.yaml`). Richieste HTTP con parametri codificati da uno a tre livelli di percent-encoding, una tecnica comune per eludere i filtri. Un nodo **Ripeti** decodifica un livello per giro (script Python con `urllib.parse.unquote`) fino alla convergenza; un filtro `grep` individua quindi path traversal, SQL injection e XSS, e un nodo `awk` li conta per tipo.
 
 **Spazio sui dischi** (`spazio-dischi.pipe.yaml`). L'input è l'**output di un comando** (`df -P -k`), contrassegnato come *non deterministico*; un nodo `awk` con la variabile `threshold` individua i filesystem in esaurimento, e una Condizione *input vuoto* seleziona tra il messaggio di esito regolare e l'allarme.
 
@@ -800,6 +844,16 @@ Il rapporto (`results/fastq-qc-report.txt`) riunisce esito, statistiche e distri
 3. uno script Python calcola lo z-score del GC di ciascuna finestra e scrive in formato BED quelle che superano `{var:z}`; nei dati sintetici emergono la regione ricca di GC al centro di `chr1` e quella povera all'inizio del plasmide;
 4. una Condizione *input vuoto* scrive `results/gc-outliers.bed` solo in presenza di regioni anomale.
 
+### GC di fondo
+
+`gc-fondo.pipe.yaml` stima il contenuto GC di fondo del genoma escludendo le regioni anomale con il *sigma clipping* iterativo:
+
+1. `seqkit sliding` e `seqkit fx2tab` calcolano il GC di ciascuna finestra, che un nodo `awk` converte in formato BED; il nodo `seqkit sliding` ha due tentativi in caso di esaurimento della memoria (codice 137), con limite di memoria raddoppiato a ogni tentativo;
+2. un nodo **Ripeti** con corpo `awk` calcola media e deviazione standard del GC sulle finestre rimaste e scarta quelle con |z| oltre `{var:k}`; la condizione *dati invariati* arresta il ciclo quando nessuna finestra viene più scartata;
+3. un nodo `awk` riassume il GC di fondo (numero di finestre, media, deviazione standard), e una porta logica di esclusione ricava le finestre scartate, cioè le regioni con GC anomalo.
+
+Rispetto alla soglia calcolata in un solo passaggio (esempio *GC del genoma*), la stima iterativa non è influenzata dalle regioni anomale stesse: nei dati sintetici il GC di fondo risulta prossimo al 42% impostato dal generatore.
+
 ### Proteomica
 
 `proteomica.pipe.yaml` parte da una tabella di PSM (peptide-spectrum match) di due campioni, comprensiva delle decoy, e dal file FASTA delle proteine:
@@ -857,3 +911,11 @@ L'interfaccia adotta la lingua del sistema: italiano su un sistema in lingua ita
 - **Un nodo SSH termina con codice 255**: la connessione non è riuscita. Verificare con `ssh -o BatchMode=yes host true` da un terminale; è richiesta l'autenticazione a chiave.
 - **L'output risulta troncato**: nell'anteprima degli output di grandi dimensioni viene conservata solo la parte iniziale; il run completo conserva l'output integrale.
 - **Su Linux la finestra non si apre**: mancano le librerie OpenGL, X11 o Wayland; si vedano le note Linux nel README.
+
+## Licenza ed esclusione di responsabilità
+
+PipeNode Studio è software libero, distribuito con la GNU Affero General Public License v3.0 o successiva (`AGPL-3.0-or-later`): può essere utilizzato, studiato, modificato e ridistribuito; le versioni modificate, anche quelle offerte agli utenti in rete, devono rendere disponibile il loro codice sorgente con la stessa licenza.
+
+PipeNode Studio è fornito «così com'è», senza garanzie di alcun tipo, esplicite o implicite, comprese le garanzie di commerciabilità, di idoneità a uno scopo particolare e di non violazione di diritti di terzi (sezioni 15 e 16 della licenza). L'autore non risponde di danni diretti o indiretti, perdite di dati, interruzioni di servizio, risultati errati o altre conseguenze derivanti dall'uso del programma, delle pipeline, degli export e degli esempi.
+
+Spetta all'utente verificare i risultati e autorizzare soltanto pipeline di provenienza affidabile, in particolare quelle ricevute da terzi o eseguite su host remoti, in container e su cluster, nel rispetto delle politiche dei sistemi utilizzati. I risultati delle analisi bioinformatiche ottenuti con PipeNode Studio non sono destinati alla diagnosi né a decisioni cliniche. Gli esempi utilizzano dati sintetici e hanno scopo esclusivamente illustrativo.

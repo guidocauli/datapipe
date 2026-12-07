@@ -1,0 +1,111 @@
+# PipeNode Studio — esempio bioinformatico: stima robusta del contenuto GC di fondo del genoma
+# con il sigma clipping iterativo. Il nodo Ripeti scarta a ogni giro le finestre con |z| oltre
+# la soglia, ricalcolando media e deviazione standard sulle finestre rimaste, finché nessuna
+# finestra viene più scartata. Le finestre escluse sono le regioni con GC anomalo. Il nodo
+# seqkit ha due tentativi in caso di esaurimento della memoria (codice 137), con limite di
+# memoria raddoppiato a ogni tentativo. Ambiente conda dei nodi: environment.yml. Dati sintetici.
+pipenode: 3
+name: "GC di fondo (sigma clipping iterativo)"
+vars:
+  - name: win
+    value: "500"
+    min: 100
+    max: 5000
+    step: 100
+  - name: step
+    value: "250"
+    min: 50
+    max: 5000
+    step: 50
+  - name: k
+    value: "2.5"
+    min: 1.5
+    max: 5
+    step: 0.5
+nodes:
+  - id: g
+    type: input
+    label: "genome.fa"
+    pos: [40, 40]
+    source: "file"
+    path: "../data/genome.fa"
+  - id: win
+    type: command
+    label: "Finestre scorrevoli"
+    pos: [330, 40]
+    program: "seqkit"
+    conda: "../environment.yml"
+    args: ["sliding", "-W", "{var:win}", "-s", "{var:step}"]
+    mem_limit: 1024
+    retries: 2
+    retry_codes: [137]
+    retry_factor: 2
+  - id: gcw
+    type: command
+    label: "GC per finestra"
+    pos: [620, 40]
+    program: "seqkit"
+    conda: "../environment.yml"
+    args: ["fx2tab", "-n", "-i", "-g"]
+  - id: bed
+    type: command
+    label: "Finestre in BED con GC"
+    pos: [910, 40]
+    program: "awk"
+    args: ["-F", "\t", "{ n = split($1, a, \"_sliding:\"); split(a[2], r, \"-\"); printf \"%s\\t%d\\t%d\\t%s\\n\", a[1], r[1] - 1, r[2], $2 }"]
+  - id: clip
+    type: repeat
+    label: "Sigma clipping"
+    pos: [1200, 40]
+    program: "awk"
+    test: "converged"
+    max_iter: 20
+    args: ["-F", "\t", "-v", "k={var:k}", "{ l[NR] = $0; g[NR] = $4; s += $4; ss += $4 * $4 } END { if (NR == 0) exit; m = s / NR; sd = sqrt(ss / NR - m * m); if (sd == 0) sd = 1; for (i = 1; i <= NR; i++) { z = (g[i] - m) / sd; if (z <= k && z >= -k) print l[i] } }"]
+  - id: base
+    type: command
+    label: "GC di fondo"
+    pos: [1490, 40]
+    program: "awk"
+    args: ["-F", "\t", "{ s += $4; ss += $4 * $4 } END { m = s / NR; printf \"windows\\t%d\\nmean_gc\\t%.2f\\nsd_gc\\t%.2f\\n\", NR, m, sqrt(ss / NR - m * m) }"]
+  - id: excl
+    type: logic
+    label: "Finestre escluse"
+    pos: [1490, 204]
+    logic_op: "diff"
+    inputs: 2
+  - id: t_report_in1
+    type: command
+    label: "Titolo: GC di fondo (finestre conservate)"
+    pos: [1780, 40]
+    program: "sed"
+    args: ["1i == GC di fondo (finestre conservate) =="]
+  - id: t_report_in2
+    type: command
+    label: "Titolo: Finestre escluse (BED, GC %)"
+    pos: [1780, 204]
+    program: "sed"
+    args: ["1i == Finestre escluse (BED, GC %) =="]
+  - id: report
+    type: merge
+    label: "Rapporto"
+    pos: [2070, 122]
+    mode: "concat"
+    inputs: 2
+  - id: out
+    type: output
+    label: "Salva rapporto"
+    pos: [2360, 122]
+    path: "{dir}/results/gc-baseline.tsv"
+edges:
+  - [g.out, win.in]
+  - [win.out, gcw.in]
+  - [gcw.out, bed.in]
+  - [bed.out, clip.in]
+  - [clip.out, base.in]
+  - [bed.out, excl.in1]
+  - [clip.out, excl.in2]
+  - [base.out, t_report_in1.in]
+  - [excl.out, t_report_in2.in]
+  - [report.out, out.in]
+  - [t_report_in1.out, report.in1]
+  - [t_report_in2.out, report.in2]

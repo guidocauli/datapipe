@@ -44,7 +44,8 @@ Tutte le funzioni dell'interfaccia nativa sono nella barra dei menu (File, Modif
 ## Funzioni
 
 **Costruzione delle pipeline**
-- Nodi per qualsiasi programma, script inline (bash, sh, python, PowerShell, node, perl, ruby o qualsiasi interprete), condizioni, unioni, *Per ogni* (righe, blocchi, file) e sotto-pipeline.
+- Nodi per qualsiasi programma, script inline (bash, sh, python, PowerShell, node, perl, ruby o qualsiasi interprete), condizioni, unioni, *Per ogni* (righe, blocchi, file), *Ripeti* (ciclo con condizione) e sotto-pipeline.
+- **Ripeti**: il corpo (comando, script o sotto-pipeline) viene eseguito sui propri dati fino a una condizione, verificata prima o dopo ogni giro: dati invariati (convergenza), espressione regolare, numero di righe, codice di uscita o comando; con un limite di giri obbligatorio.
 - Import di un one-liner di shell (`cat log | grep -i error | sort | uniq -c`) come catena di nodi; 40 modelli di nodo inclusi più quelli personali.
 - Annulla/Ripeti, salvataggio automatico con recupero dopo una chiusura anomala, selezione multipla, allineamento, copia e incolla di gruppi di nodi tra pipeline, ricerca dei nodi.
 - Autocompletamento dei programmi dal PATH, con il percorso risolto e la versione a richiesta.
@@ -66,6 +67,7 @@ Tutte le funzioni dell'interfaccia nativa sono nella barra dei menu (File, Modif
 - **File grandi**: gli output oltre 32 MB vengono scritti su disco; con `--stream` le catene lineari di comandi vengono eseguite come una pipe di sistema.
 - **Cache persistente**: i risultati dei nodi locali lenti vengono conservati tra le sessioni; una **cache condivisa** su un filesystem comune è utilizzabile da un intero gruppo.
 - **Ripresa** di un run completo interrotto: i nodi già completati non si rieseguono (`run --resume`).
+- **Tentativi in caso di errore** per nodo, limitati a codici di uscita indicati, con limite di memoria e timeout moltiplicati a ogni tentativo; negli export diventano `retries` (Snakemake), `errorStrategy`/`maxRetries` (Nextflow) e `RETRY` (DAGMan).
 - **Profilo del run**: tempo, CPU, picco di memoria e core di ogni nodo, con diagramma di Gantt (`run --profile`); **limite di memoria** per nodo.
 - **Esecuzione su cluster** **Slurm** o **HTCondor**: i nodi Comando, Script e *Per ogni* vengono sottomessi come job, con il loro stato (in coda, in corso, numero del job) nel canvas.
 - Export come script **bash** autonomo, come cartella di passi per **make**, **Snakemake**, **HTCondor DAGMan** o **Nextflow**, come workflow **CWL v1.2**, o come workflow **Galaxy** (usegalaxy.it o server personalizzati).
@@ -134,6 +136,7 @@ I testi si trovano in `i18n/locales/it.json` e `i18n/locales/en.json` come coppi
 | Condizione | in | vero, falso | Regex, exit code, numero di righe, input vuoto, comando di test |
 | Unione | in1, in2… | out | Primo ramo attivo (if/else) o concatenazione |
 | Per ogni | in | stdout, stderr | Un comando, uno script o una sotto-pipeline per ogni riga, blocco o file, anche in parallelo |
+| Ripeti | in, in2… | stdout, stderr | Un comando, uno script o una sotto-pipeline ripetuti sui propri dati fino a una condizione |
 | Sotto-pipeline | in | stdout, stderr | Un altro file .pipe.yaml usato come nodo |
 | Output | in | — | Scrive su file, solo nel run completo |
 
@@ -189,6 +192,7 @@ I log `auth-esempio.log` e `auth-sample.log` contengono dati sintetici.
 - `correlazione-sicurezza.pipe.yaml`: accessi SSH falliti, blocklist del firewall e allowlist confrontati con tre porte logiche (chiave a espressione regolare sull'indirizzo IPv4); scrive le regole `nft`.
 - `verifica-inventario.pipe.yaml`: inventario dei server confrontato con il monitoraggio (porte logiche su un campo CSV, senza distinguere le maiuscole), riepilogo JSON da uno script Python a quattro ingressi.
 - `spazio-dischi.pipe.yaml`: input da un comando (`df -P -k`) con soglia regolabile.
+- `decodifica-url.pipe.yaml`: decodifica ripetuta (nodo Ripeti, fino alla convergenza) di richieste HTTP codificate più volte, con individuazione di path traversal, SQL injection e XSS.
 
 **Esempi bioinformatici** (`examples/bio`), con seqkit, samtools, bcftools e pandas da un ambiente conda (bioconda). PipeNode Studio crea automaticamente l'ambiente al primo run, da `environment.yml` e dal relativo lockfile; è sufficiente disporre di micromamba, mamba o conda:
 
@@ -199,6 +203,7 @@ pipenode run examples/bio/it/confronto-varianti.pipe.yaml
 - `qc-fastq.pipe.yaml`: controllo di qualità e filtro di letture FASTQ, quota di letture conservate, istogramma del GC.
 - `confronto-varianti.pipe.yaml`: filtro dei VCF, varianti comuni ed esclusive di due campioni con le porte logiche, annotazione con i geni del GFF3, `bcftools stats` di ogni VCF.
 - `gc-genoma.pipe.yaml`: `samtools faidx`, GC a finestre scorrevoli, regioni anomale in formato BED.
+- `gc-fondo.pipe.yaml`: GC di fondo del genoma con sigma clipping iterativo (nodo Ripeti, fino alla convergenza) e regioni escluse; tentativi in caso di esaurimento della memoria.
 - `proteomica.pipe.yaml`: filtro FDR dei PSM, proteine per campione con le porte logiche, quantificazione con pandas (log2 fold change), copertura di sequenza.
 
 Tutti i dati sono sintetici; `examples/generate.py` rigenera pipeline e dati. Il manuale ha un capitolo per ogni gruppo di esempi.
@@ -264,3 +269,9 @@ git tag v2026.12.6 && git push origin v2026.12.6
 ## Licenza
 
 PipeNode Studio — Guido Cauli <guido.cauli@gmail.com> — è software libero, distribuito con la [GNU Affero General Public License v3.0 o successiva](LICENSE) (`AGPL-3.0-or-later`). Può essere utilizzato, studiato, modificato e ridistribuito; le versioni modificate, anche quelle offerte agli utenti in rete (per esempio l'editor nel browser), devono rendere disponibile il loro codice sorgente con la stessa licenza.
+
+### Esclusione di responsabilità
+
+PipeNode Studio è fornito «così com'è», senza garanzie di alcun tipo, esplicite o implicite, comprese le garanzie di commerciabilità, di idoneità a uno scopo particolare e di non violazione di diritti di terzi (sezioni 15 e 16 della licenza). L'autore non risponde di danni diretti o indiretti, perdite di dati, interruzioni di servizio, risultati errati o altre conseguenze derivanti dall'uso del programma, delle pipeline, degli export e degli esempi.
+
+Spetta all'utente verificare i risultati e autorizzare soltanto pipeline di provenienza affidabile, in particolare quelle ricevute da terzi o eseguite su host remoti, in container e su cluster, nel rispetto delle politiche dei sistemi utilizzati. I risultati delle analisi bioinformatiche ottenuti con PipeNode Studio non sono destinati alla diagnosi né a decisioni cliniche. Gli esempi utilizzano dati sintetici e hanno scopo esclusivamente illustrativo.

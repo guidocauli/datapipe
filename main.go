@@ -99,6 +99,7 @@ func main() {
 		err = cmdGalaxy(args)
 	case "version", "--version", "-v":
 		fmt.Println(credits)
+		fmt.Println(i18n.T("cli.disclaimer"))
 	case "help", "-h", "--help":
 		usage()
 	default:

@@ -44,7 +44,8 @@ All the functions of the native interface are in the menu bar (File, Edit, View,
 ## Features
 
 **Building pipelines**
-- Nodes for any program, inline scripts (bash, sh, python, PowerShell, node, perl, ruby or any interpreter), conditions, merges, *For each* (lines, blocks, files) and sub-pipelines.
+- Nodes for any program, inline scripts (bash, sh, python, PowerShell, node, perl, ruby or any interpreter), conditions, merges, *For each* (lines, blocks, files), *Repeat* (loop with a condition) and sub-pipelines.
+- **Repeat**: the body (command, script or sub-pipeline) runs on its own data until a condition, checked before or after each iteration: data unchanged (convergence), regular expression, number of lines, exit code or command; with a mandatory iteration limit.
 - Import of a shell one-liner (`cat log | grep -i error | sort | uniq -c`) as a chain of nodes; 40 built-in node templates plus user-defined templates.
 - Undo/redo, autosave with recovery after a crash, multiple selection, alignment, copy/paste of node groups between pipelines, node search.
 - Program autocompletion from the PATH, with the resolved path and the version on request.
@@ -66,6 +67,7 @@ All the functions of the native interface are in the menu bar (File, Edit, View,
 - **Large files**: outputs over 32 MB go to disk; with `--stream` linear chains of commands run as a system pipe.
 - **Persistent cache**: results of slow local nodes survive between sessions; a **shared cache** on a common filesystem serves a whole group.
 - **Resume** of an interrupted full run: the nodes already completed are not rerun (`run --resume`).
+- **Retries after an error** per node, limited to given exit codes, with memory limit and timeout multiplied at each attempt; in the exports they become `retries` (Snakemake), `errorStrategy`/`maxRetries` (Nextflow) and `RETRY` (DAGMan).
 - **Run profile**: time, CPU, peak memory and cores of every node, with a Gantt chart (`run --profile`); per-node **memory limit**.
 - **Cluster execution** on **Slurm** or **HTCondor**: command, script and *For each* nodes become jobs, with their state (queued, running, job number) on the canvas.
 - Export to a standalone **bash** script, to a folder of steps for **make**, **Snakemake**, **HTCondor DAGMan** or **Nextflow**, to a **CWL v1.2** workflow, or to a **Galaxy** workflow (usegalaxy.it or custom servers).
@@ -134,6 +136,7 @@ The texts are in `i18n/locales/it.json` and `i18n/locales/en.json` as key → te
 | Condition | in | true, false | Regex, exit code, number of lines, empty input, test command |
 | Merge | in1, in2… | out | First active branch (if/else) or concatenation |
 | For each | in | stdout, stderr | A command, a script or a sub-pipeline for each line, block or file, also in parallel |
+| Repeat | in, in2… | stdout, stderr | A command, a script or a sub-pipeline repeated on its own data until a condition |
 | Sub-pipeline | in | stdout, stderr | Another .pipe.yaml file used as a node |
 | Output | in | — | Writes to a file, only in the full run |
 
@@ -189,6 +192,7 @@ The logs `auth-sample.log` and `auth-esempio.log` contain synthetic data.
 - `security-correlation.pipe.yaml`: failed SSH logins, firewall blocklist and allowlist compared with three logic gates (regex key on the IPv4 address); writes `nft` rules.
 - `inventory-check.pipe.yaml`: server inventory against the monitoring system (logic gates on a CSV field, case-insensitive), JSON summary from a four-input Python script.
 - `disk-usage.pipe.yaml`: input from a command (`df -P -k`) with an adjustable threshold.
+- `url-decoding.pipe.yaml`: repeated decoding (Repeat node, until convergence) of HTTP requests encoded several times, with detection of path traversal, SQL injection and XSS.
 
 **Bioinformatics examples** (`examples/bio`), with seqkit, samtools, bcftools and pandas from a conda environment (bioconda). PipeNode Studio creates the environment automatically on the first run, from `environment.yml` and its lockfile; micromamba, mamba or conda is required:
 
@@ -199,6 +203,7 @@ pipenode run examples/bio/en/variant-comparison.pipe.yaml
 - `fastq-qc.pipe.yaml`: FASTQ quality control and filtering, share of reads kept, GC histogram.
 - `variant-comparison.pipe.yaml`: VCF filter, shared and private variants of two samples with logic gates, annotation with the GFF3 genes, `bcftools stats` for every VCF.
 - `genome-gc.pipe.yaml`: `samtools faidx`, GC in sliding windows, anomalous regions in BED format.
+- `gc-baseline.pipe.yaml`: baseline GC of the genome with iterative sigma clipping (Repeat node, until convergence) and excluded regions; retries when memory runs out.
 - `proteomics.pipe.yaml`: FDR filter of PSMs, proteins per sample with logic gates, pandas quantification (log2 fold change), sequence coverage.
 
 All data are synthetic; `examples/generate.py` regenerates pipelines and data. The manual has a chapter for each group of examples.
@@ -264,3 +269,9 @@ git tag v2026.12.6 && git push origin v2026.12.6
 ## License
 
 PipeNode Studio — Guido Cauli <guido.cauli@gmail.com> — is free software, distributed under the [GNU Affero General Public License v3.0 or later](LICENSE) (`AGPL-3.0-or-later`). It may be used, studied, modified and redistributed; modified versions, including those offered to users over a network (for example the browser editor), must make their source code available under the same license.
+
+### Disclaimer
+
+PipeNode Studio is provided "as is", without warranty of any kind, express or implied, including the warranties of merchantability, fitness for a particular purpose and non-infringement (sections 15 and 16 of the license). The author shall not be liable for any direct or indirect damage, data loss, service interruption, incorrect results or other consequences arising from the use of the program, of the pipelines, of the exports and of the examples.
+
+Users are responsible for verifying the results and for authorising only pipelines from trusted sources, in particular those received from third parties or run on remote hosts, in containers and on clusters, in compliance with the policies of the systems used. Results of bioinformatics analyses obtained with PipeNode Studio are not intended for diagnosis or clinical decisions. The examples use synthetic data and are for illustration only.

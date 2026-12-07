@@ -95,6 +95,7 @@ The status line at the top right reports the result of the last run; the core me
 | **Merge** | Joins branches: the first active one, or all of them concatenated. |
 | **Logic gate** | Combines streams as sets: union, intersection, exclusion, exclusive, at least K inputs, by key. |
 | **For each** | Runs a command, a script or a sub-pipeline for each line, block or file. |
+| **Repeat** | Runs a command, a script or a sub-pipeline several times on its own data, until a condition is met (for example convergence). |
 | **Sub-pipeline** | Uses another `.pipe.yaml` file as a single node. |
 | **Output** | Writes the data to a file, only in the full run. |
 
@@ -124,7 +125,7 @@ The program is looked up in the PATH or given as a path; the field suggests the 
 - **Output**: `stdout`, or `file {out}` when the program writes to a file given in the arguments.
 - **Accepted codes**: the exit codes that count as success (for `grep`, 1 means "nothing found": use `0, 1`).
 - **Inputs**: how many input ports the node has (for programs such as `diff` or `join`).
-- **Timeout**: seconds after which the preview stops the program.
+- **Timeout**: seconds after which the program is stopped, in the preview and in the full run; without a value, the preview uses the pipeline timeout (10 seconds) and the full run has no limit.
 
 ### Node flags
 
@@ -220,6 +221,45 @@ A **Merge** node joins the branches again: *first active branch* behaves like if
 The outputs of the items are joined in the order of the items. In the preview only the first 20 files are processed.
 
 A **Sub-pipeline** node runs another `.pipe.yaml` file or a module of the library (chapter *Modules, versions and collaboration*): the data goes to its first Input node, and the output is the data reaching its Output nodes, or, if it has none, that of its final nodes (or the node given in *Output node*). If the sub-pipeline declares variables, the inspector shows a field for each one, with the default as a hint; otherwise variables are passed one per line as `name=value`. **Open** opens the sub-pipeline for editing.
+
+## Repetitions and retries
+
+The graph of a pipeline admits no cycles: repetitions are expressed with the **Repeat** node, which contains the loop, and with the **retries** of single nodes. The other needs that a program would cover with a jump are met by existing constructs: steps are skipped with a **Condition** and a **Merge**, and a run is restarted from a given point with **Run up to here** and with the resume of an interrupted run.
+
+### Repeat node
+
+The **Repeat** node runs its body (a command, a script or a sub-pipeline) several times: the output of each iteration becomes the input of the next one. Typical applications are iterative procedures that stop at convergence: repeated correction of an assembly (polishing), iterative mapping on a consensus, iterative removal of outliers (sigma clipping), decoding of data encoded several times.
+
+- **Check**: *repeat until* (checked after each iteration: the body runs at least once and the loop ends when the condition is true) or *repeat while* (checked before each iteration: the loop continues while the condition is true and may run no iteration at all).
+- **Condition**: *data unchanged* (true when the last iteration did not modify the data: the convergence criterion), regular expression, number of lines, empty data, exit code of the last iteration, or a command that receives the data on stdin (true with code 0). **Negated condition** inverts the condition, for example to repeat while the data are not empty.
+- **Maximum iterations**: a mandatory limit, 10 by default. When the limit is reached the node returns the data of the last iteration; with **Error when the limit is reached** it ends with an error instead.
+- **Constant inputs**: with a command or script body, the inputs `in2`, `in3`… stay the same at every iteration (for example the reads, while the reference changes); they are used in the arguments as `{in2}`, `{in3}`.
+- **Placeholders**: `{iter}` is the iteration number, from 1; `{in}` holds the data of the iteration as a file.
+
+In the preview iterations stop at 5 and the result is marked as partial. The message of the node reports the number of iterations and the reason for stopping; the history records the number of iterations.
+
+### Retries after an error
+
+Command, Script, For each and Repeat nodes have the **Retries after an error** section, which applies to the full run (in the preview an error is shown at once):
+
+- **Additional attempts**: the maximum number of new runs after an error (up to 20);
+- **Codes that trigger a retry**: exit codes that cause a retry, for example 137 (process killed when memory ran out) or 140 (Slurm time limit); with an empty field any error causes a retry. Exceeding the memory limit or the timeout of the node always causes a retry;
+- **Resource factor**: at each new attempt the memory limit and the timeout are multiplied by the given factor (with 2: 4 GB, 8 GB, 16 GB); the value 1 leaves them unchanged. On clusters the factor applies to the resources requested by the jobs.
+
+The message of the node reports the attempt with which it ended; the history records it.
+
+### Repetitions and retries in exports
+
+| Export | Repeat node | Retries |
+| --- | --- | --- |
+| Bash script, Makefile | `while` loop in the step of the node | retry loop in the step, with timeout and factor |
+| Snakemake | loop in the step of the node | `retries` and resources (`mem_mb`, `runtime`) as functions of the attempt; Snakemake retries after any error |
+| Nextflow | loop in the step of the node | `errorStrategy` with the given codes, `maxRetries`, `memory` and `time` as functions of `task.attempt` |
+| HTCondor DAGMan | loop in the step of the node | `RETRY`, `request_memory` as a function of `$(RETRY)`; with the given codes, a POST script decides whether to retry |
+| CWL | unrolled up to the maximum iterations: each iteration after the first is a step with `when` | not translated: configured in the engine (for example `toil-cwl-runner --retryCount`) |
+| Galaxy | unrolled up to the maximum iterations, with `when` and `pick_value`; the *data unchanged* condition requires the wrappers | not translated: configured on the server |
+
+CWL and Galaxy have no loops: unrolling produces one step per iteration up to the given maximum, and each iteration after the first runs only if the condition requires it; the result is that of the last iteration executed. The export report notes the unrolling and the parts not translated.
 
 ## Multiple cores
 
@@ -417,7 +457,7 @@ For a slow or remote node, **Freeze output** saves its current output in `.pipen
 
 **Export** produces:
 
-- **Bash script**: a standalone script equivalent to the full run;
+- **Bash script**: a standalone script equivalent to the full run, including the node timeouts (with the coreutils `timeout` command, or `gtimeout` on macOS);
 - **Makefile**, **Snakemake**, **HTCondor DAGMan** or **Nextflow**: a folder with one script per node in `steps/` and the orchestration file. Conditions and merges work through state files in the work folder (`work/`, for Nextflow `work-pipenode/`). DAGMan requires a shared filesystem. Nextflow (DSL2) has one process per node, `main.nf` and a `nextflow.config` with the `standard`, `slurm` and `htcondor` profiles (`nextflow run main.nf -profile slurm`); the cores and memory of the nodes become the `cpus` and `memory` of the processes;
 - **CWL v1.2**: `workflow.cwl` (one `CommandLineTool` per node, in *packed* form), `inputs.yml` with files and variables, and `README.txt` with notes on the nodes translated approximately. It runs with `cwltool workflow.cwl inputs.yml` or with Toil, Arvados and the other CWL engines. Conditions become steps with `when`, For each nodes a `scatter`, sub-pipelines a nested workflow; the node's conda environment becomes a `SoftwareRequirement` (`cwltool --beta-conda-dependencies`), the container a `DockerRequirement`, cores and memory a `ResourceRequirement`;
 - **Galaxy workflow**: see *Export to Galaxy*.
@@ -591,7 +631,7 @@ edges:
 
 ### Format versions
 
-`pipenode:` is the format version. PipeNode Studio saves every file with the lowest version that describes its content: a pipeline that does not use the features of format 2 (typed parameters, modules and versions, conda environments, memory limit, cluster) stays at format 1 and also opens with PipeNode Studio 2026.12.4 and earlier; one that uses them declares format 2, and an older version refuses it with a message instead of ignoring those fields. Files of an earlier format are upgraded automatically when opened.
+`pipenode:` is the format version. PipeNode Studio saves every file with the lowest version that describes its content: a pipeline that does not use the features of format 2 (typed parameters, modules and versions, conda environments, memory limit, cluster) stays at format 1 and also opens with PipeNode Studio 2026.12.4 and earlier; one that uses them declares format 2. Format 3 is required by Repeat nodes and by retries after an error (versions after 2026.12.6). An older version of the program refuses a newer format with a message instead of ignoring its fields. Files of an earlier format are upgraded automatically when opened.
 
 `pipenode check` (and **Check** in the interface) reports the fields PipeNode Studio does not know, with their line number: usually typos (`condaa`, `tipe`), which would otherwise be ignored and lost at the first save.
 
@@ -632,12 +672,13 @@ vars:
 | Field | Meaning |
 | --- | --- |
 | `id` | unique identifier, used in edges and by `--until` |
-| `type` | `input`, `command`, `script`, `condition`, `merge`, `logic`, `foreach`, `subpipeline`, `output` |
+| `type` | `input`, `command`, `script`, `condition`, `merge`, `logic`, `foreach`, `repeat`, `subpipeline`, `output` |
 | `label` | label shown on the canvas |
 | `pos` | `[x, y]` position on the canvas |
 | `flags` | `effects`, `nondeterministic`, `full_input` |
 | `env` | environment variables of the program (`NAME: value`) |
-| `timeout` | maximum seconds in the preview, for this node |
+| `timeout` | maximum seconds of the node, in the preview and in the full run (for For each and Repeat: of each item or iteration) |
+| `retries`, `retry_codes`, `retry_factor` | additional attempts, exit codes that trigger a retry, growth factor of memory and timeout (Command, Script, For each, Repeat) |
 | `frozen`, `frozen_file` | frozen output and the file that holds it |
 | `local` | with a cluster configured, the node still runs on this machine |
 | `conda` | `environment.yml` file of the node's environment (Command, Script, For each); the lockfile sits next to it |
@@ -653,6 +694,7 @@ vars:
 | `merge` | `mode` (`first`, `concat`), `inputs` |
 | `logic` | `logic_op` (`union`, `intersect`, `diff`, `xor`, `atleast`), `inputs`, `min_count`, `key` (`line`, `fields`, `regex`), `key_fields`, `key_sep`, `key_regex`, `ignore_case`, `trim`, `keep_dups` |
 | `foreach` | `split` (`lines`, `blocks`, `files`), `glob`, `body` (`command`, `script`, `pipeline`), `workers`, plus the fields of the body |
+| `repeat` | `body` (`command`, `script`, `pipeline`) and the fields of the body, `check` (`after`, `before`), `test` (`converged`, `regex`, `lines`, `empty`, `exitcode`, `command`), `pattern`, `op`, `value`, `test_program` and `test_args` (command test), `negate`, `max_iter` (default 10), `max_fail`, `inputs` (constant inputs) |
 | `subpipeline` | `pipeline` (path of the file or `module:name@constraint`), `output_node`, `set_vars` |
 | `output` | `path` |
 
@@ -718,6 +760,8 @@ The `max_5xx` and `top` variables have a slider: moving them shows at once how t
 If there are IPs to block, an `awk` node writes the `nft` rules to `results/ban-rules.nft`; the report joins the three sections.
 
 **Inventory check** (`inventory-check.pipe.yaml`). Compares the server inventory (CSV) with the list of the monitoring system. The key of the logic gates is field 1 with the `,` separator, **Ignore case** and **Trim spaces**, because the monitoring system writes some names in upper case or with a leading space. A Python script with four inputs (`input: none`, arguments `{in}`…`{in4}`) produces a JSON summary: monitored hosts, not monitored, not in the inventory, not up.
+
+**Repeated URL decoding** (`url-decoding.pipe.yaml`). HTTP requests whose parameters are encoded with one to three levels of percent-encoding, a common technique to evade filters. A **Repeat** node decodes one level per iteration (Python script with `urllib.parse.unquote`) until convergence; a `grep` filter then finds path traversal, SQL injection and XSS, and an `awk` node counts them by type.
 
 **Disk usage** (`disk-usage.pipe.yaml`). The input is the **output of a command** (`df -P -k`), marked *nondeterministic*; an `awk` with the `threshold` variable finds the full filesystems and an *empty input* Condition chooses between the all-clear message and the alert.
 
@@ -803,6 +847,16 @@ The report (`results/fastq-qc-report.txt`) joins the verdict, the statistics and
 3. a Python script computes the z-score of the GC of every window and writes in BED format those beyond `{var:z}`; in the synthetic data the GC-rich region in the middle of `chr1` and the GC-poor one at the start of the plasmid stand out;
 4. an *empty input* Condition writes `results/gc-outliers.bed` only if there are anomalous regions.
 
+### GC baseline
+
+`gc-baseline.pipe.yaml` estimates the baseline GC content of the genome, excluding the anomalous regions with iterative *sigma clipping*:
+
+1. `seqkit sliding` and `seqkit fx2tab` compute the GC of each window, which an `awk` node converts to BED format; the `seqkit sliding` node has two retries when memory runs out (code 137), with the memory limit doubled at each attempt;
+2. a **Repeat** node with an `awk` body computes mean and standard deviation of the GC on the remaining windows and discards those with |z| above `{var:k}`; the *data unchanged* condition stops the loop when no window is discarded any more;
+3. an `awk` node summarises the baseline GC (number of windows, mean, standard deviation), and an exclusion logic gate derives the discarded windows, that is the regions with anomalous GC.
+
+Compared with a threshold computed in a single pass (example *Genome GC*), the iterative estimate is not influenced by the anomalous regions themselves: on the synthetic data the baseline GC is close to the 42% set by the generator.
+
 ### Proteomics
 
 `proteomics.pipe.yaml` starts from a table of PSMs (peptide-spectrum matches) of two samples, with decoys, and from the protein FASTA:
@@ -860,3 +914,11 @@ The interface follows the language of the system: Italian on an Italian system, 
 - **An SSH node fails with code 255**: the connection failed. Try `ssh -o BatchMode=yes host true` in a terminal; key authentication is required.
 - **The output is cut**: in the preview only the first part of large outputs is kept; the full run keeps everything.
 - **Linux, the window does not open**: the OpenGL, X11 or Wayland libraries are missing; see the Linux notes in the README.
+
+## License and disclaimer
+
+PipeNode Studio is free software, distributed under the GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`): it may be used, studied, modified and redistributed; modified versions, including those offered to users over a network, must make their source code available under the same license.
+
+PipeNode Studio is provided "as is", without warranty of any kind, express or implied, including the warranties of merchantability, fitness for a particular purpose and non-infringement (sections 15 and 16 of the license). The author shall not be liable for any direct or indirect damage, data loss, service interruption, incorrect results or other consequences arising from the use of the program, of the pipelines, of the exports and of the examples.
+
+Users are responsible for verifying the results and for authorising only pipelines from trusted sources, in particular those received from third parties or run on remote hosts, in containers and on clusters, in compliance with the policies of the systems used. Results of bioinformatics analyses obtained with PipeNode Studio are not intended for diagnosis or clinical decisions. The examples use synthetic data and are for illustration only.

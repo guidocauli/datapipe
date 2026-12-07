@@ -62,8 +62,10 @@ func (a *App) repeatBody(box *fyne.Container, n *engine.Node) {
 }
 
 // repeatCondition: condizione, verifica, limite dei giri.
-func (a *App) repeatCondition(box *fyne.Container, n *engine.Node, onEdit func()) {
-	box.Add(fieldLabel(i18n.T("gui.repeat.section")))
+func (a *App) repeatCondition(box *fyne.Container, n *engine.Node, header bool, onEdit func()) {
+	if header {
+		box.Add(fieldLabel(i18n.T("gui.repeat.section")))
+	}
 	box.Add(field(i18n.T("gui.repeat.check"), choice(checkOpts(), checkOf(n), func(v string) {
 		n.Check = v
 		if v == engine.CheckAfter {
@@ -102,7 +104,7 @@ func (a *App) repeatCondition(box *fyne.Container, n *engine.Node, onEdit func()
 
 func (a *App) repeatInspector(box *fyne.Container, n *engine.Node) {
 	a.repeatBody(box, n)
-	a.repeatCondition(box, n, func() { a.renderInspector(); a.onEdit(true) })
+	a.repeatCondition(box, n, true, func() { a.renderInspector(); a.onEdit(true) })
 	if bodyOf(n) != "pipeline" {
 		a.condaFields(box, n)
 		a.coreFields(box, n, false)
@@ -165,7 +167,7 @@ func (a *App) wizRepeat(n *engine.Node) []wizStep {
 		}},
 		{title: i18n.T("gui.repeat.section"), build: func(rebuild func()) []fyne.CanvasObject {
 			box := container.NewVBox()
-			a.repeatCondition(box, n, rebuild)
+			a.repeatCondition(box, n, false, rebuild)
 			return []fyne.CanvasObject{box}
 		}},
 	}

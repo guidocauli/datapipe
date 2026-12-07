@@ -61,7 +61,7 @@ def node_rows(n):
     """Numero di righe di porte di un nodo, come nel canvas di PipeNode Studio."""
     t = n["type"]
     k = n.get("inputs", 1)
-    ins = 0 if t == "input" else (k if t in ("merge", "logic", "command", "script") else 1)
+    ins = 0 if t == "input" else (k if t in ("merge", "logic", "command", "script", "repeat") else 1)
     outs = {"input": 1, "merge": 1, "logic": 1, "condition": 2, "output": 0}.get(t, 2)
     return max(1, ins, outs)
 
@@ -99,8 +99,13 @@ def emit_pipeline(p, lang):
     out = []
     for line in pick(p["comment"], lang).strip().split("\n"):
         out.append("# " + line if line else "#")
-    # formato 2 se la pipeline usa campi del formato 2 (ambienti conda dei nodi)
-    out.append("pipenode: %d" % (2 if any(n.get("conda") for n in p["nodes"]) else 1))
+    # formato 3 con nodi Ripeti o tentativi, 2 con ambienti conda dei nodi, altrimenti 1
+    ver = 1
+    if any(n.get("conda") for n in p["nodes"]):
+        ver = 2
+    if any(n["type"] == "repeat" or n.get("retries") for n in p["nodes"]):
+        ver = 3
+    out.append("pipenode: %d" % ver)
     out.append("name: " + q(pick(p["name"], lang)))
     if p.get("vars"):
         out.append("vars:")
@@ -206,6 +211,27 @@ def gen_inventory(rng):
         name = h.upper() if h == "db02" else (" " + h if h == "ldap02" else h)
         mon.append("%s,%s,2026-12-04T%02d:%02d:00Z" % (name, st, rng.randint(6, 20), rng.randint(0, 59)))
     return "\n".join(inv) + "\n", "\n".join(mon) + "\n"
+
+
+def gen_encoded_requests(rng):
+    """Richieste HTTP con parametri codificati da uno a tre livelli (percent-encoding)."""
+    from urllib.parse import quote
+    clean = ["/index.html", "/search?q=pipeline+editor", "/api/v1/items?page=2", "/static/app.js", "/login?next=%2Fadmin",
+             "/images/logo.png", "/api/v1/orders?status=open"]
+    attacks = ["/download?file=../../etc/passwd", "/search?q=' OR 1=1--", "/page?id=<script>alert(1)</script>",
+               "/static/../../../../etc/shadow", "/api/v1/items?sort=1;DROP TABLE items", "/view?tpl=..\\..\\windows\\win.ini"]
+    lines = []
+    for _ in range(60):
+        if rng.random() < 0.7:
+            lines.append(rng.choice(clean))
+            continue
+        a = rng.choice(attacks)
+        path, _, query = a.partition("?")
+        enc = query if query else path
+        for _ in range(rng.choice([1, 2, 2, 3])):
+            enc = quote(enc, safe="=&+")
+        lines.append(path + "?" + enc if query else enc)
+    return "\n".join(lines) + "\n"
 
 
 # ------------------------------------------------------------------ dati: biologia
@@ -552,6 +578,37 @@ The result depends on the machine: the input node is marked nondeterministic."""
 
 # ------------------------------------------------------------------ pipeline: biologia
 
+ADV.append({"file": tr("decodifica-url.pipe.yaml", "url-decoding.pipe.yaml"),
+ "comment": tr("""PipeNode Studio — esempio avanzato: decodifica ripetuta di richieste HTTP codificate più volte
+(percent-encoding a più livelli, una tecnica comune per eludere i filtri). Il nodo Ripeti
+decodifica un livello per giro finché i dati non cambiano più (convergenza), poi un filtro
+individua path traversal, SQL injection e XSS. Dati sintetici.""", """PipeNode Studio — advanced example: repeated decoding of HTTP requests encoded several times
+(multi-level percent-encoding, a common technique to evade filters). The Repeat node decodes
+one level per iteration until the data no longer change (convergence), then a filter finds
+path traversal, SQL injection and XSS. Synthetic data."""),
+ "name": tr("Decodifica ripetuta degli URL", "Repeated URL decoding"),
+ "nodes": [
+  {"id": "req", "type": "input", "label": tr("Richieste (path e query)", "Requests (path and query)"), "pos": [40, 160], "source": "file", "path": "../data/encoded-requests.txt"},
+  {"id": "dec", "type": "repeat", "label": tr("Decodifica fino alla convergenza", "Decode until convergence"), "pos": [320, 160],
+   "body": "script", "lang": "python", "test": "converged", "max_iter": 8,
+   "code": """import sys
+from urllib.parse import unquote
+
+# un livello di percent-encoding per giro
+for line in sys.stdin:
+    sys.stdout.write(unquote(line))
+"""},
+  {"id": "attacks", "type": "command", "label": tr("Richieste sospette", "Suspicious requests"), "pos": [600, 160], "program": "grep",
+   "args": ["-E", "-i", "\\.\\.[/\\\\]|' or |;drop |<script"], "ok_codes": [0, 1]},
+  {"id": "count", "type": "command", "label": tr("Conteggio per tipo", "Count per type"), "pos": [880, 160], "program": "awk",
+   "args": ["{ t = tolower($0) ~ /<script/ ? \"xss\" : tolower($0) ~ /( or |;drop )/ ? \"sqli\" : \"traversal\"; c[t]++ } END { for (k in c) print k \"\\t\" c[k] }"]},
+  {"id": "report", "type": "merge", "label": tr("Rapporto", "Report"), "pos": [1160, 160], "mode": "concat", "inputs": 2},
+  {"id": "out", "type": "output", "label": tr("Salva rapporto", "Save report"), "pos": [1440, 160], "path": "{dir}/results/decoded-attacks.txt"},
+ ],
+ "edges": [("req.out", "dec.in"), ("dec.out", "attacks.in"), ("attacks.out", "count.in"), ("count.out", "report.in1"), ("attacks.out", "report.in2"), ("report.out", "out.in")],
+ "titles": {"report.in1": tr("Richieste sospette per tipo", "Suspicious requests by type"), "report.in2": tr("Richieste decodificate", "Decoded requests")},
+ "final": "report"})
+
 ENVF = "../environment.yml"  # ambiente conda dei nodi (lockfile accanto)
 BIO = []
 
@@ -734,6 +791,43 @@ for contig, start, end, gc in wins:
  "titles": {"report.in1": tr("Contig (samtools faidx)", "Contigs (samtools faidx)"), "report.in2": tr("Finestre con GC anomalo (BED)", "Windows with anomalous GC (BED)")},
  "final": "report"})
 
+BIO.append({"file": tr("gc-fondo.pipe.yaml", "gc-baseline.pipe.yaml"),
+ "comment": tr("""PipeNode Studio — esempio bioinformatico: stima robusta del contenuto GC di fondo del genoma
+con il sigma clipping iterativo. Il nodo Ripeti scarta a ogni giro le finestre con |z| oltre
+la soglia, ricalcolando media e deviazione standard sulle finestre rimaste, finché nessuna
+finestra viene più scartata. Le finestre escluse sono le regioni con GC anomalo. Il nodo
+seqkit ha due tentativi in caso di esaurimento della memoria (codice 137), con limite di
+memoria raddoppiato a ogni tentativo. Ambiente conda dei nodi: environment.yml. Dati sintetici.""",
+ """PipeNode Studio — bioinformatics example: robust estimate of the baseline GC content of the
+genome with iterative sigma clipping. At each iteration the Repeat node discards the windows
+with |z| above the threshold, recomputing mean and standard deviation on the remaining
+windows, until no window is discarded. The excluded windows are the regions with anomalous
+GC. The seqkit node has two retries when it runs out of memory (code 137), with the memory
+limit doubled at each attempt. conda environment of the nodes: environment.yml. Synthetic data."""),
+ "name": tr("GC di fondo (sigma clipping iterativo)", "GC baseline (iterative sigma clipping)"),
+ "vars": [{"name": "win", "value": 500, "min": 100, "max": 5000, "step": 100},
+          {"name": "step", "value": 250, "min": 50, "max": 5000, "step": 50}, {"name": "k", "value": 2.5, "min": 1.5, "max": 5, "step": 0.5}],
+ "nodes": [
+  {"id": "g", "type": "input", "label": "genome.fa", "pos": [40, 160], "source": "file", "path": "../data/genome.fa"},
+  {"id": "win", "type": "command", "label": tr("Finestre scorrevoli", "Sliding windows"), "pos": [320, 160], "program": "seqkit", "conda": ENVF,
+   "args": ["sliding", "-W", "{var:win}", "-s", "{var:step}"], "mem_limit": 1024, "retries": 2, "retry_codes": [137], "retry_factor": 2},
+  {"id": "gcw", "type": "command", "label": tr("GC per finestra", "GC per window"), "pos": [600, 160], "program": "seqkit", "conda": ENVF, "args": ["fx2tab", "-n", "-i", "-g"]},
+  {"id": "bed", "type": "command", "label": tr("Finestre in BED con GC", "Windows as BED with GC"), "pos": [880, 160], "program": "awk",
+   "args": ["-F", "\t", "{ n = split($1, a, \"_sliding:\"); split(a[2], r, \"-\"); printf \"%s\\t%d\\t%d\\t%s\\n\", a[1], r[1] - 1, r[2], $2 }"]},
+  {"id": "clip", "type": "repeat", "label": tr("Sigma clipping", "Sigma clipping"), "pos": [1160, 160], "program": "awk", "test": "converged", "max_iter": 20,
+   "args": ["-F", "\t", "-v", "k={var:k}",
+            "{ l[NR] = $0; g[NR] = $4; s += $4; ss += $4 * $4 } END { if (NR == 0) exit; m = s / NR; sd = sqrt(ss / NR - m * m); if (sd == 0) sd = 1; for (i = 1; i <= NR; i++) { z = (g[i] - m) / sd; if (z <= k && z >= -k) print l[i] } }"]},
+  {"id": "base", "type": "command", "label": tr("GC di fondo", "Baseline GC"), "pos": [1440, 60], "program": "awk",
+   "args": ["-F", "\t", "{ s += $4; ss += $4 * $4 } END { m = s / NR; printf \"windows\\t%d\\nmean_gc\\t%.2f\\nsd_gc\\t%.2f\\n\", NR, m, sqrt(ss / NR - m * m) }"]},
+  {"id": "excl", "type": "logic", "label": tr("Finestre escluse", "Excluded windows"), "pos": [1440, 240], "logic_op": "diff", "inputs": 2},
+  {"id": "report", "type": "merge", "label": tr("Rapporto", "Report"), "pos": [1720, 160], "mode": "concat", "inputs": 2},
+  {"id": "out", "type": "output", "label": tr("Salva rapporto", "Save report"), "pos": [2000, 160], "path": "{dir}/results/gc-baseline.tsv"},
+ ],
+ "edges": [("g.out", "win.in"), ("win.out", "gcw.in"), ("gcw.out", "bed.in"), ("bed.out", "clip.in"), ("clip.out", "base.in"),
+           ("bed.out", "excl.in1"), ("clip.out", "excl.in2"), ("base.out", "report.in1"), ("excl.out", "report.in2"), ("report.out", "out.in")],
+ "titles": {"report.in1": tr("GC di fondo (finestre conservate)", "Baseline GC (retained windows)"), "report.in2": tr("Finestre escluse (BED, GC %)", "Excluded windows (BED, GC %)")},
+ "final": "report"})
+
 BIO.append({"file": tr("proteomica.pipe.yaml", "proteomics.pipe.yaml"),
  "comment": tr("""PipeNode Studio — esempio di proteomica: filtro FDR di una tabella di PSM (escluse le decoy),
 proteine identificate nei campioni A e B confrontate con le porte logiche,
@@ -839,6 +933,7 @@ def main():
     inv, mon = gen_inventory(rng)
     write(os.path.join(data, "inventory.csv"), inv)
     write(os.path.join(data, "monitoring.csv"), mon)
+    write(os.path.join(data, "encoded-requests.txt"), gen_encoded_requests(random.Random(7)))
 
     brng = random.Random(42)
     bdata = os.path.join(HERE, "bio", "data")
