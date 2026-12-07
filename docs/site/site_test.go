@@ -39,8 +39,18 @@ func TestSite(t *testing.T) {
 	for _, lang := range []string{"en", "it"} {
 		b, _ := os.ReadFile(filepath.Join(out, lang, "index.html"))
 		h := string(b)
-		if n := strings.Count(h, `class="card"`); n != len(homes[lang].Fields) {
+		feat := 0
+		if i := strings.Index(h, `<section id="features">`); i >= 0 {
+			feat = strings.Count(h[i:i+strings.Index(h[i:], "</section>")], `class="card"`)
+		}
+		if feat < 6 {
+			t.Errorf("%s: %d schede delle caratteristiche", lang, feat)
+		}
+		if n := strings.Count(h, `class="card"`) - feat; n != len(homes[lang].Fields) {
 			t.Errorf("%s: %d schede degli ambiti biologici", lang, n)
+		}
+		if strings.Contains(h, `id="`+homes[lang].Highlights+`"`) {
+			t.Errorf("%s: caratteristiche ripetute nella panoramica", lang)
 		}
 		if n := strings.Count(h, "/examples/bio/"+lang+"/"); n != 5 {
 			t.Errorf("%s: %d esempi biologici collegati", lang, n)

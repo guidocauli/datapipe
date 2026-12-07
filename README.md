@@ -10,7 +10,19 @@ PipeNode Studio is a graphical editor of node pipelines for Linux, Windows and m
 
 The interface is available in **English** and **Italian**, with a user manual built into the program: **?** in the toolbar or F1 (in the browser editor, **?** opens it in a new tab; from the terminal, `pipenode manual`). Every button explains itself in a tooltip.
 
-> Up to version 2026.12.8 the program was called **DataPipe**. Files, settings, run history, environment variables (`DATAPIPE_*`) and conda environments of DataPipe keep working; the new packages replace the old one (details in the [changelog](CHANGELOG.md)).
+## Key features
+
+- **Results are visible while the pipeline is built.** At every change each node shows its output on a sample of the data: filters, thresholds and regular expressions are tuned by observing their effect, without write–run–fix cycles.
+- **From prototype to production without rewriting.** The same pipeline becomes a Snakemake, Nextflow, CWL, Galaxy or HTCondor DAGMan workflow, or a standalone bash or Python script: it is designed with the preview and executed with the tool adopted by the group or the computing centre.
+- **Bioinformatics with the usual tools.** Any bioconda program or container image becomes a node, with the conda environment created and pinned by PipeNode Studio: FASTQ quality control, variant comparison, proteomics, iterative estimates up to convergence.
+- **Shell one-liners become documented pipelines.** A `grep | sort | uniq -c` chain is imported as a readable, editable graph; log reports, inventory-versus-monitoring checks, lists of addresses or accounts are maintained over time instead of remaining in the terminal history.
+- **Automation for system administration.** Execution over SSH on remote hosts without agents, scheduling with systemd timers or cron, folder watching and email notifications; the exported script runs on servers without PipeNode Studio, Windows included.
+- **Set comparisons with logic gates.** Intersections, differences and "at least K of N" conditions on lines, fields or regular expressions: variants shared by several samples, hosts present in the inventory but missing from monitoring, accounts defined on a single server.
+- **Documented reproducibility.** Conda lockfiles, container digests, SHA-256 hashes of inputs and outputs, RO-Crate and W3C PROV export: the methods section of a publication or the evidence for an audit are obtained from the run itself.
+- **From the laptop to the cluster.** Locally with multiple cores and a cache, on Slurm or HTCondor with the resources set for each node; failed steps are retried with memory and time increased at every attempt.
+- **Teaching and training.** The data flow is visible and every step shows its effect immediately: a concrete introduction to workflows also for those who do not program, with an interactive tutorial and ready-made examples.
+
+> Up to version 2026.12.5 the program was called **DataPipe**. Files, settings, run history, environment variables (`DATAPIPE_*`) and conda environments of DataPipe keep working; the new packages replace the old one (details in the [changelog](CHANGELOG.md)).
 
 ## Installation
 

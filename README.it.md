@@ -10,7 +10,19 @@ PipeNode Studio è un editor grafico di pipeline a nodi per Linux, Windows e mac
 
 L'interfaccia è disponibile in **italiano** e in **inglese**, con un manuale d'uso incluso nel programma: **?** nella barra degli strumenti o F1 (nell'editor nel browser **?** lo apre in una nuova scheda; da terminale `pipenode manual`). Ogni pulsante è descritto da un tooltip.
 
-> Fino alla versione 2026.12.8 il programma si chiamava **DataPipe**. File, impostazioni, storico dei run, variabili d'ambiente (`DATAPIPE_*`) e ambienti conda di DataPipe continuano a funzionare; i nuovi pacchetti sostituiscono quello vecchio (dettagli nelle [novità](CHANGELOG.md)).
+## Caratteristiche
+
+- **Il risultato è visibile durante la costruzione.** A ogni modifica ciascun nodo mostra il proprio output su un campione dei dati: filtri, soglie ed espressioni regolari si regolano osservandone l'effetto, senza cicli di scrittura, esecuzione e correzione.
+- **Dal prototipo alla produzione senza riscrivere.** La stessa pipeline diventa un workflow Snakemake, Nextflow, CWL, Galaxy o HTCondor DAGMan, oppure uno script bash o Python autonomo: si progetta con l'anteprima e si esegue con lo strumento adottato dal gruppo o dal centro di calcolo.
+- **Bioinformatica con gli strumenti consueti.** Qualunque programma di bioconda o immagine container diventa un nodo, con l'ambiente conda creato e fissato da PipeNode Studio: controllo qualità dei FASTQ, confronto di varianti, proteomica, stime iterative fino a convergenza.
+- **I one-liner di shell diventano pipeline documentate.** Una catena `grep | sort | uniq -c` si importa come grafo leggibile e modificabile; report sui log, confronti tra inventario e monitoraggio, elenchi di indirizzi o di account si mantengono nel tempo invece di restare nella cronologia del terminale.
+- **Automazione per l'amministrazione di sistema.** Esecuzione via SSH su host remoti senza agenti, pianificazione con timer systemd o cron, osservazione di cartelle e notifiche email; lo script esportato funziona su server privi di PipeNode Studio, anche Windows.
+- **Confronti tra insiemi con le porte logiche.** Intersezioni, differenze e condizioni «almeno K su N» su righe, campi o espressioni regolari: varianti comuni a più campioni, host presenti nell'inventario ma assenti dal monitoraggio, account definiti su un solo server.
+- **Riproducibilità documentata.** Lockfile conda, digest dei container, hash SHA-256 di input e output, export RO-Crate e W3C PROV: la sezione metodologica di una pubblicazione o le evidenze per un audit si ricavano dal run stesso.
+- **Dal portatile al cluster.** In locale con core multipli e cache, su Slurm o HTCondor con le risorse indicate per ogni nodo; i passi non riusciti vengono ritentati con memoria e tempo aumentati a ogni tentativo.
+- **Didattica e formazione.** Il flusso dei dati è visibile e ogni passaggio mostra subito il proprio effetto: un'introduzione concreta ai workflow anche per chi non programma, con tutorial interattivo ed esempi pronti.
+
+> Fino alla versione 2026.12.5 il programma si chiamava **DataPipe**. File, impostazioni, storico dei run, variabili d'ambiente (`DATAPIPE_*`) e ambienti conda di DataPipe continuano a funzionare; i nuovi pacchetti sostituiscono quello vecchio (dettagli nelle [novità](CHANGELOG.md)).
 
 ## Installazione
 

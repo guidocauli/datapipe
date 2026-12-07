@@ -99,7 +99,9 @@ def main():
     write("main.go", src.replace('const version = "%s"' % old, 'const version = "%s"' % new, 1))
     for f in ("README.md", "README.it.md"):
         if os.path.exists(f):
-            write(f, read(f).replace(old, new))
+            # la nota sul vecchio nome (DataPipe) cita una versione storica: resta invariata
+            lines = read(f).split("\n")
+            write(f, "\n".join(l if "DataPipe" in l else l.replace(old, new) for l in lines))
 
     notes = ".github/release-notes/v%s.md" % new
     if not os.path.exists(notes):

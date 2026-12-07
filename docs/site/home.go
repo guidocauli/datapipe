@@ -9,6 +9,7 @@ package main
 import (
 	"fmt"
 	"html/template"
+	"regexp"
 	"strings"
 )
 
@@ -26,6 +27,7 @@ type homeText struct {
 	ShotsTitle, MoreTitle        string
 	ExampleLabel, ManualLabel    string
 	BioChapter                   string // inizio del titolo del capitolo di bioinformatica
+	Highlights                   string // id della sezione delle caratteristiche nel README
 	Fields                       []field
 }
 
@@ -34,14 +36,15 @@ var gallery = []string{"menu", "examples", "bio", "logic", "wizard", "repeat", "
 
 var homes = map[string]homeText{
 	"en": {
-		Tagline:  "Graphical editor of node pipelines, with a live preview of every step",
-		Intro:    "An analysis is defined by connecting installed programs — command-line tools, bash, Python or R scripts, containers — and the output of every node is updated during editing, on a sample of the data. The pipeline is then executed on the complete dataset, on the local machine or on a Slurm or HTCondor cluster, and can be exported to Galaxy, Nextflow, Snakemake, CWL, a shell script or a standalone Python 3 script. Available for Linux, Windows and macOS; interface in English and Italian.",
-		Manual:   "User manual",
-		Download: "Download",
-		BioLink:  "Use in biology",
-		BioTitle: "Use in biology",
-		BioIntro: "PipeNode Studio contains no bioinformatics tools of its own: every node runs existing programs, taken from a **conda** environment (bioconda, conda-forge) created and pinned by PipeNode Studio, or from a container image. The live preview on a sample of the reads, variants or spectra allows filters and parameters to be evaluated before the full run. The examples in `examples/bio` use synthetic data, are installed with the program and can be opened, ready for execution, with *File → Open example…*.",
-		BioOutro: "The same approach applies to any tool available on bioconda or as a container image: alignment, RNA-seq quantification, metagenomic classification, phylogenetics. A *For each* node repeats a step for every sample, and sub-pipelines can be shared as versioned modules within a group.",
+		Tagline:    "Graphical editor of node pipelines, with a live preview of every step",
+		Intro:      "An analysis is defined by connecting installed programs — command-line tools, bash, Python or R scripts, containers — and the output of every node is updated during editing, on a sample of the data. The pipeline is then executed on the complete dataset, on the local machine or on a Slurm or HTCondor cluster, and can be exported to Galaxy, Nextflow, Snakemake, CWL, a shell script or a standalone Python 3 script. Available for Linux, Windows and macOS; interface in English and Italian.",
+		Manual:     "User manual",
+		Download:   "Download",
+		BioLink:    "Use in biology",
+		BioTitle:   "Use in biology",
+		Highlights: "key-features",
+		BioIntro:   "PipeNode Studio contains no bioinformatics tools of its own: every node runs existing programs, taken from a **conda** environment (bioconda, conda-forge) created and pinned by PipeNode Studio, or from a container image. The live preview on a sample of the reads, variants or spectra allows filters and parameters to be evaluated before the full run. The examples in `examples/bio` use synthetic data, are installed with the program and can be opened, ready for execution, with *File → Open example…*.",
+		BioOutro:   "The same approach applies to any tool available on bioconda or as a container image: alignment, RNA-seq quantification, metagenomic classification, phylogenetics. A *For each* node repeats a step for every sample, and sub-pipelines can be shared as versioned modules within a group.",
 		Fields: []field{
 			{"Sequencing quality control", "FASTQ filtering by quality and length, share of reads kept, GC content histogram (seqkit).", "fastq-qc.pipe.yaml", "FASTQ quality control", ""},
 			{"Variant analysis", "VCF filtering, variants shared by two samples or private to one with logic gates, annotation with the GFF3 genes, `bcftools stats` for every file.", "variant-comparison.pipe.yaml", "Variant comparison", ""},
@@ -58,14 +61,15 @@ var homes = map[string]homeText{
 		BioChapter:   "Bioinformatics",
 	},
 	"it": {
-		Tagline:  "Editor grafico di pipeline a nodi, con l'anteprima dal vivo di ogni passo",
-		Intro:    "Un'analisi viene definita collegando programmi installati — strumenti da riga di comando, script bash, Python o R, container — e l'output di ciascun nodo viene aggiornato durante la modifica, su un campione dei dati. La pipeline viene quindi eseguita sull'intero insieme di dati, sulla macchina locale o su un cluster Slurm o HTCondor, e può essere esportata verso Galaxy, Nextflow, Snakemake, CWL, uno script di shell o uno script Python 3 autonomo. Disponibile per Linux, Windows e macOS; interfaccia in italiano e in inglese.",
-		Manual:   "Manuale d'uso",
-		Download: "Download",
-		BioLink:  "Ambiti biologici",
-		BioTitle: "Ambiti biologici",
-		BioIntro: "PipeNode Studio non contiene strumenti di bioinformatica propri: ogni nodo esegue programmi esistenti, provenienti da un ambiente **conda** (bioconda, conda-forge) che PipeNode Studio crea e fissa con un lockfile, o da un'immagine container. L'anteprima dal vivo su un campione di read, varianti o spettri consente di valutare filtri e parametri prima del run completo. Gli esempi in `examples/bio` utilizzano dati sintetici, vengono installati con il programma e possono essere aperti, pronti per l'esecuzione, con *File → Apri esempio…*.",
-		BioOutro: "Lo stesso approccio si applica a qualunque strumento disponibile su bioconda o come immagine container: allineamento, quantificazione RNA-seq, classificazione metagenomica, filogenesi. Un nodo *Per ogni* ripete un passo per ogni campione, e le sotto-pipeline possono essere condivise nel gruppo come moduli con versione.",
+		Tagline:    "Editor grafico di pipeline a nodi, con l'anteprima dal vivo di ogni passo",
+		Intro:      "Un'analisi viene definita collegando programmi installati — strumenti da riga di comando, script bash, Python o R, container — e l'output di ciascun nodo viene aggiornato durante la modifica, su un campione dei dati. La pipeline viene quindi eseguita sull'intero insieme di dati, sulla macchina locale o su un cluster Slurm o HTCondor, e può essere esportata verso Galaxy, Nextflow, Snakemake, CWL, uno script di shell o uno script Python 3 autonomo. Disponibile per Linux, Windows e macOS; interfaccia in italiano e in inglese.",
+		Manual:     "Manuale d'uso",
+		Download:   "Download",
+		BioLink:    "Ambiti biologici",
+		BioTitle:   "Ambiti biologici",
+		Highlights: "caratteristiche",
+		BioIntro:   "PipeNode Studio non contiene strumenti di bioinformatica propri: ogni nodo esegue programmi esistenti, provenienti da un ambiente **conda** (bioconda, conda-forge) che PipeNode Studio crea e fissa con un lockfile, o da un'immagine container. L'anteprima dal vivo su un campione di read, varianti o spettri consente di valutare filtri e parametri prima del run completo. Gli esempi in `examples/bio` utilizzano dati sintetici, vengono installati con il programma e possono essere aperti, pronti per l'esecuzione, con *File → Apri esempio…*.",
+		BioOutro:   "Lo stesso approccio si applica a qualunque strumento disponibile su bioconda o come immagine container: allineamento, quantificazione RNA-seq, classificazione metagenomica, filogenesi. Un nodo *Per ogni* ripete un passo per ogni campione, e le sotto-pipeline possono essere condivise nel gruppo come moduli con versione.",
 		Fields: []field{
 			{"Controllo qualità del sequenziamento", "Filtro dei FASTQ per qualità e lunghezza, quota di read conservate, istogramma del contenuto GC (seqkit).", "qc-fastq.pipe.yaml", "Controllo qualità FASTQ", ""},
 			{"Analisi delle varianti", "Filtro dei VCF, varianti comuni a due campioni o private di uno con le porte logiche, annotazione con i geni del GFF3, `bcftools stats` per ogni file.", "confronto-varianti.pipe.yaml", "Confronto delle varianti", ""},
@@ -121,6 +125,16 @@ func homeHTML(L lang, chs []chapter, imgs []image, readme string) template.HTML 
 	fmt.Fprintf(&b, `<figure class="shot"><a href="../img/%[1]s-main.png"><img src="../img/%[1]s-main.png" alt="%[2]s"></a><figcaption>%[2]s</figcaption></figure></section>`,
 		L.Code, esc(caption("main")))
 
+	// caratteristiche: la sezione del README, mostrata come schede e tolta dalla panoramica
+	if sec, rest, ok := cutSection(readme, h.Highlights); ok {
+		readme = rest
+		fmt.Fprintf(&b, `<section id="features"><h2>%s</h2><div class="cards">`, sec.title)
+		for _, it := range sec.items {
+			fmt.Fprintf(&b, `<div class="card"><h3>%s</h3><p>%s</p></div>`, it[0], it[1])
+		}
+		b.WriteString(`</div></section>`)
+	}
+
 	// ambiti biologici
 	fmt.Fprintf(&b, `<section id="bio"><h2>%s</h2><p>%s</p><div class="cards">`, esc(h.BioTitle), inline(h.BioIntro))
 	for _, f := range h.Fields {
@@ -156,4 +170,30 @@ func homeHTML(L lang, chs []chapter, imgs []image, readme string) template.HTML 
 	readme = strings.Replace(readme, "<h1>PipeNode Studio</h1>", "", 1)
 	fmt.Fprintf(&b, `<section id="overview" class="readme"><h2 class="big">%s</h2>%s</section>`, esc(h.MoreTitle), readme)
 	return template.HTML(b.String())
+}
+
+type highlights struct {
+	title string
+	items [][2]string // titolo e testo (HTML)
+}
+
+var (
+	reSection = regexp.MustCompile(`(?s)<h2 id="([^"]+)">(.*?)</h2>\s*<ul>(.*?)</ul>\s*`)
+	reItem    = regexp.MustCompile(`(?s)<li><strong>(.*?)</strong>\s*(.*?)</li>`)
+)
+
+// cutSection estrae dal README (HTML) la sezione con l'id indicato, un elenco
+// di voci "**Titolo.** testo", e restituisce il README senza la sezione.
+func cutSection(readme, id string) (highlights, string, bool) {
+	for _, m := range reSection.FindAllStringSubmatchIndex(readme, -1) {
+		if readme[m[2]:m[3]] != id {
+			continue
+		}
+		h := highlights{title: readme[m[4]:m[5]]}
+		for _, it := range reItem.FindAllStringSubmatch(readme[m[6]:m[7]], -1) {
+			h.items = append(h.items, [2]string{strings.TrimSuffix(it[1], "."), it[2]})
+		}
+		return h, readme[:m[0]] + readme[m[1]:], len(h.items) > 0
+	}
+	return highlights{}, readme, false
 }
