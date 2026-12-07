@@ -325,6 +325,19 @@ Requirements: the manager's commands on the PipeNode Studio machine (`sbatch`, `
 
 If a job ends without an exit code (killed for time or memory, broken node) the node fails with the final state of the job; a job held by HTCondor stops the node with the reason. With resuming (*Long runs*) a run continues without submitting the successful jobs again.
 
+### Nextflow engine
+
+In the pipeline settings, **Engine** (section *Full run engine*) assigns the full run to **Nextflow** instead of the PipeNode Studio engine. In this case the pipeline is exported in the nf-core style (see *Export*) to the `{dir}/.pipenode/nextflow` folder and executed with `nextflow run -resume`; the progress of the tasks is shown in the canvas as for the internal engine (nodes running, completed, retries, errors with the content of `.command.err`), and the outputs of the nodes are read from the task folders, so previews, history and provenance remain available.
+
+- **Resume**: through `-resume`, nodes already completed with the same data and configuration are taken from the Nextflow cache also in later runs, not only after an interruption.
+- **Profile**: it follows the **Queue manager** (`slurm`, `htcondor` or `standard` for local execution). When a job folder is set, the Nextflow work folder is created inside it (`nextflow-work`), so that it is visible to the compute nodes.
+- **nextflow run options**: options added to the command, for example `-with-report report.html` or `-c resources.config` for cloud executors (AWS Batch, Google Batch, Azure Batch), Kubernetes, containers and per-process resources.
+- The pipeline variables are passed as parameters (`params.json` file), secret variables as environment variables.
+- The live preview and *Run up to here* always use the PipeNode Studio engine.
+- From the command line, `pipenode run file --executor nextflow|local` selects the engine for a single run.
+
+Requirements: `nextflow` in the PATH (or in the `PNS_NEXTFLOW` variable) and, for *For each* and Sub-pipeline nodes, `pipenode` in the PATH also on the compute nodes.
+
 ### Shared cache
 
 The on-disk results cache is personal (`~/.cache/pipenode`). In a group working on the same data a **shared cache** can be used: a folder on a common filesystem, given in **Shared cache** (pipeline settings) or with the `PNS_SHARED_CACHE` variable. Entries are written with group permissions (folders 2775, files 664), so a result computed by one user is valid for the others too: same node, same input data and same program (path, size and date of the executable).

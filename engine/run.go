@@ -117,7 +117,10 @@ type Options struct {
 	// Cluster: gestore di code ("slurm", "htcondor", "none") al posto di
 	// quello delle impostazioni della pipeline.
 	Cluster string
-	depth   int // annidamento delle sotto-pipeline
+	// Executor: motore del run completo ("nextflow"; "local" o "none" per il
+	// motore interno) al posto di quello delle impostazioni della pipeline.
+	Executor string
+	depth    int // annidamento delle sotto-pipeline
 }
 
 type Runner struct {
@@ -164,6 +167,12 @@ func Run(ctx context.Context, p *Pipeline, opt Options, cb func(Result)) (map[st
 		if err := p.CheckParamValues(); err != nil {
 			return nil, err
 		}
+	}
+	if opt.Mode == ModeFull && opt.depth == 0 && opt.Until == "" && executor(p, opt) == ExecNextflow {
+		if cb == nil {
+			cb = func(Result) {}
+		}
+		return runNextflow(ctx, p, opt, cb)
 	}
 	if opt.Until != "" {
 		if p.NodeByID(opt.Until) == nil {

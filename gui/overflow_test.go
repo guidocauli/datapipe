@@ -162,6 +162,13 @@ func TestNoTextOverflow(t *testing.T) {
 					SetVars: map[string]string{"n": "x", "altro": "1"}})
 				a.renderInspector()
 			})
+			states = append(states, func() {
+				// impostazioni con cluster e motore Nextflow
+				a.p.Settings.Cluster, a.p.Settings.Executor = engine.ClusterSlurm, engine.ExecNextflow
+				a.selectNode("")
+				a.renderInspector()
+				a.p.Settings.Cluster, a.p.Settings.Executor = "", ""
+			})
 			states = append(states, func() { a.selectAll(); a.renderInspector() })
 			for _, tab := range []string{"out", "text", "err", "diff", "info"} {
 				tab := tab

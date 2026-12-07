@@ -39,6 +39,7 @@ func main() {
 	engine.LegacyEnv() // variabili DATAPIPE_* del nome precedente
 	fixPath()
 	engine.GalaxyUserAgent = "PipeNodeStudio/" + version
+	engine.Version = version
 	var args []string
 	for _, a := range os.Args[1:] {
 		if !strings.HasPrefix(a, "-psn_") { // argomento aggiunto dal Finder sulle vecchie versioni di macOS
@@ -220,6 +221,7 @@ func cmdRun(args []string) (int, error) {
 	noCkpt := fs.Bool("no-checkpoint", false, i18n.T("cli.flag.no_checkpoint"))
 	profile := fs.Bool("profile", false, i18n.T("cli.flag.profile"))
 	clusterKind := fs.String("cluster", "", i18n.T("cli.flag.cluster"))
+	executor := fs.String("executor", "", i18n.T("cli.flag.executor"))
 	var sets setFlags
 	fs.Var(&sets, "set", i18n.T("cli.flag.set"))
 	fs.Usage = usage
@@ -267,11 +269,16 @@ func cmdRun(args []string) (int, error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	start := time.Now()
-	opt := engine.Options{Mode: mode, RunEffects: !*sample, Stream: *stream, Parallel: *jobs, Until: *until, Cluster: *clusterKind}
+	opt := engine.Options{Mode: mode, RunEffects: !*sample, Stream: *stream, Parallel: *jobs, Until: *until, Cluster: *clusterKind, Executor: *executor}
 	switch *clusterKind {
 	case "", "none", "local", engine.ClusterSlurm, engine.ClusterHTCondor:
 	default:
 		return 2, fmt.Errorf(i18n.T("eng.cluster.unknown"), *clusterKind)
+	}
+	switch *executor {
+	case "", "none", "local", engine.ExecNextflow:
+	default:
+		return 2, fmt.Errorf(i18n.T("eng.nf.unknown"), *executor)
 	}
 	if *useCache {
 		if opt.Cache, err = diskBackedCache(); err != nil {

@@ -430,7 +430,7 @@ func exportBashPlan(p *Pipeline, version string, native bool) (string, []nodeBlo
 				var feed string
 				switch n.Split {
 				case "files":
-					feed = fmt.Sprintf(`for f in %s; do [ -f "$f" ] && printf '%%s\0' "$f"; done`, globWord(n.Glob))
+					feed = globFeed(n.Glob)
 				case "blocks":
 					feed = fmt.Sprintf(`awk 'BEGIN{RS=""}{printf "%%s%%c", $0, 0}' "%s"`, inFiles["in"])
 				default:
@@ -568,6 +568,30 @@ func exportBashPlan(p *Pipeline, version string, native bool) (string, []nodeBlo
 }
 
 // globWord traduce un pattern di file in una parola bash che espande il glob.
+// globFeed elenca i file del pattern separati da NUL. La parte fissa del
+// pattern diventa un percorso assoluto normalizzato (senza "..") come nel
+// motore, che passa ai nodi {file} risolti dalla cartella della pipeline.
+func globFeed(pat string) string {
+	cut := strings.IndexAny(pat, "*?[")
+	if cut < 0 {
+		cut = len(pat)
+	}
+	slash := strings.LastIndex(pat[:cut], "/")
+	dir, rest := ".", pat
+	switch {
+	case slash == 0:
+		dir, rest = "/", pat[1:]
+	case slash > 0:
+		dir, rest = pat[:slash], pat[slash+1:]
+	}
+	sep := "/"
+	if dir == "/" {
+		sep = ""
+	}
+	return fmt.Sprintf(`d=$(cd %s 2>/dev/null && pwd) && for f in "$d"%s%s; do [ -f "$f" ] && printf '%%s\0' "$f"; done`,
+		globWord(dir), sep, globWord(rest))
+}
+
 func globWord(pat string) string {
 	var sb strings.Builder
 	for _, part := range placeholderSplit(pat) {

@@ -649,6 +649,21 @@ function clusterSettings() {
   return out;
 }
 
+// Motore del run completo (PipeNode Studio o Nextflow).
+function executorSettings() {
+  const set = S.p.settings;
+  const sel = el('select', { onchange: (ev) => { set.executor = ev.target.value || undefined; markDirty(); renderInspector(); } },
+    [['', 'PipeNode Studio'], ['nextflow', 'Nextflow']].map(([v, l]) => el('option', { value: v, text: l })));
+  sel.value = set.executor || '';
+  const out = [el('h3', { style: 'margin-top:16px', text: t('gui.executor.section') }), field(t('gui.executor.kind'), sel, t('gui.executor.kind_help'))];
+  if (set.executor !== 'nextflow') return out;
+  const ta = el('textarea', { rows: 3, spellcheck: 'false', style: 'font-family:var(--mono)', placeholder: '-with-report report.html\n-c risorse.config',
+    oninput: (ev) => { const l = ev.target.value.split('\n').flatMap((x) => x.trim().split(/\s+/)).filter(Boolean); set.nextflow_args = l.length ? l : undefined; markDirty(); } });
+  ta.value = (set.nextflow_args || []).join('\n');
+  out.push(field(t('gui.executor.args'), ta, t('gui.executor.args_help')));
+  return out;
+}
+
 function coreFields(n) {
   const sel = el('select', { onchange: (ev) => { n.parallel = Number(ev.target.value) || undefined; renderInspector(); onEdit(n); } },
     [['0', 'no'], ['-1', t('common.automatic')], ['2', t('web.cpu.parts2')], ['4', t('web.cpu.parts4')], ['8', t('web.cpu.parts8')], ['16', t('web.cpu.parts16')]].map(([v, l]) => el('option', { value: v, text: l })));
@@ -803,6 +818,7 @@ function renderInspector() {
         return el('div', { class: 'f flags' }, el('label', { title: t('web.stream.help') }, cb, el('span', {}, t('gui.stream.short'))));
       })(),
       ...clusterSettings(),
+      ...executorSettings(),
       (() => {
         const cb = el('input', { type: 'checkbox', onchange: (ev) => { S.p.settings.no_checkpoint = !ev.target.checked || undefined; markDirty(); } });
         cb.checked = !S.p.settings.no_checkpoint;

@@ -25,6 +25,15 @@ func checkAt(p *Pipeline, depth int) []string {
 	if depth == 0 && p.Settings != nil && p.Settings.Cluster != "" {
 		probs = append(probs, checkCluster(r)...)
 	}
+	if depth == 0 && p.Settings != nil && p.Settings.Executor == ExecNextflow {
+		bin := os.Getenv("PNS_NEXTFLOW")
+		if bin == "" {
+			bin = "nextflow"
+		}
+		if _, err := exec.LookPath(bin); err != nil {
+			probs = append(probs, i18n.T("eng.nf.not_found"))
+		}
+	}
 	for _, n := range p.Nodes {
 		switch n.Type {
 		case TypeInput:

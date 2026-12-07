@@ -322,6 +322,19 @@ Requisiti: i comandi del gestore sulla macchina di PipeNode Studio (`sbatch`, `s
 
 Se un job termina senza codice di uscita (terminazione per tempo o memoria, guasto del nodo di calcolo), il nodo passa in stato di errore con lo stato finale del job; un job sospeso in HTCondor (*held*) arresta il nodo indicandone il motivo. Con la ripresa (*Run lunghi*) l'esecuzione riprende senza sottomettere nuovamente i job già completati.
 
+### Motore Nextflow
+
+Nelle impostazioni della pipeline, **Motore** (sezione *Motore del run completo*) consente di affidare il run completo a **Nextflow** invece che al motore di PipeNode Studio. In questo caso la pipeline viene esportata nello stile di nf-core (si veda *Export*) nella cartella `{dir}/.pipenode/nextflow` ed eseguita con `nextflow run -resume`; l'avanzamento dei task viene riportato nel canvas come per il motore interno (nodi in corso, completati, tentativi, errori con il contenuto di `.command.err`), e gli output dei nodi sono letti dalle cartelle dei task, per cui anteprime, storico e provenance restano disponibili.
+
+- **Ripresa**: grazie a `-resume`, i nodi già completati con gli stessi dati e la stessa configurazione vengono ripresi dalla cache di Nextflow anche in run successivi, non solo dopo un'interruzione.
+- **Profilo**: segue il **Gestore di code** (`slurm`, `htcondor` o `standard` per l'esecuzione locale). Se è indicata una cartella dei job, la cartella di lavoro di Nextflow viene creata al suo interno (`nextflow-work`), così da risultare visibile ai nodi di calcolo.
+- **Opzioni di nextflow run**: opzioni aggiunte al comando, per esempio `-with-report report.html` oppure `-c risorse.config` per esecutori cloud (AWS Batch, Google Batch, Azure Batch), Kubernetes, container e risorse per processo.
+- Le variabili della pipeline vengono passate come parametri (file `params.json`), le variabili segrete come variabili d'ambiente.
+- L'anteprima live ed *Esegui fino a qui* utilizzano sempre il motore di PipeNode Studio.
+- Da riga di comando, `pipenode run file --executor nextflow|local` sceglie il motore per il singolo run.
+
+Requisiti: `nextflow` nel PATH (o nella variabile `PNS_NEXTFLOW`) e, per i nodi *Per ogni* e Sotto-pipeline, `pipenode` nel PATH anche sui nodi di calcolo.
+
 ### Cache condivisa
 
 La cache dei risultati su disco è personale (`~/.cache/pipenode`). Un gruppo che opera sugli stessi dati può utilizzare una **cache condivisa**: una cartella su un filesystem comune, indicata nel campo **Cache condivisa** (impostazioni della pipeline) o nella variabile `PNS_SHARED_CACHE`. Le voci vengono scritte con permessi di gruppo (cartelle 2775, file 664), in modo che un risultato calcolato da un utente sia riutilizzabile dagli altri, a parità di nodo, di dati in ingresso e di programma (percorso, dimensione e data dell'eseguibile).

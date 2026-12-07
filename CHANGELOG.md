@@ -6,8 +6,12 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+### Added
+- **Nextflow engine for the full run** (pipeline settings → *Full run engine*, or `pipenode run --executor nextflow`): the pipeline is exported in the nf-core style and executed with `nextflow run -resume`, with the profile of the queue manager and optional `nextflow run` options (reports, cloud executors, Kubernetes). Task progress, outputs, retries and errors appear in the canvas as with the internal engine; nodes already completed are taken from the Nextflow cache in later runs.
+
 ### Changed
 - **Nextflow export in the nf-core style**: one module per node in `modules/local/`, step scripts in `bin/`, parameters in `nextflow.config` and `nextflow_schema.json` (types, limits, choices), strict syntax checked with `nextflow lint`. Data pass between processes as files, so no shared work folder is needed and `-resume` works per node; results are published to `--outdir` (`--publish_all true` for every node). Requires Nextflow 24.04 or later.
+- The bash and step exports of *For each* nodes over files pass absolute, normalised paths to `{file}`, as the full run does (previously `dir/../data/x` instead of `data/x`).
 
 ## [2026.12.8] — 2026-12-07
 

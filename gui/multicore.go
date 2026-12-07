@@ -137,3 +137,27 @@ func (a *App) clusterSetting(box *fyne.Container) {
 	box.Add(field(i18n.T("gui.cluster.dir"), entry(set.ClusterDir, "{dir}/.pipenode/cluster", true, func(s string) { set.ClusterDir = s; a.markDirty() }),
 		i18n.T("gui.cluster.dir_help")))
 }
+
+// executorSetting: motore del run completo (PipeNode Studio o Nextflow) e
+// opzioni aggiuntive di nextflow run.
+func (a *App) executorSetting(box *fyne.Container) {
+	set := a.p.Settings
+	box.Add(widget.NewSeparator())
+	box.Add(fieldLabel(i18n.T("gui.executor.section")))
+	box.Add(field(i18n.T("gui.executor.kind"), choice([]opt{{"", "PipeNode Studio"}, {engine.ExecNextflow, "Nextflow"}}, set.Executor,
+		func(v string) { set.Executor = v; a.renderInspector(); a.onEdit(false) }), i18n.T("gui.executor.kind_help")))
+	if set.Executor != engine.ExecNextflow {
+		return
+	}
+	args := codeEntry(strings.Join(set.NextflowArgs, "\n"), 3, func(s string) {
+		set.NextflowArgs = nil
+		for _, l := range strings.Split(s, "\n") {
+			if l = strings.TrimSpace(l); l != "" {
+				set.NextflowArgs = append(set.NextflowArgs, strings.Fields(l)...)
+			}
+		}
+		a.markDirty()
+	})
+	args.SetPlaceHolder("-with-report report.html\n-c risorse.config")
+	box.Add(field(i18n.T("gui.executor.args"), args, i18n.T("gui.executor.args_help")))
+}

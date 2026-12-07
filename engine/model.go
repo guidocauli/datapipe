@@ -102,6 +102,11 @@ type Settings struct {
 	Cluster     string   `yaml:"cluster,omitempty" json:"cluster,omitempty"`
 	ClusterArgs []string `yaml:"cluster_args,omitempty" json:"cluster_args,omitempty"`
 	ClusterDir  string   `yaml:"cluster_dir,omitempty" json:"cluster_dir,omitempty"`
+	// Executor: motore del run completo, "" (PipeNode Studio) o "nextflow"
+	// (export in stile nf-core eseguito con nextflow run -resume; il profilo è
+	// quello di Cluster). NextflowArgs: opzioni aggiunte a nextflow run.
+	Executor     string   `yaml:"executor,omitempty" json:"executor,omitempty"`
+	NextflowArgs []string `yaml:"nextflow_args,omitempty" json:"nextflow_args,omitempty"`
 }
 
 type Var struct {
