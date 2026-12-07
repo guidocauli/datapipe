@@ -508,7 +508,7 @@ datapipe run analysis.pipe.yaml -i new-data.csv --jobs 8 -q > result.txt
 
 ### check
 
-Checks, without running anything, that programs, interpreters, input files and folders exist, and reports validation problems (unconnected ports, cycles, missing fields). If it finds problems it exits with a nonzero code.
+Checks, without running anything, that programs, interpreters, input files and folders exist, and reports validation problems (unconnected ports, cycles, missing fields), parameters with an invalid value and the fields of the file DataPipe does not know. If it finds problems it exits with a nonzero code.
 
 ### export
 
@@ -568,6 +568,12 @@ nodes:
 edges:
   - [log.out, err.in]
 ```
+
+### Format versions
+
+`datapipe:` is the format version. DataPipe saves every file with the lowest version that describes its content: a pipeline that does not use the features of format 2 (typed parameters, modules and versions, conda environments, memory limit, cluster) stays at format 1 and also opens with DataPipe 2026.12.4 and earlier; one that uses them declares format 2, and an older version refuses it with a message instead of ignoring those fields. Files of an earlier format are upgraded automatically when opened.
+
+`datapipe check` (and **Check** in the interface) reports the fields DataPipe does not know, with their line number: usually typos (`condaa`, `tipe`), which would otherwise be ignored and lost at the first save.
 
 ### Settings
 

@@ -2,7 +2,9 @@
 
 **DataPipe 2026.12.4 — Guido Cauli <guido.cauli@gmail.com>**
 
-*[Read in English](README.md)*
+*[Read in English](README.md)* · [Documentazione](https://guidocauli.github.io/datapipe/it/manual/) · [Novità](CHANGELOG.md) · [Contribuire](CONTRIBUTING.md)
+
+[![ci](https://github.com/guidocauli/datapipe/actions/workflows/ci.yml/badge.svg)](https://github.com/guidocauli/datapipe/actions/workflows/ci.yml)
 
 DataPipe è un editor grafico di pipeline a nodi per Linux, Windows e macOS. Ogni nodo è un programma installato (binario, script bash o python, qualsiasi interprete) oppure un costrutto: condizione, unione, ciclo "per ogni", sotto-pipeline. L'anteprima dell'output di ogni nodo si aggiorna dal vivo mentre modifichi.
 

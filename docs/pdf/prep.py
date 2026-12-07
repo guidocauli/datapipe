@@ -6,38 +6,20 @@
 # dei capitoli indicati e scrive il risultato su stdout.
 #
 #   prep.py it|en cartella-immagini
+import json
 import os
 import sys
 
-# capitolo o sezione -> (immagine, didascalia)
-IMAGES = {
-    "it": {
-        "## La finestra": ("main", "La finestra principale con l'esempio *Rapporto traffico web*: palette, canvas, ispettore della Condizione e anteprima."),
-        "### Wizard": ("wizard", "Il wizard di una Porta logica, al passo della chiave di confronto."),
-        "### Schede dell'anteprima": ("json", "La scheda Output mostra un JSON come albero (esempio *Verifica dell'inventario*)."),
-        "## Porte logiche": ("logic", "Una porta logica di esclusione a tre ingressi con chiave a espressione regolare (esempio *Correlazione di sicurezza*)."),
-        "## Tester delle espressioni regolari": ("regex", "Il tester delle espressioni regolari con il dialetto ERE POSIX sulle righe di auth.log."),
-        "## Cache e output congelati": ("settings", "Le impostazioni della pipeline: campione, sandbox, core, storico, wizard, cache e lingua."),
-        "## Export e pianificazione": ("export", "L'export come script bash."),
-        "## Export verso Galaxy": ("galaxy", "L'export verso Galaxy con il rapporto nodo per nodo."),
-        "## Storico e provenance": ("history", "Lo storico di un run completo: hash, programmi e output salvati."),
-        "### Esempi avanzati": ("script", "Lo script Python delle richieste per ora, con l'istogramma nell'anteprima."),
-        "### Confronto delle varianti": ("bio", "Il confronto delle varianti: la porta logica delle varianti comuni e la tabella nell'anteprima."),
-    },
-    "en": {
-        "## The window": ("main", "The main window with the *Web traffic report* example: palette, canvas, Condition inspector and preview."),
-        "### Wizard": ("wizard", "The wizard of a Logic gate, at the comparison key step."),
-        "### Preview tabs": ("json", "The Output tab shows JSON as a tree (*Inventory check* example)."),
-        "## Logic gates": ("logic", "A three-input exclusion logic gate with a regular expression key (*Security correlation* example)."),
-        "## Regular expression tester": ("regex", "The regular expression tester with the POSIX ERE flavor on the lines of auth.log."),
-        "## Cache and frozen outputs": ("settings", "The pipeline settings: sample, sandbox, cores, history, wizard, cache and language."),
-        "## Export and scheduling": ("export", "The export as a bash script."),
-        "## Export to Galaxy": ("galaxy", "The export to Galaxy with the node-by-node report."),
-        "## History and provenance": ("history", "The history of a full run: hashes, programs and saved outputs."),
-        "### Advanced examples": ("script", "The Python script of the requests per hour, with the histogram in the preview."),
-        "### Variant comparison": ("bio", "The variant comparison: the logic gate of the shared variants and the table in the preview."),
-    },
-}
+# capitolo o sezione -> (immagine, didascalia): docs/manual/images.json,
+# condiviso con il sito della documentazione (docs/site)
+def load_images():
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "..", "manual", "images.json"), encoding="utf-8") as f:
+        data = json.load(f)
+    return {lang: {e["after"]: (e["image"], e["caption"]) for e in items} for lang, items in data.items()}
+
+
+IMAGES = load_images()
 
 
 def main():

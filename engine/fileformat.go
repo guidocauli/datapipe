@@ -1,0 +1,222 @@
+// DataPipe — Guido Cauli <guido.cauli@gmail.com>
+//
+// Versioni del formato .pipe.yaml e migrazioni.
+//
+// Il campo "datapipe" di un file è la versione del formato. Un file si salva
+// con la versione più bassa che descrive tutto quello che contiene: una
+// pipeline che non usa funzioni nuove resta leggibile dalle versioni di
+// DataPipe precedenti, mentre una che le usa dichiara la versione nuova, e
+// un DataPipe più vecchio la rifiuta con un messaggio chiaro invece di
+// ignorare in silenzio i campi che non conosce.
+//
+// Un file di una versione precedente si porta alla versione attuale
+// applicando in ordine le migrazioni registrate, sull'albero YAML, prima di
+// leggerlo.
+//
+//	1  DataPipe 2026.12.0–2026.12.4
+//	2  parametri tipizzati, moduli e versioni (version, description, type,
+//	   choices, desc, required, module:…, vincoli @), ambienti conda (conda),
+//	   limite di memoria (mem_limit), cluster (cluster, cluster_args,
+//	   cluster_dir, local), no_checkpoint. Solo campi nuovi: un file 1 è già
+//	   un file 2 valido.
+package engine
+
+import (
+	"fmt"
+	"os"
+	"reflect"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/guidocauli/datapipe/i18n"
+	"gopkg.in/yaml.v3"
+)
+
+// FormatVersion è la versione più recente del formato che DataPipe legge e scrive.
+const FormatVersion = 2
+
+// migration porta l'albero YAML di un file dalla versione from a from+1.
+type migration struct {
+	from int
+	desc string
+	run  func(root *yaml.Node) error
+}
+
+// migrations: in ordine di versione. La 1→2 non cambia la struttura.
+var migrations = []migration{
+	{from: 1, desc: "parametri tipizzati, moduli, conda, cluster: solo campi nuovi", run: func(*yaml.Node) error { return nil }},
+}
+
+// mapGet restituisce il valore di una chiave di un nodo mappa YAML.
+func mapGet(m *yaml.Node, key string) *yaml.Node {
+	if m == nil || m.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return m.Content[i+1]
+		}
+	}
+	return nil
+}
+
+// fileVersion legge la versione del formato dall'albero (0 se manca).
+func fileVersion(root *yaml.Node) (int, error) {
+	v := mapGet(root, "datapipe")
+	if v == nil || v.Value == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(v.Value))
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf(i18n.T("eng.format.bad_version"), v.Value)
+	}
+	return n, nil
+}
+
+// migrate porta l'albero alla versione attuale; restituisce la versione di partenza.
+func migrate(root *yaml.Node) (int, error) {
+	from, err := fileVersion(root)
+	if err != nil {
+		return 0, err
+	}
+	if from > FormatVersion {
+		return from, fmt.Errorf(i18n.T("eng.model.version"), from, FormatVersion)
+	}
+	v := from
+	if v == 0 {
+		v = 1 // file senza versione: il primo formato
+	}
+	for _, m := range migrations {
+		if m.from < v {
+			continue
+		}
+		if m.from != v {
+			return from, fmt.Errorf(i18n.T("eng.format.no_migration"), v)
+		}
+		if err := m.run(root); err != nil {
+			return from, fmt.Errorf(i18n.T("eng.format.migration"), m.from, m.from+1, err)
+		}
+		v++
+	}
+	return from, nil
+}
+
+// RequiredFormat è la versione del formato più bassa che descrive la
+// pipeline: quella con cui si salva.
+func RequiredFormat(p *Pipeline) int {
+	if p.ModVersion != "" || p.Description != "" {
+		return 2
+	}
+	if s := p.Settings; s != nil && (s.Cluster != "" || len(s.ClusterArgs) > 0 || s.ClusterDir != "" || s.NoCheckpoint) {
+		return 2
+	}
+	for _, v := range p.Vars {
+		if v.Type != "" || len(v.Choices) > 0 || v.Desc != "" || v.Required {
+			return 2
+		}
+	}
+	for _, n := range p.Nodes {
+		if n.Conda != "" || n.Local || n.MemLimit != 0 {
+			return 2
+		}
+		if n.Pipeline != "" {
+			if r := ParseSubRef(n.Pipeline); r.Module || r.Constraint != "" {
+				return 2
+			}
+		}
+	}
+	return 1
+}
+
+// --- campi sconosciuti -----------------------------------------------------
+
+// yamlKeys elenca le chiavi YAML dei campi di una struttura.
+func yamlKeys(t reflect.Type) map[string]bool {
+	keys := map[string]bool{}
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		tag := f.Tag.Get("yaml")
+		name := strings.Split(tag, ",")[0]
+		if name == "-" || !f.IsExported() {
+			continue
+		}
+		if name == "" {
+			name = strings.ToLower(f.Name)
+		}
+		keys[name] = true
+	}
+	return keys
+}
+
+// UnknownFields elenca i campi di un file .pipe.yaml che DataPipe non conosce
+// (errori di battitura, campi di una versione più recente): riga, posizione e
+// nome del campo.
+func UnknownFields(b []byte) []string {
+	var doc yaml.Node
+	if yaml.Unmarshal(b, &doc) != nil || len(doc.Content) == 0 {
+		return nil
+	}
+	root := doc.Content[0]
+	var out []string
+	check := func(m *yaml.Node, keys map[string]bool, where string) {
+		if m == nil || m.Kind != yaml.MappingNode {
+			return
+		}
+		for i := 0; i+1 < len(m.Content); i += 2 {
+			k := m.Content[i]
+			if !keys[k.Value] {
+				w := where
+				if w != "" {
+					w = " (" + w + ")"
+				}
+				out = append(out, fmt.Sprintf(i18n.T("eng.format.unknown"), k.Line, k.Value, w))
+			}
+		}
+	}
+	check(root, yamlKeys(reflect.TypeOf(Pipeline{})), "")
+	check(mapGet(root, "settings"), yamlKeys(reflect.TypeOf(Settings{})), "settings")
+	if vars := mapGet(root, "vars"); vars != nil && vars.Kind == yaml.SequenceNode {
+		for _, v := range vars.Content {
+			name := ""
+			if n := mapGet(v, "name"); n != nil {
+				name = n.Value
+			}
+			check(v, yamlKeys(reflect.TypeOf(Var{})), "vars: "+name)
+		}
+	}
+	if nodes := mapGet(root, "nodes"); nodes != nil && nodes.Kind == yaml.SequenceNode {
+		for _, n := range nodes.Content {
+			id := ""
+			if x := mapGet(n, "id"); x != nil {
+				id = x.Value
+			}
+			check(n, yamlKeys(reflect.TypeOf(Node{})), "node "+id)
+		}
+	}
+	if edges := mapGet(root, "edges"); edges != nil && edges.Kind == yaml.SequenceNode {
+		for _, e := range edges.Content {
+			check(e, map[string]bool{"from": true, "to": true}, "edges")
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return lineOf(out[i]) < lineOf(out[j]) })
+	return out
+}
+
+func lineOf(s string) int {
+	f := strings.FieldsFunc(s, func(r rune) bool { return r < '0' || r > '9' })
+	if len(f) == 0 {
+		return 0
+	}
+	n, _ := strconv.Atoi(f[0])
+	return n
+}
+
+// UnknownFieldsFile è UnknownFields del file indicato (nil se non si legge).
+func UnknownFieldsFile(path string) []string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	return UnknownFields(b)
+}

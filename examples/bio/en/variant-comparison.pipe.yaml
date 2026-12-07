@@ -2,7 +2,7 @@
 # bcftools and logic gates (shared variants, private to A and to B), annotation with the
 # genes of the GFF3 (Python script with two inputs) and bcftools statistics of all the
 # VCF files of the folder with "For each". conda environment of the nodes: environment.yml. Synthetic data.
-datapipe: 1
+datapipe: 2
 name: "Variant comparison"
 vars:
   - name: min_qual

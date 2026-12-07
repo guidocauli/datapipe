@@ -17,8 +17,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const FormatVersion = 1
-
 // Tipi di nodo.
 const (
 	TypeInput     = "input"
@@ -466,22 +464,33 @@ func Load(path string) (*Pipeline, error) {
 
 func Parse(b []byte) (*Pipeline, error) {
 	var p Pipeline
-	if err := yaml.Unmarshal(b, &p); err != nil {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(b, &doc); err != nil {
 		return nil, err
 	}
-	if p.Version > FormatVersion {
-		return nil, fmt.Errorf(i18n.T("eng.model.version"), p.Version, FormatVersion)
+	if len(doc.Content) > 0 {
+		// prima la versione e le migrazioni, poi la lettura dei campi
+		root := doc.Content[0]
+		if _, err := migrate(root); err != nil {
+			return nil, err
+		}
+		if err := root.Decode(&p); err != nil {
+			return nil, err
+		}
 	}
-	if p.Version == 0 {
-		p.Version = FormatVersion
+	for i, n := range p.Nodes {
+		if n == nil { // "- " senza contenuto nell'elenco dei nodi
+			return nil, fmt.Errorf(i18n.T("eng.model.empty_node"), i+1)
+		}
 	}
+	p.Version = FormatVersion // in memoria una pipeline è sempre alla versione attuale
 	return &p, nil
 }
 
 // Marshal produce lo YAML della pipeline.
 func (p *Pipeline) Marshal() ([]byte, error) {
 	cp := *p
-	cp.Version = FormatVersion
+	cp.Version = RequiredFormat(p) // la versione più bassa che descrive la pipeline
 	// I valori delle variabili segrete non finiscono mai nel file.
 	cp.Vars = append([]Var(nil), p.Vars...)
 	for i := range cp.Vars {
@@ -489,14 +498,38 @@ func (p *Pipeline) Marshal() ([]byte, error) {
 			cp.Vars[i].Value = ""
 		}
 	}
+	var root yaml.Node
+	if err := root.Encode(&cp); err != nil {
+		return nil, err
+	}
+	safeScalars(&root)
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
-	if err := enc.Encode(&cp); err != nil {
+	if err := enc.Encode(&root); err != nil {
 		return nil, err
 	}
 	enc.Close()
 	return buf.Bytes(), nil
+}
+
+// safeScalars scrive tra virgolette doppie le stringhe su più righe che lo
+// stile a blocco di YAML non conserverebbe esattamente (spazi o righe vuote
+// all'inizio, a capo \r, spazi a fine riga): un testo incollato che inizia
+// con una riga vuota, per esempio, la perderebbe a ogni salvataggio.
+func safeScalars(n *yaml.Node) {
+	if n.Kind == yaml.ScalarNode && n.Tag == "!!str" && strings.ContainsAny(n.Value, "\n\r") {
+		v := n.Value
+		risky := strings.HasPrefix(v, "\n") || strings.HasPrefix(v, " ") || strings.HasPrefix(v, "\t") ||
+			strings.Contains(v, "\r") || strings.Contains(v, " \n") || strings.Contains(v, "\t\n") ||
+			strings.HasSuffix(v, " ") || strings.HasSuffix(v, "\t")
+		if risky {
+			n.Style = yaml.DoubleQuotedStyle
+		}
+	}
+	for _, c := range n.Content {
+		safeScalars(c)
+	}
 }
 
 func (p *Pipeline) Save(path string) error {

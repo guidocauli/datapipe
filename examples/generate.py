@@ -99,7 +99,8 @@ def emit_pipeline(p, lang):
     out = []
     for line in pick(p["comment"], lang).strip().split("\n"):
         out.append("# " + line if line else "#")
-    out.append("datapipe: 1")
+    # formato 2 se la pipeline usa campi del formato 2 (ambienti conda dei nodi)
+    out.append("datapipe: %d" % (2 if any(n.get("conda") for n in p["nodes"]) else 1))
     out.append("name: " + q(pick(p["name"], lang)))
     if p.get("vars"):
         out.append("vars:")

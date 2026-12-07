@@ -2,7 +2,7 @@
 # (ambiente conda dei nodi da environment.yml, creato da DataPipe e fissato dal lockfile). Filtra per lunghezza e
 # qualità media, confronta le statistiche prima e dopo, verifica la quota di letture
 # conservate e calcola la distribuzione del GC. Dati sintetici.
-datapipe: 1
+datapipe: 2
 name: "Controllo qualità FASTQ"
 vars:
   - name: min_len

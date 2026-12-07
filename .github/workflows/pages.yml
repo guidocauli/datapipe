@@ -1,0 +1,42 @@
+# DataPipe — Guido Cauli
+#
+# Sito della documentazione (GitHub Pages): manuale in italiano e inglese,
+# un capitolo per pagina, con ricerca. Si rigenera quando cambiano il
+# manuale, le immagini o i README. Richiede Pages attivo con sorgente
+# "GitHub Actions" (Settings → Pages).
+name: pages
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "README.md", "README.it.md", "main.go", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Sito
+        run: go run ./docs/site -o _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

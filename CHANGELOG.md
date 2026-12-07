@@ -1,0 +1,76 @@
+# Changelog
+
+DataPipe — Guido Cauli <guido.cauli@gmail.com>
+
+All notable changes to DataPipe are listed here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are `year.month.number`. The release notes of each version (in English and Italian) are in `.github/release-notes/`.
+
+## [Unreleased]
+
+### Added
+- **Resume of interrupted runs**: the full run saves the result of every node (checkpoint); `run --resume` (or **Resume** in the interface) reruns only what did not complete. `datapipe checkpoint` shows or clears what is saved.
+- **Run profile**: time, CPU, peak memory and cores of every node with a Gantt chart (`run --profile`, **Profile** in the interface and in the history).
+- **Memory limit** per node (`mem_limit`, in MB): the node is stopped if it exceeds it (process group on Linux and macOS, job object on Windows).
+- **Cluster execution** on **Slurm** and **HTCondor**: command, script and *For each* nodes become jobs, with queued/running state and job number on the canvas; cores, memory and timeout become resource requests; `local` keeps a node on the DataPipe machine; `run --cluster`.
+- **Shared result cache** for a group on a common filesystem (`DATAPIPE_SHARED_CACHE` or the pipeline settings).
+- **Conda environment per node** (`conda: environment.yml`), created with micromamba, mamba or conda and pinned by a platform **lockfile** written next to it; exports create the environment from the lockfile where they run.
+- `datapipe lock` (**Pin versions**): regenerates the conda lockfiles and pins container images to their digest.
+- **RO-Crate** (Workflow Run Crate 0.5) and **W3C PROV-JSON** export of a recorded run (`history --crate`, `history --prov`).
+- **Nextflow** (DSL2, with `standard`, `slurm` and `htcondor` profiles) and **CWL v1.2** export; folder formats download as a zip from the browser editor.
+- **Typed parameters**: variables with type (int, float, bool, choice, file, folder), description and requirement, checked by `--set`, sub-pipelines and the full run.
+- **Module library**: a pipeline is published as an immutable version with the local files it uses (`datapipe module publish`, **Publish as module**); other pipelines use it as `module:name@^1.2` from a project, group (`DATAPIPE_MODULES`) or personal library. Sub-pipeline files can also carry a version constraint (`file.pipe.yaml@^1`).
+- **Visual diff** between versions of a pipeline (saved file, git commit, another file), with changed nodes highlighted on the canvas; `datapipe diff`, usable as a git diff driver.
+- **Git integration**: history of the pipeline file, restore of a revision, commit together with the conda environments (`datapipe git log|commit`).
+- **Format versions with migrations**: files are saved with the lowest format version that describes them (1 or 2), so older DataPipe versions refuse files using newer features instead of silently dropping them; `datapipe check` reports unknown fields with their line number.
+- Continuous integration (lint, `go vet` for Linux/Windows/macOS, race-detector tests, GUI tests, CWL runs with cwltool) and weekly fuzzing of the file format, the argument parser, the one-liner import, version constraints and logic gates.
+- `CONTRIBUTING.md`, this changelog and the documentation site.
+
+### Changed
+- The bioinformatics examples use the `conda` field: the environment is created by DataPipe on the first run and pinned by `examples/bio/environment.linux-64.lock`.
+- The browser editor can pass variables to sub-pipelines (it could not before).
+
+### Fixed
+- A file with an empty item in `nodes:` crashed DataPipe; it is now reported as an error.
+- Text values starting with an empty line or a space lost them when the pipeline was saved.
+- A long pipeline path widened the inspector and cut off the fields on the right.
+
+## [2026.12.4] — 2026-12-04
+
+### Added
+- User manual in PDF (English and Italian), attached to the release and included in every package and in the Windows installer; new chapters on the file format, the examples, bioinformatics and every command of the command line.
+- Advanced examples (web traffic, security correlation, inventory check, disk usage) and bioinformatics examples (FASTQ quality control, variant comparison, genome GC, proteomics).
+- Logic gates: the field separator can be written as `\t`.
+
+### Fixed
+- The status labels of the preview no longer cover the first line of the output.
+- The history no longer records an error message as the version of a program.
+
+## [2026.12.3] — 2026-12-04
+
+### Added
+- Input from a command (with limits of lines, bytes and seconds) or from a stream (character device, FIFO).
+- Logic gates on streams: union, intersection, exclusion, XOR and "in at least K inputs", by line, fields or regular expression.
+- Optional wizards for every node type; regular expression tester (RE2, POSIX ERE, grep -E/-P/BRE).
+- **Run up to here** for every node; `run --until id`.
+
+## [2026.12.2] — 2026-12-04
+
+### Changed
+- Toolbars with icons, names and descriptions in the tooltips.
+- On Linux the portable binary registers its menu entry and icons for the user on first start.
+
+## [2026.12.1] — 2026-12-04
+
+First public release.
+
+### Added
+- Graphical editor of node pipelines with live preview (native interface and browser editor), in English and Italian, with a built-in manual.
+- Nodes for any program, inline scripts, conditions, merges, *For each* and sub-pipelines; local, SSH or container execution; multiple cores with input splitting.
+- Persistent result cache, run history with SHA-256 provenance, secret variables in the system keyring.
+- Export to bash, make, Snakemake, HTCondor DAGMan and Galaxy (usegalaxy.it or custom servers); scheduling with systemd or cron.
+- Installers for Linux (.deb, .rpm, Arch), Windows and macOS.
+
+[Unreleased]: https://github.com/guidocauli/datapipe/compare/v2026.12.4...HEAD
+[2026.12.4]: https://github.com/guidocauli/datapipe/releases/tag/v2026.12.4
+[2026.12.3]: https://github.com/guidocauli/datapipe/releases/tag/v2026.12.3
+[2026.12.2]: https://github.com/guidocauli/datapipe/releases/tag/v2026.12.2
+[2026.12.1]: https://github.com/guidocauli/datapipe/releases/tag/v2026.12.1

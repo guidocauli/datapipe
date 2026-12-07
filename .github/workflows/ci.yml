@@ -1,0 +1,87 @@
+# DataPipe — Guido Cauli
+#
+# CI: a ogni push e pull request
+#   lint     gofmt, go vet per Linux, Windows e macOS, sintassi dell'editor web
+#   test     test del motore con il race detector (export CWL verificati con
+#            cwltool), test dell'interfaccia (driver di test di Fyne), build
+#   portable test puri del motore e build della CLI su Windows e macOS
+name: ci
+on:
+  push:
+    branches: ["**"]
+    paths-ignore: ["README.md", "README.it.md", "CHANGELOG.md", "CONTRIBUTING.md", ".github/release-notes/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: |
+          bad=$(gofmt -l .)
+          if [ -n "$bad" ]; then echo "::error::file da formattare con gofmt: $bad"; exit 1; fi
+      - name: go vet (Linux, Windows, macOS)
+        run: |
+          for os in linux windows darwin; do
+            echo "== $os"
+            GOOS=$os go vet -tags nogui ./engine/ ./i18n/ ./docs/... .
+          done
+      - name: Editor web
+        run: node --check web/static/app.js
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Librerie e strumenti
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols gawk >/dev/null
+          pipx install cwltool >/dev/null
+      - name: Motore (race detector)
+        env:
+          DATAPIPE_TEST_CWL: "1"
+        run: go test -race -count=1 ./engine/ ./i18n/ ./docs/...
+      - name: Interfaccia
+        run: |
+          go vet ./gui/ .
+          go test -count=1 ./gui/
+      - name: Build
+        run: |
+          go build -o /tmp/datapipe .
+          go build -tags nogui -o /tmp/datapipe-nogui .
+          /tmp/datapipe version
+          /tmp/datapipe check examples/en/failed-logins.pipe.yaml
+
+  portable:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build della CLI
+        run: go build -tags nogui -o datapipe-ci .
+      - name: Test indipendenti dalla shell
+        # formato, parametri, versioni, moduli e confronto: niente programmi Unix
+        run: |
+          go test -count=1 ./i18n/ ./docs/
+          go test -count=1 ./engine/ -run "TestSemVer|TestParseSubRef|TestTypedParams|TestPipelineDiff|TestFormat|TestUnknownFields|TestExamplesFormat|Fuzz"

@@ -2,7 +2,7 @@
 # identified in samples A and B compared with logic gates, quantification with pandas
 # in the nodes' conda environment (scripts/protein_quant.py) and sequence coverage from
 # the protein FASTA (tryptic digestion in Python). Synthetic data.
-datapipe: 1
+datapipe: 2
 name: "Proteomics: identification and quantification"
 vars:
   - name: fdr

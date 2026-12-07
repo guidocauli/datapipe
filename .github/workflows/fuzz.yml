@@ -1,0 +1,38 @@
+# DataPipe — Guido Cauli
+#
+# Fuzzing: ogni settimana (e a mano) ogni fuzzer gira per qualche minuto.
+# Un caso che fa fallire un fuzzer si scarica come artifact e va aggiunto a
+# engine/testdata/fuzz/<Fuzzer>/, dove diventa un test di regressione.
+name: fuzz
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Minuti per fuzzer"
+        default: "5"
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [FuzzParse, FuzzArgs, FuzzImport, FuzzVersions, FuzzLogic]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: ${{ matrix.target }}
+        run: go test ./engine/ -run '^$' -fuzz "^${{ matrix.target }}\$" -fuzztime "${{ inputs.minutes || '5' }}m"
+      - name: Casi che falliscono
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: engine/testdata/fuzz/${{ matrix.target }}

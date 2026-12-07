@@ -3,7 +3,7 @@
 # quantificazione con pandas nell'ambiente conda dei nodi (scripts/protein_quant.py) e
 # copertura di sequenza dal FASTA delle proteine (digestione triptica in Python).
 # Dati sintetici.
-datapipe: 1
+datapipe: 2
 name: "Proteomica: identificazione e quantificazione"
 vars:
   - name: fdr

@@ -1,7 +1,7 @@
 # DataPipe — bioinformatics example: genome index with samtools faidx (input and output
 # as files), GC content in sliding windows with seqkit and anomalous regions (|z| above
 # the threshold) in BED format. conda environment of the nodes: environment.yml. Synthetic data.
-datapipe: 1
+datapipe: 2
 name: "Genome GC"
 vars:
   - name: win

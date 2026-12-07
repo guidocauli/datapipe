@@ -421,6 +421,10 @@ func cmdCheck(args []string) (int, error) {
 		return 2, err
 	}
 	probs := engine.Check(p)
+	if r := engine.ParseSubRef(pos[0]); !r.Module {
+		// campi del file che DataPipe non conosce (errori di battitura, versioni più recenti)
+		probs = append(engine.UnknownFieldsFile(r.Target), probs...)
+	}
 	if len(probs) == 0 {
 		fmt.Println(i18n.T("cli.check.ok"))
 		return 0, nil

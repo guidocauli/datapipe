@@ -2,7 +2,7 @@
 # bcftools e le porte logiche (varianti comuni, esclusive di A e di B), annotazione con
 # i geni del GFF3 (script Python con due ingressi) e statistiche bcftools di tutti i VCF
 # della cartella con "Per ogni". Ambiente conda dei nodi: environment.yml. Dati sintetici.
-datapipe: 1
+datapipe: 2
 name: "Confronto delle varianti"
 vars:
   - name: min_qual

@@ -2,7 +2,10 @@
 # finto condor_submit -terse file.sub
 d=${FAKE_CLUSTER:?}; mkdir -p "$d"
 sub="${@: -1}"
+# numero del job sotto lock: i nodi si sottomettono in parallelo
+exec 9>"$d/next.lock"; flock 9
 id=$(( $(cat "$d/next" 2>/dev/null || echo 500) + 1 )); echo $id > "$d/next"
+flock -u 9; exec 9>&-
 cp "$sub" "$d/$id.sub"
 exe=$(sed -n 's/^executable = //p' "$sub")
 echo 1 > "$d/$id.state"

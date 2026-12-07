@@ -5,3 +5,4 @@ bin/
 /datapipe.exe
 examples/**/results/
 examples/**/.datapipe/
+_site/

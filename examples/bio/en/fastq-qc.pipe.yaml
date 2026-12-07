@@ -2,7 +2,7 @@
 # (conda environment of the nodes from environment.yml, created by DataPipe and pinned by the lockfile). Filters by length and
 # average quality, compares the statistics before and after, checks the share of reads
 # kept and computes the GC distribution. Synthetic data.
-datapipe: 1
+datapipe: 2
 name: "FASTQ quality control"
 vars:
   - name: min_len

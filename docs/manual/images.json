@@ -1,0 +1,116 @@
+{
+ "it": [
+  {
+   "after": "## La finestra",
+   "image": "main",
+   "caption": "La finestra principale con l'esempio *Rapporto traffico web*: palette, canvas, ispettore della Condizione e anteprima."
+  },
+  {
+   "after": "### Wizard",
+   "image": "wizard",
+   "caption": "Il wizard di una Porta logica, al passo della chiave di confronto."
+  },
+  {
+   "after": "### Schede dell'anteprima",
+   "image": "json",
+   "caption": "La scheda Output mostra un JSON come albero (esempio *Verifica dell'inventario*)."
+  },
+  {
+   "after": "## Porte logiche",
+   "image": "logic",
+   "caption": "Una porta logica di esclusione a tre ingressi con chiave a espressione regolare (esempio *Correlazione di sicurezza*)."
+  },
+  {
+   "after": "## Tester delle espressioni regolari",
+   "image": "regex",
+   "caption": "Il tester delle espressioni regolari con il dialetto ERE POSIX sulle righe di auth.log."
+  },
+  {
+   "after": "## Cache e output congelati",
+   "image": "settings",
+   "caption": "Le impostazioni della pipeline: campione, sandbox, core, storico, wizard, cache e lingua."
+  },
+  {
+   "after": "## Export e pianificazione",
+   "image": "export",
+   "caption": "L'export come script bash."
+  },
+  {
+   "after": "## Export verso Galaxy",
+   "image": "galaxy",
+   "caption": "L'export verso Galaxy con il rapporto nodo per nodo."
+  },
+  {
+   "after": "## Storico e provenance",
+   "image": "history",
+   "caption": "Lo storico di un run completo: hash, programmi e output salvati."
+  },
+  {
+   "after": "### Esempi avanzati",
+   "image": "script",
+   "caption": "Lo script Python delle richieste per ora, con l'istogramma nell'anteprima."
+  },
+  {
+   "after": "### Confronto delle varianti",
+   "image": "bio",
+   "caption": "Il confronto delle varianti: la porta logica delle varianti comuni e la tabella nell'anteprima."
+  }
+ ],
+ "en": [
+  {
+   "after": "## The window",
+   "image": "main",
+   "caption": "The main window with the *Web traffic report* example: palette, canvas, Condition inspector and preview."
+  },
+  {
+   "after": "### Wizard",
+   "image": "wizard",
+   "caption": "The wizard of a Logic gate, at the comparison key step."
+  },
+  {
+   "after": "### Preview tabs",
+   "image": "json",
+   "caption": "The Output tab shows JSON as a tree (*Inventory check* example)."
+  },
+  {
+   "after": "## Logic gates",
+   "image": "logic",
+   "caption": "A three-input exclusion logic gate with a regular expression key (*Security correlation* example)."
+  },
+  {
+   "after": "## Regular expression tester",
+   "image": "regex",
+   "caption": "The regular expression tester with the POSIX ERE flavor on the lines of auth.log."
+  },
+  {
+   "after": "## Cache and frozen outputs",
+   "image": "settings",
+   "caption": "The pipeline settings: sample, sandbox, cores, history, wizard, cache and language."
+  },
+  {
+   "after": "## Export and scheduling",
+   "image": "export",
+   "caption": "The export as a bash script."
+  },
+  {
+   "after": "## Export to Galaxy",
+   "image": "galaxy",
+   "caption": "The export to Galaxy with the node-by-node report."
+  },
+  {
+   "after": "## History and provenance",
+   "image": "history",
+   "caption": "The history of a full run: hashes, programs and saved outputs."
+  },
+  {
+   "after": "### Advanced examples",
+   "image": "script",
+   "caption": "The Python script of the requests per hour, with the histogram in the preview."
+  },
+  {
+   "after": "### Variant comparison",
+   "image": "bio",
+   "caption": "The variant comparison: the logic gate of the shared variants and the table in the preview."
+  }
+ ]
+}

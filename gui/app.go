@@ -840,6 +840,9 @@ func (a *App) openPath(path string) {
 		} else {
 			a.setStatus(i18n.T("gui.status.suspended"))
 		}
+		if unk := engine.UnknownFieldsFile(abs); len(unk) > 0 {
+			a.setStatus(fmt.Sprintf(i18n.T("gui.status.unknown_fields"), len(unk)))
+		}
 	}, a.win)
 	d.Resize(fyne.NewSize(560, 380))
 	d.Show()
@@ -946,6 +949,10 @@ func slug(s string) string {
 
 func (a *App) check() {
 	probs := engine.Check(clone(a.p))
+	if a.path != "" {
+		// campi del file che DataPipe non conosce: si perdono al salvataggio
+		probs = append(engine.UnknownFieldsFile(a.path), probs...)
+	}
 	if len(probs) == 0 {
 		dialog.ShowInformation(i18n.T("gui.check.title"), i18n.T("gui.check.ok"), a.win)
 		return

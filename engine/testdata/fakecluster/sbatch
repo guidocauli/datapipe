@@ -2,7 +2,10 @@
 # DataPipe — finto sbatch per i test: esegue il job in background.
 d=${FAKE_CLUSTER:?}
 mkdir -p "$d"
+# numero del job sotto lock: i nodi si sottomettono in parallelo
+exec 9>"$d/next.lock"; flock 9
 id=$(( $(cat "$d/next" 2>/dev/null || echo 100) + 1 )); echo $id > "$d/next"
+flock -u 9; exec 9>&-
 script="${@: -1}"
 printf '%s\n' "$@" > "$d/$id.args"
 echo PENDING > "$d/$id.state"
