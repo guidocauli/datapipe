@@ -54,6 +54,8 @@ type cwlGen struct {
 	feed   bool    // sotto-pipeline: il primo Input riceve il dato del padre
 	fed    bool
 	sub    bool
+
+	inRepeat bool // traduzione del corpo di un nodo Ripeti ({iter} ammesso)
 }
 
 // ExportCWL traduce la pipeline in CWL v1.2.
@@ -82,6 +84,8 @@ func ExportCWL(p *Pipeline, version string) (*CWLExport, error) {
 		if err := g.node(n); err != nil {
 			g.note(n, err.Error())
 			g.fail = true
+		} else if n.Retries > 0 && n.Type != TypeRepeat {
+			g.note(n, i18n.T("cwl.note.retries"))
 		}
 	}
 	// uscite: i nodi Output e, se mancano, i nodi finali
@@ -194,7 +198,7 @@ func cwlEscapeAll(s string) string {
 	return strings.ReplaceAll(s, "${", `\${`)
 }
 
-var cwlPlaceholder = regexp.MustCompile(`\{(var:[A-Za-z_][A-Za-z0-9_]*|in[0-9]*|out|tmp|dir|cpus|file)\}`)
+var cwlPlaceholder = regexp.MustCompile(`\{(var:[A-Za-z_][A-Za-z0-9_]*|in[0-9]*|out|tmp|dir|cpus|file|iter)\}`)
 
 // cwlArg traduce un argomento con i segnaposto di PipeNode Studio; vars raccoglie le
 // variabili usate (diventano ingressi del tool).
@@ -225,6 +229,13 @@ func (g *cwlGen) cwlArg(s string, vars map[string]bool) string {
 			b.WriteString("$(runtime.cores)")
 		case ph == "file":
 			b.WriteString("$(inputs.item.path)")
+		case ph == "iter":
+			if g.root.inRepeat {
+				vars["iter"] = true
+				b.WriteString("$(inputs.iter)")
+			} else {
+				b.WriteString(cwlEscapeAll(s[m[0]:m[1]]))
+			}
 		}
 		last = m[1]
 	}
@@ -303,6 +314,8 @@ func (g *cwlGen) node(n *Node) error {
 		return g.logicNode(n, id)
 	case TypeForEach:
 		return g.forEachNode(n, id)
+	case TypeRepeat:
+		return g.repeatNode(n, id)
 	case TypeOutput:
 		s, ok := g.input(n, "in")
 		if !ok || g.sub {
@@ -406,7 +419,7 @@ func (g *cwlGen) processTool(n *Node, label string, ports []string, item bool) (
 	var reqs, hints []interface{}
 	var base []interface{}
 	var args []interface{}
-	if n.Type == TypeScript || (n.Type == TypeForEach && n.Body == "script") {
+	if n.BodyIsScript() {
 		name := "script" + scriptExt[n.Lang]
 		reqs = append(reqs, map[string]interface{}{"class": "InitialWorkDirRequirement",
 			"listing": []interface{}{map[string]interface{}{"entryname": name, "entry": cwlEscape(n.Code)}}})
@@ -594,6 +607,27 @@ func (g *cwlGen) conditionNode(n *Node, id string) error {
 		return nil
 	}
 	op := map[string]string{"=": "==", "==": "==", "!=": "!=", "<": "<", "<=": "<=", ">": ">", ">=": ">=", "": "=="}[n.Op]
+	if n.Test == "exitcode" {
+		return g.exitCondition(n, id, s, op)
+	}
+	tool, err := g.testTool(n)
+	if err != nil {
+		return err
+	}
+	ref := g.addTool(g.tid("tool", id), tool)
+	test := map[string]interface{}{"__id": id, "run": ref, "in": map[string]interface{}{"in": s.src}, "out": []interface{}{"branch"}}
+	if s.maybeNil {
+		test["when"] = whenAll([]string{"in"})
+	}
+	g.steps = append(g.steps, test)
+	g.branches(n, id, s)
+	return nil
+}
+
+// testTool è il CommandLineTool che valuta la condizione di un nodo (regex,
+// righe, vuoto, comando) sul file "in" e restituisce il booleano "branch".
+func (g *cwlGen) testTool(n *Node) (map[string]interface{}, error) {
+	op := map[string]string{"=": "==", "==": "==", "!=": "!=", "<": "<", "<=": "<=", ">": ">", ">=": ">=", "": "=="}[n.Op]
 	var script string
 	tool := map[string]interface{}{"class": "CommandLineTool", "label": n.Name()}
 	switch n.Test {
@@ -606,7 +640,7 @@ func (g *cwlGen) conditionNode(n *Node, id string) error {
 		} else {
 			v := strings.TrimSpace(g.varValue(n.Value))
 			if _, err := strconv.ParseFloat(v, 64); err != nil || op == "" {
-				return fmt.Errorf("%s", i18n.T("cwl.note.condition"))
+				return nil, fmt.Errorf("%s", i18n.T("cwl.note.condition"))
 			}
 			script = fmt.Sprintf("END { print ((NR %s %s) ? \"true\" : \"false\") }", op, v)
 		}
@@ -618,10 +652,8 @@ func (g *cwlGen) conditionNode(n *Node, id string) error {
 			q = append(q, shq(cwlEscape(g.varValue(a))))
 		}
 		tool["baseCommand"] = []interface{}{"sh", "-c", "if " + strings.Join(q, " ") + " < \"$0\" >/dev/null 2>&1; then echo true; else echo false; fi", "$(inputs.in.path)"}
-	case "exitcode":
-		return g.exitCondition(n, id, s, op)
 	default:
-		return fmt.Errorf("%s", i18n.T("cwl.note.condition"))
+		return nil, fmt.Errorf("%s", i18n.T("cwl.note.condition"))
 	}
 	if script != "" {
 		tool["requirements"] = []interface{}{map[string]interface{}{"class": "InitialWorkDirRequirement",
@@ -634,14 +666,7 @@ func (g *cwlGen) conditionNode(n *Node, id string) error {
 	tool["outputs"] = map[string]interface{}{"branch": map[string]interface{}{"type": "boolean",
 		"outputBinding": map[string]interface{}{"glob": "branch.txt", "loadContents": true,
 			"outputEval": "$(self[0].contents.trim() == 'true')"}}}
-	ref := g.addTool(g.tid("tool", id), tool)
-	test := map[string]interface{}{"__id": id, "run": ref, "in": map[string]interface{}{"in": s.src}, "out": []interface{}{"branch"}}
-	if s.maybeNil {
-		test["when"] = whenAll([]string{"in"})
-	}
-	g.steps = append(g.steps, test)
-	g.branches(n, id, s)
-	return nil
+	return tool, nil
 }
 
 // branches: un passo per ramo che copia i dati solo se il ramo è quello scelto.

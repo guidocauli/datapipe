@@ -28,7 +28,20 @@ const (
 	TypeForEach   = "foreach"
 	TypeSub       = "subpipeline"
 	TypeLogic     = "logic"
+	TypeRepeat    = "repeat"
 )
+
+// Verifica della condizione di un nodo Ripeti.
+const (
+	CheckAfter  = "after"  // ripeti fino a quando: il corpo gira almeno una volta
+	CheckBefore = "before" // ripeti mentre: la condizione si verifica prima di ogni giro
+)
+
+// TestConverged: la condizione "dati invariati", solo per i nodi Ripeti.
+const TestConverged = "converged"
+
+// DefaultMaxIter è il numero massimo di giri di un nodo Ripeti senza max_iter.
+const DefaultMaxIter = 10
 
 // Sorgenti di un nodo Input.
 const (
@@ -191,6 +204,29 @@ type Node struct {
 	// Local: con un cluster configurato il nodo gira comunque su questa macchina.
 	Local bool `yaml:"local,omitempty" json:"local,omitempty"`
 
+	// Tentativi (Comando, Script, Per ogni, Ripeti; solo nel run completo):
+	// Retries = tentativi aggiuntivi dopo un errore; RetryCodes = codici di
+	// uscita che fanno ripetere (vuoto = qualsiasi errore; il superamento del
+	// limite di memoria o del timeout fa sempre ripetere); RetryFactor = fattore
+	// che moltiplica limite di memoria e timeout a ogni nuovo tentativo.
+	Retries     int     `yaml:"retries,omitempty" json:"retries,omitempty"`
+	RetryCodes  []int   `yaml:"retry_codes,omitempty,flow" json:"retry_codes,omitempty"`
+	RetryFactor float64 `yaml:"retry_factor,omitempty" json:"retry_factor,omitempty"`
+
+	// repeat: il corpo (Body, come per Per ogni) si ripete sui dati, che a ogni
+	// giro diventano l'output del giro precedente. Check = after (ripeti
+	// fino a quando la condizione è vera) | before (mentre la condizione è vera);
+	// la condizione usa Test, Pattern, Op, Value, oppure TestProgram e
+	// TestArgs (test "command"), o "converged" (dati invariati); Negate la
+	// inverte. MaxIter limita i giri; con MaxFail il raggiungimento del limite
+	// è un errore.
+	Check       string   `yaml:"check,omitempty" json:"check,omitempty"`
+	Negate      bool     `yaml:"negate,omitempty" json:"negate,omitempty"`
+	TestProgram string   `yaml:"test_program,omitempty" json:"test_program,omitempty"`
+	TestArgs    []string `yaml:"test_args,omitempty,flow" json:"test_args,omitempty"`
+	MaxIter     int      `yaml:"max_iter,omitempty" json:"max_iter,omitempty"`
+	MaxFail     bool     `yaml:"max_fail,omitempty" json:"max_fail,omitempty"`
+
 	// Frozen: l'output resta quello congelato in FrozenData, senza rieseguire il nodo.
 	Frozen     bool   `yaml:"frozen,omitempty" json:"frozen,omitempty"`
 	FrozenFile string `yaml:"frozen_file,omitempty" json:"frozen_file,omitempty"`
@@ -255,6 +291,12 @@ func (n *Node) NumInputs() int {
 			return 1
 		}
 		return n.Inputs
+	case TypeRepeat:
+		// ingressi costanti (in2, in3…) solo per un corpo comando o script
+		if n.Inputs < 1 || n.Body == "pipeline" {
+			return 1
+		}
+		return n.Inputs
 	case TypeMerge, TypeLogic:
 		if n.Inputs < 2 {
 			return 2
@@ -288,7 +330,7 @@ func (n *Node) OutPorts() []string {
 	switch n.Type {
 	case TypeInput, TypeMerge, TypeLogic:
 		return []string{"out"}
-	case TypeCommand, TypeScript, TypeForEach, TypeSub:
+	case TypeCommand, TypeScript, TypeForEach, TypeSub, TypeRepeat:
 		return []string{"out", "err"}
 	case TypeCondition:
 		return []string{"true", "false"}
@@ -306,6 +348,34 @@ func (n *Node) okCode(c int) bool {
 		}
 	}
 	return false
+}
+
+// HasBody: il nodo esegue un corpo (comando, script o sotto-pipeline) più volte.
+func (n *Node) HasBody() bool { return n.Type == TypeForEach || n.Type == TypeRepeat }
+
+// BodyIsPipeline: il corpo è una sotto-pipeline.
+func (n *Node) BodyIsPipeline() bool { return n.HasBody() && n.Body == "pipeline" }
+
+// BodyIsScript: il corpo è uno script (nodo Script o corpo script).
+func (n *Node) BodyIsScript() bool {
+	return n.Type == TypeScript || (n.HasBody() && n.Body == "script")
+}
+
+// CanRetry: il nodo ammette i tentativi ripetuti.
+func (n *Node) CanRetry() bool {
+	switch n.Type {
+	case TypeCommand, TypeScript, TypeForEach, TypeRepeat:
+		return true
+	}
+	return false
+}
+
+// MaxIterations è il numero massimo di giri di un nodo Ripeti.
+func (n *Node) MaxIterations() int {
+	if n.MaxIter > 0 {
+		return n.MaxIter
+	}
+	return DefaultMaxIter
 }
 
 func (n *Node) Name() string {
@@ -361,8 +431,15 @@ func (p *Pipeline) Validate() ([]*Node, error) {
 			if err := n.checkLogic(); err != nil {
 				return nil, fmt.Errorf("%s: %w", n.Name(), err)
 			}
+		case TypeRepeat:
+			if err := n.checkRepeat(); err != nil {
+				return nil, fmt.Errorf("%s: %w", n.Name(), err)
+			}
 		default:
 			return nil, fmt.Errorf(i18n.T("eng.model.bad_type"), n.ID, n.Type)
+		}
+		if n.Retries < 0 || n.Retries > MaxRetries || n.RetryFactor < 0 || n.RetryFactor > 100 {
+			return nil, fmt.Errorf(i18n.T("eng.retry.bad"), n.Name(), MaxRetries)
 		}
 		if n.Type == TypeInput {
 			switch n.Source {
@@ -571,7 +648,10 @@ func (p *Pipeline) Programs() []string {
 			if n.Test == "command" {
 				set[n.Program] = true
 			}
-		case TypeForEach:
+		case TypeForEach, TypeRepeat:
+			if n.Type == TypeRepeat && n.Test == "command" {
+				set[n.TestProgram] = true
+			}
 			switch n.Body {
 			case "script":
 				if n.Interpreter != "" {

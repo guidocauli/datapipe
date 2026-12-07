@@ -7,6 +7,7 @@ import (
 	"github.com/guidocauli/pipenode-studio/i18n"
 
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -25,7 +26,9 @@ const (
 // Ogni nodo diventa steps/<id>.sh; lo stato tra i passi (dati, porte attive,
 // exit code) sta nella cartella work/.
 func ExportSteps(p *Pipeline, version, format string) (map[string]string, error) {
-	_, blocks, err := exportBashPlan(p, version)
+	// make non ripete i passi: i tentativi restano nello script del passo;
+	// Snakemake, Nextflow e DAGMan li gestiscono da sé (native).
+	_, blocks, err := exportBashPlan(p, version, format != FormatMake)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +71,7 @@ func ExportSteps(p *Pipeline, version, format string) (map[string]string, error)
 		dag, subs := dagman(header, name, ids, parents, p)
 		files["pipeline.dag"] = dag
 		for id, s := range subs {
-			files["jobs/"+id+".sub"] = s
+			files["jobs/"+id] = s
 		}
 	}
 	files["README.txt"] = stepsReadme(header, name, format)
@@ -153,7 +156,7 @@ func makefile(header, name string, ids []string, parents map[string][]string, si
 func snakefile(header, name string, ids []string, parents map[string][]string, p *Pipeline) string {
 	var sb strings.Builder
 	w := func(f string, a ...interface{}) { fmt.Fprintf(&sb, f, a...) }
-	w("# %s\n# Pipeline: %s\n# snakemake --cores 4\n\n", header, name)
+	w("# %s\n# Pipeline: %s\n# snakemake --cores 4\n\nimport math\n\n", header, name)
 	var all []string
 	for _, id := range ids {
 		used := false
@@ -177,10 +180,30 @@ func snakefile(header, name string, ids []string, parents map[string][]string, p
 		if c := cpusOf(p, id); c > 1 {
 			w("    threads: %d\n", c)
 		}
-		if m := memOf(p, id); m > 0 {
-			w("    resources:\n        mem_mb=%d\n", m)
+		n := p.NodeByID(id)
+		var res []string
+		if n.Retries > 0 {
+			if len(n.RetryCodes) > 0 {
+				w("%s", i18n.T("exp.snake_retry_codes"))
+			}
+			w("    retries: %d\n", n.Retries)
 		}
-		w("    shell:\n        %q\n\n", "bash steps/"+id+".sh")
+		if m := memOf(p, id); m > 0 {
+			res = append(res, "mem_mb="+scaledPy(float64(m), n, "round"))
+		}
+		if n.Timeout > 0 && n.CanRetry() {
+			// runtime in minuti, arrotondato per eccesso
+			res = append(res, "runtime="+scaledPy(n.Timeout/60, n, "ceil"))
+		}
+		shell := "bash steps/" + id + ".sh"
+		if n.Retries > 0 {
+			res = append(res, "attempt=lambda wildcards, attempt: attempt")
+			shell = "PNS_ATTEMPT={resources.attempt} " + shell
+		}
+		if len(res) > 0 {
+			w("    resources:\n        %s\n", strings.Join(res, ",\n        "))
+		}
+		w("    shell:\n        %q\n\n", shell)
 	}
 	return sb.String()
 }
@@ -226,21 +249,37 @@ func dagman(header, name string, ids []string, parents map[string][]string, p *P
 	subs := map[string]string{}
 	for _, id := range ids {
 		job := sanitize(id)
+		n := p.NodeByID(id)
 		w("JOB %s jobs/%s.sub\n", job, id)
-		subs[id] = fmt.Sprintf(`# %s
+		mem := condorMemory(p, id)
+		env := ""
+		if n.Retries > 0 {
+			// $(RETRY) vale 0 alla prima esecuzione del nodo
+			w("RETRY %s %d", job, n.Retries)
+			if len(n.RetryCodes) > 0 {
+				w(" UNLESS-EXIT 2\nSCRIPT POST %s jobs/%s.post.sh $RETURN", job, id)
+				subs[id+".post.sh"] = dagPostScript(header, n)
+			}
+			w("\nVARS %s retry=\"$(RETRY)\"\n", job)
+			env = "environment             = \"PNS_RETRY=$(retry)\"\n"
+			if m := memOf(p, id); m > 0 && n.RetryFactor > 0 && n.RetryFactor != 1 {
+				mem = fmt.Sprintf("int(%d * pow(%g, $(retry)))", m, n.RetryFactor)
+			}
+		}
+		subs[id+".sub"] = fmt.Sprintf(`# %s
 universe                = vanilla
 executable              = /bin/bash
 arguments               = steps/%s.sh
 initialdir              = $ENV(PWD)
 getenv                  = true
-should_transfer_files   = NO
+%sshould_transfer_files   = NO
 output                  = logs/%s.out
 error                   = logs/%s.err
 log                     = logs/pipeline.log
 request_cpus            = %d
 request_memory          = %s
 queue
-`, header, id, id, id, cpusOf(p, id), condorMemory(p, id))
+`, header, id, env, id, id, cpusOf(p, id), mem)
 	}
 	w("\n")
 	for _, id := range ids {
@@ -294,14 +333,45 @@ func nextflow(header, name string, ids []string, parents map[string][]string, p 
 		if c := cpusOf(p, id); c > 1 {
 			w("    cpus %d\n", c)
 		}
+		scaled := n.Retries > 0 && n.RetryFactor > 0 && n.RetryFactor != 1
 		if m := memOf(p, id); m > 0 {
-			w("    memory '%d MB'\n", m)
+			if scaled {
+				w("    memory { \"${Math.round(%d * Math.pow(%g, task.attempt - 1))} MB\" }\n", m, n.RetryFactor)
+			} else {
+				w("    memory '%d MB'\n", m)
+			}
+		}
+		if n.Timeout > 0 && n.CanRetry() {
+			if scaled {
+				w("    time { \"${(long) Math.ceil(%g * Math.pow(%g, task.attempt - 1))}s\" }\n", n.Timeout, n.RetryFactor)
+			} else {
+				w("    time '%ds'\n", int(math.Ceil(n.Timeout)))
+			}
+		}
+		if n.Retries > 0 {
+			if len(n.RetryCodes) > 0 {
+				var cs []string
+				for _, c := range n.RetryCodes {
+					cs = append(cs, fmt.Sprint(c))
+				}
+				if n.Timeout > 0 {
+					cs = append(cs, "124")
+				}
+				w("    errorStrategy { task.exitStatus in [%s] ? 'retry' : 'terminate' }\n", strings.Join(cs, ", "))
+			} else {
+				w("    errorStrategy 'retry'\n")
+			}
+			w("    maxRetries %d\n", n.Retries)
 		}
 		if n.Local {
 			w("    executor 'local'\n")
 		}
 		w("    input:\n        val ready\n    output:\n        val %s\n", groovyStr(id))
-		w("    script:\n    \"\"\"\n    mkdir -p ${params.work}\n    PNS_WORK=${params.work} bash ${projectDir}/steps/%s.sh\n    \"\"\"\n}\n\n", id)
+		att := ""
+		if n.Retries > 0 {
+			att = "PNS_ATTEMPT=${task.attempt} "
+		}
+		w("    script:\n    \"\"\"\n    mkdir -p ${params.work}\n    %sPNS_WORK=${params.work} bash ${projectDir}/steps/%s.sh\n    \"\"\"\n}\n\n", att, id)
 	}
 	w("workflow {\n    start = Channel.value('start')\n")
 	for _, id := range ids {
@@ -340,4 +410,35 @@ func nfVar(id string) string  { return "n_" + sanitize(id) }
 
 func groovyStr(s string) string {
 	return "'" + strings.NewReplacer(`\`, `\\`, "'", `\'`, "$", `\$`).Replace(s) + "'"
+}
+
+// scaledPy è il valore di una risorsa di Snakemake: costante, o una funzione
+// del tentativo se il nodo ha tentativi con fattore di crescita.
+func scaledPy(v float64, n *Node, round string) string {
+	f := n.RetryFactor
+	if n.Retries == 0 || f <= 0 || f == 1 {
+		if round == "ceil" {
+			return fmt.Sprint(int(math.Ceil(v)))
+		}
+		return fmt.Sprint(int(math.Round(v)))
+	}
+	fn := "round"
+	if round == "ceil" {
+		fn = "math.ceil"
+	}
+	return fmt.Sprintf("lambda wildcards, attempt: int(%s(%g * %g ** (attempt - 1)))", fn, v, f)
+}
+
+// dagPostScript decide l'esito di un nodo con codici che fanno ripetere:
+// 0 riuscito, 1 nuovo tentativo, 2 non riuscito (RETRY … UNLESS-EXIT 2).
+func dagPostScript(header string, n *Node) string {
+	var cs []string
+	for _, c := range n.RetryCodes {
+		cs = append(cs, fmt.Sprint(c))
+	}
+	if n.Timeout > 0 {
+		cs = append(cs, "124")
+	}
+	return fmt.Sprintf("#!/bin/sh\n# %s\n%scase \"$1\" in\n  0) exit 0 ;;\n  %s) exit 1 ;;\n  *) exit 2 ;;\nesac\n",
+		header, i18n.T("exp.dag_post"), strings.Join(cs, "|"))
 }

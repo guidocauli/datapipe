@@ -324,6 +324,9 @@ func (c *gxConv) workflow(p *Pipeline, label string) (*gxWorkflow, error) {
 	}
 	hasOutputNodes := false
 	for _, n := range order {
+		if n.Retries > 0 && n.Type != TypeRepeat {
+			c.note(n, "info", i18n.T("galaxy.note.retries"))
+		}
 		switch n.Type {
 		case TypeInput:
 			lbl := wf.unique(n.Name())
@@ -471,6 +474,12 @@ func (c *gxConv) workflow(p *Pipeline, label string) (*gxWorkflow, error) {
 		case TypeForEach:
 			r := c.forEach(wf, n)
 			if r != nil {
+				refs[n.ID+".out"] = r
+			}
+
+		case TypeRepeat:
+			in, _ := input(n, "in")
+			if r := c.repeat(wf, n, in, input); r != nil {
 				refs[n.ID+".out"] = r
 			}
 

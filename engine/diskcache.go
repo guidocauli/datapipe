@@ -466,7 +466,7 @@ func (r *Runner) persistable(n *Node) bool {
 	}
 	switch n.Type {
 	case TypeCommand, TypeScript:
-	case TypeForEach:
+	case TypeForEach, TypeRepeat:
 		if n.Body == "pipeline" {
 			return false
 		}
@@ -486,7 +486,7 @@ func (r *Runner) persistable(n *Node) bool {
 func (r *Runner) diskKey(n *Node, key string) string {
 	var path string
 	var err error
-	if n.Type == TypeScript || (n.Type == TypeForEach && n.Body == "script") {
+	if n.BodyIsScript() {
 		path, err = ResolveInterpreter(n)
 	} else {
 		path, err = r.lookProgram(n.Program)

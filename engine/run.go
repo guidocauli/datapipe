@@ -82,6 +82,10 @@ type Result struct {
 	Job      string          `json:"job,omitempty"`       // job del cluster ("slurm 1234")
 	TimedOut bool            `json:"timed_out,omitempty"` // fermato per il timeout
 	MemLimit bool            `json:"mem_limit,omitempty"` // fermato per il limite di memoria
+	// Attempt: tentativo in corso o riuscito (da 2 in poi); Iterations: giri
+	// eseguiti da un nodo Ripeti.
+	Attempt    int `json:"attempt,omitempty"`
+	Iterations int `json:"iterations,omitempty"`
 
 	// Profilo: inizio rispetto al run (ms), tempo di CPU dei processi (ms),
 	// picco di memoria residente (byte) e core concessi.
@@ -458,7 +462,7 @@ func (r *Runner) runNode(ctx context.Context, n *Node, send func(Result)) *Outco
 	if chain := r.chains[n.ID]; chain != nil {
 		oc = r.execChain(ctx, chain, ins[0].pkt, sample, send)
 	} else {
-		oc = r.exec(ctx, n, ins, active, sample)
+		oc = r.execAttempts(ctx, n, ins, active, sample, send)
 	}
 	r.mask(oc)
 	oc.Result.Node = n.ID
@@ -526,10 +530,10 @@ func (r *Runner) cacheKey(n *Node, ins []inPkt) (string, error) {
 			}
 		}
 	}
-	if n.Type == TypeCommand || n.Type == TypeScript || n.Type == TypeForEach || (n.Type == TypeCondition && n.Test == "command") {
+	if n.Type == TypeCommand || n.Type == TypeScript || n.HasBody() || (n.Type == TypeCondition && n.Test == "command") {
 		fmt.Fprintf(h, "|timeout=%v", r.p.previewTimeout())
 	}
-	if n.Type == TypeCommand || n.Type == TypeScript || n.Type == TypeForEach {
+	if n.Type == TypeCommand || n.Type == TypeScript || n.HasBody() {
 		r.argFilesKey(h, n)
 		if n.Conda != "" {
 			fmt.Fprintf(h, "|conda=%s", r.condaKey(n))
@@ -543,7 +547,7 @@ func (r *Runner) cacheKey(n *Node, ins []inPkt) (string, error) {
 			}
 		}
 	}
-	if n.Type == TypeSub || (n.Type == TypeForEach && n.Body == "pipeline") {
+	if n.Type == TypeSub || n.BodyIsPipeline() {
 		sp, err := r.subPath(n, nil)
 		if err != nil {
 			return "", err
@@ -659,6 +663,8 @@ func (r *Runner) exec(ctx context.Context, n *Node, ins []inPkt, active []inPkt,
 		return r.execCondition(ctx, n, ins[0], sample)
 	case TypeForEach:
 		return r.execForEach(ctx, n, ins[0], sample)
+	case TypeRepeat:
+		return r.execRepeat(ctx, n, ins, sample)
 	case TypeSub:
 		return r.execSub(ctx, n, ins[0].pkt, nil, sample)
 	case TypeLogic:

@@ -100,6 +100,8 @@ type itemResult struct {
 	out, err []byte
 	code     int
 	fail     string
+	timedOut bool
+	memLimit bool
 }
 
 func (r *Runner) execForEach(ctx context.Context, n *Node, ip inPkt, sample bool) *Outcome {
@@ -141,6 +143,7 @@ func (r *Runner) execForEach(ctx context.Context, n *Node, ip inPkt, sample bool
 	var errb bytes.Buffer
 	failed := 0
 	firstFail := ""
+	var first itemResult
 	for i, res := range results {
 		out.Write(res.out)
 		if len(res.err) > 0 {
@@ -154,6 +157,7 @@ func (r *Runner) execForEach(ctx context.Context, n *Node, ip inPkt, sample bool
 					name = filepath.Base(items[i].file)
 				}
 				firstFail = fmt.Sprintf(i18n.T("eng.foreach.item_failed"), i+1, short(name), res.fail)
+				first = res
 			}
 		}
 	}
@@ -174,6 +178,8 @@ func (r *Runner) execForEach(ctx context.Context, n *Node, ip inPkt, sample bool
 	if failed > 0 {
 		res.Status = StError
 		res.Message = fmt.Sprintf(i18n.T("eng.foreach.failed"), failed, len(items), firstFail)
+		// codice e causa del primo elemento non riuscito (per i tentativi)
+		res.ExitCode, res.TimedOut, res.MemLimit = first.code, first.timedOut, first.memLimit
 		return &Outcome{Result: res, Outputs: map[string]*Packet{}}
 	}
 	res.Status = StOK
@@ -233,8 +239,11 @@ func (r *Runner) runItem(ctx context.Context, n *Node, it item, idx int) itemRes
 	switch {
 	case pr.err != nil:
 		ir.fail = pr.err.Error()
+		ir.memLimit = errors.Is(pr.err, ErrMemLimit)
+		ir.code = -1
 	case pr.timedOut:
 		ir.fail = "timeout"
+		ir.timedOut = true
 	case !n.okCode(pr.code):
 		ir.fail = fmt.Sprintf(i18n.T("eng.msg.exit_code"), pr.code)
 	}

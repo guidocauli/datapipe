@@ -66,7 +66,7 @@ func (r *Runner) onCluster(n *Node) bool {
 	switch n.Type {
 	case TypeCommand, TypeScript:
 		return true
-	case TypeForEach:
+	case TypeForEach, TypeRepeat:
 		return n.Body != "pipeline"
 	}
 	return false

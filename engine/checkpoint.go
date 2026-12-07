@@ -144,7 +144,7 @@ func (r *Runner) resumeKey(n *Node, ins []inPkt) string {
 	sort.Strings(up)
 	fmt.Fprintf(&sb, "|in:%s", strings.Join(up, ","))
 	// file citati negli argomenti (come per la cache)
-	if n.Type == TypeCommand || n.Type == TypeScript || n.Type == TypeForEach || (n.Type == TypeInput && n.Source == SourceCommand) {
+	if n.Type == TypeCommand || n.Type == TypeScript || n.HasBody() || (n.Type == TypeInput && n.Source == SourceCommand) {
 		r.argFilesKey(&sb, n)
 	}
 	if n.Conda != "" {
@@ -172,8 +172,8 @@ func (r *Runner) resumeFiles(n *Node) []string {
 		if n.Source == "" || n.Source == SourceFile {
 			out = append(out, r.resolvePath(r.subst(n.Path, nil)))
 		}
-	case TypeSub, TypeForEach:
-		if n.Pipeline != "" {
+	case TypeSub, TypeForEach, TypeRepeat:
+		if n.Pipeline != "" && (n.Type == TypeSub || n.Body == "pipeline") {
 			if sp, err := r.subPath(n, nil); err == nil {
 				out = append(out, sp)
 			}

@@ -153,6 +153,10 @@ func (r *Runner) cpuNeed(n *Node, in *Packet) int {
 		// I nodi della sotto-pipeline prenotano i core da sé: niente prenotazione
 		// qui, altrimenti con pochi core il padre bloccherebbe i figli.
 		return 0
+	case TypeRepeat:
+		if n.Body == "pipeline" {
+			return 0
+		}
 	case TypeForEach:
 		if n.Body == "pipeline" {
 			return 0

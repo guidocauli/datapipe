@@ -595,7 +595,7 @@ func (b *bundler) pipeline(p *Pipeline, dir, rel string, depth int) error {
 		for k, v := range n.SetVars {
 			n.SetVars[k] = b.text(dir, fromRel, v)
 		}
-		if (n.Type == TypeSub || (n.Type == TypeForEach && n.Body == "pipeline")) && n.Pipeline != "" && !IsModuleRef(n.Pipeline) {
+		if (n.Type == TypeSub || n.BodyIsPipeline()) && n.Pipeline != "" && !IsModuleRef(n.Pipeline) {
 			r := ParseSubRef(n.Pipeline)
 			if strings.Contains(r.Target, "{") || filepath.IsAbs(r.Target) {
 				continue

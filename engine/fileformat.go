@@ -19,6 +19,9 @@
 //	   limite di memoria (mem_limit), cluster (cluster, cluster_args,
 //	   cluster_dir, local), no_checkpoint. Solo campi nuovi: un file 1 è già
 //	   un file 2 valido.
+//	3  nodo Ripeti (repeat: check, negate, test_program, test_args, max_iter,
+//	   max_fail) e tentativi (retries, retry_codes, retry_factor). Solo
+//	   campi nuovi.
 package engine
 
 import (
@@ -34,7 +37,7 @@ import (
 )
 
 // FormatVersion è la versione più recente del formato che PipeNode Studio legge e scrive.
-const FormatVersion = 2
+const FormatVersion = 3
 
 // migration porta l'albero YAML di un file dalla versione from a from+1.
 type migration struct {
@@ -46,6 +49,7 @@ type migration struct {
 // migrations: in ordine di versione. La 1→2 non cambia la struttura.
 var migrations = []migration{
 	{from: 1, desc: "parametri tipizzati, moduli, conda, cluster: solo campi nuovi", run: func(*yaml.Node) error { return nil }},
+	{from: 2, desc: "nodo Ripeti e tentativi: solo campi nuovi", run: func(*yaml.Node) error { return nil }},
 }
 
 // mapGet restituisce il valore di una chiave di un nodo mappa YAML.
@@ -120,6 +124,11 @@ func migrate(root *yaml.Node) (int, error) {
 // RequiredFormat è la versione del formato più bassa che descrive la
 // pipeline: quella con cui si salva.
 func RequiredFormat(p *Pipeline) int {
+	for _, n := range p.Nodes {
+		if n.Type == TypeRepeat || n.Retries != 0 || len(n.RetryCodes) > 0 || n.RetryFactor != 0 {
+			return 3
+		}
+	}
 	if p.ModVersion != "" || p.Description != "" {
 		return 2
 	}

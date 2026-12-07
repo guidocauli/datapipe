@@ -73,7 +73,7 @@ var bashOps = map[string]string{"": "-eq", "=": "-eq", "==": "-eq", "!=": "-ne",
 
 // ExportBash genera uno script bash equivalente alla pipeline (modalità completa).
 func ExportBash(p *Pipeline, version string) (string, error) {
-	s, _, err := exportBashPlan(p, version)
+	s, _, err := exportBashPlan(p, version, false)
 	return s, err
 }
 
@@ -83,7 +83,10 @@ type nodeBlock struct {
 }
 
 // exportBashPlan genera lo script e, a parte, il blocco di codice di ogni nodo.
-func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
+// Con native i tentativi ripetuti li gestisce l'orchestratore (Snakemake,
+// Nextflow, DAGMan): il blocco esegue un solo tentativo, il cui numero arriva
+// in PNS_ATTEMPT, e un nodo non riuscito termina con il proprio codice.
+func exportBashPlan(p *Pipeline, version string, native bool) (string, []nodeBlock, error) {
 	var blocks []nodeBlock
 	order, err := p.Validate()
 	if err != nil {
@@ -119,6 +122,9 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 			w("%s", condaBashFunc)
 			break
 		}
+	}
+	if needsTimeoutFunc(order) {
+		w("%s", timeoutBashFunc)
 	}
 
 	// Stato delle porte e file dei dati.
@@ -187,6 +193,14 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 			case TypeCommand, TypeScript:
 				if n.Parallel != 0 && n.Parallel != 1 {
 					w(i18n.T("exp.parallel_note"), indent)
+				}
+				outerW, outerIndent := w, indent
+				var runB strings.Builder
+				looped := n.Retries > 0 || n.Timeout > 0
+				if looped {
+					// le righe dell'esecuzione si raccolgono a parte, per il ciclo dei tentativi
+					w = func(format string, a ...interface{}) { fmt.Fprintf(&runB, format, a...) }
+					indent += "  "
 				}
 				w("%smkdir -p \"%s\"\n", indent, tmp)
 				w("%sexport PNS_CPUS=%d DATAPIPE_CPUS=%d\n", indent, maxInt(n.CPUs, 1), maxInt(n.CPUs, 1))
@@ -263,18 +277,18 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 					}
 				}
 				if !custom {
+					if n.Timeout > 0 {
+						argv = append([]string{"dp_timeout", timeoutWord(n, id)}, argv...)
+					}
 					w("%s%s%s < \"%s\" > \"%s\" 2> \"%s\"\n", indent, envs, strings.Join(argv, " "), stdin, outF, errF)
 					w("%sRC_%s=$?\n", indent, id)
 				}
-				codes := n.OkCodes
-				if len(codes) == 0 {
-					codes = []int{0}
+				cs := okCodeList(n)
+				if looped {
+					w, indent = outerW, outerIndent
+					retryLoop(w, n, indent, id, runB.String(), cs, native)
 				}
-				var cs []string
-				for _, c := range codes {
-					cs = append(cs, fmt.Sprint(c))
-				}
-				w("%scase $RC_%s in %s) ;; *) cat \"%s\" >&2; fail %s ;; esac\n", indent, id, strings.Join(cs, "|"), errF, shq(n.ID))
+				w("%scase $RC_%s in %s) ;; *) cat \"%s\" >&2; fail %s%s ;; esac\n", indent, id, cs, errF, shq(n.ID), failCode(n, id, native))
 				if n.Output == "file" {
 					w("%smv -f \"%s\" \"%s\" || fail %s\n", indent, fileOut, outF, shq(n.ID))
 				}
@@ -404,6 +418,13 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 			case TypeForEach:
 				outF := "$T/" + id + ".out"
 				errF := "$T/" + id + ".err"
+				outerW, outerIndent := w, indent
+				var runB strings.Builder
+				looped := n.Retries > 0
+				if looped {
+					w = func(format string, a ...interface{}) { fmt.Fprintf(&runB, format, a...) }
+					indent += "  "
+				}
 				w("%smkdir -p \"%s\"; : > \"%s\"; : > \"%s\"\n", indent, tmp, outF, errF)
 				// Sorgente degli elementi, separati da NUL.
 				var feed string
@@ -444,14 +465,10 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 						argv = append([]string{"dp_env_run", bashWord(n.Conda, nil, tmp)}, argv...)
 					}
 				}
-				codes := n.OkCodes
-				if len(codes) == 0 {
-					codes = []int{0}
+				if n.Timeout > 0 && n.Body != "pipeline" {
+					argv = append([]string{"dp_timeout", timeoutWord(n, id)}, argv...)
 				}
-				var cs []string
-				for _, c := range codes {
-					cs = append(cs, fmt.Sprint(c))
-				}
+				cs := okCodeList(n)
 				stdin := `"` + tmp + `/item"`
 				if n.Input == "none" || n.Input == "file" {
 					stdin = "/dev/null"
@@ -460,7 +477,7 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 				if n.Output == "file" {
 					out = "> /dev/null"
 				}
-				w("%sIDX=0\n", indent)
+				w("%sIDX=0; RC_%s=0\n", indent, id)
 				w("%swhile IFS= read -r -d '' ITEM; do\n", indent)
 				w("%s  IDX=$((IDX+1)); FILE=\"\"\n", indent)
 				if n.Split == "files" {
@@ -469,14 +486,29 @@ func exportBashPlan(p *Pipeline, version string) (string, []nodeBlock, error) {
 					w("%s  printf '%%s\\n' \"$ITEM\" > \"%s/item\"\n", indent, tmp)
 				}
 				w("%s  %s < %s %s 2>> \"%s\"\n", indent, strings.Join(argv, " "), stdin, out, errF)
-				w("%s  rc=$?; case $rc in %s) ;; *) cat \"%s\" >&2; fail %s ;; esac\n", indent, strings.Join(cs, "|"), errF, shq(n.ID))
+				w("%s  rc=$?; case $rc in %s) ;; *) RC_%s=$rc; break ;; esac\n", indent, cs, id)
 				if n.Output == "file" {
 					w("%s  cat \"%s/itemout\" >> \"%s\"\n", indent, tmp, outF)
 				}
 				w("%sdone < <(%s)\n", indent, feed)
+				if looped {
+					w, indent = outerW, outerIndent
+					retryLoop(w, n, indent, id, runB.String(), "0", native)
+				}
+				w("%scase $RC_%s in 0) ;; *) cat \"%s\" >&2; fail %s%s ;; esac\n", indent, id, errF, shq(n.ID), failCode(n, id, native))
 				w("%sRC_%s=0; %s=1; %s=1\n", indent, id, portVar(n.ID, "out"), portVar(n.ID, "err"))
 				files[n.ID+".out"] = outF
 				files[n.ID+".err"] = errF
+
+			case TypeRepeat:
+				srcRC := "0"
+				if src, ok := edgeTo[n.ID+".in"]; ok {
+					sn, _ := splitRef(src)
+					srcRC = "$RC_" + sanitize(sn)
+				}
+				exportRepeat(w, p, n, indent, id, tmp, inFiles, srcRC, native)
+				files[n.ID+".out"] = "$T/" + id + ".out"
+				files[n.ID+".err"] = "$T/" + id + ".err"
 
 			case TypeOutput:
 				dest := bashWord(n.Path, nil, tmp)
@@ -893,3 +925,273 @@ const condaBashFunc = `dp_env_run() { # ambiente conda del nodo: dp_env_run file
 }
 
 `
+
+// timeoutBashFunc: limite di tempo dei nodi (come nel run completo di PipeNode
+// Studio), con il timeout di coreutils (gtimeout su macOS con Homebrew); senza,
+// il comando gira senza limite. dp_scale calcola il valore al tentativo n.
+const timeoutBashFunc = `dp_timeout() { # dp_timeout secondi comando...: codice 124 se il tempo è superato
+  local t=$1; shift
+  local to; to=$(command -v timeout || command -v gtimeout) || { "$@"; return; }
+  if [ "$(type -t "$1")" = function ]; then export -f "$1"; "$to" "$t" bash -c '"$@"' _ "$@"
+  else "$to" "$t" "$@"; fi
+}
+dp_scale() { awk -v b="$1" -v f="$2" -v a="$3" 'BEGIN { v = b; for (i = 1; i < a; i++) v *= f; print v }'; }
+
+`
+
+// needsTimeoutFunc: qualche nodo ha un timeout da applicare nello script.
+func needsTimeoutFunc(order []*Node) bool {
+	for _, n := range order {
+		if n.Timeout > 0 && n.CanRetry() {
+			return true
+		}
+	}
+	return false
+}
+
+// timeoutWord è il timeout del nodo nello script, moltiplicato a ogni
+// tentativo se il nodo ha un fattore di crescita delle risorse.
+func timeoutWord(n *Node, id string) string {
+	if n.RetryFactor > 0 && n.RetryFactor != 1 && n.Retries > 0 {
+		return fmt.Sprintf(`"$(dp_scale %g %g "$ATT_%s")"`, n.Timeout, n.RetryFactor, id)
+	}
+	return fmt.Sprintf("%g", n.Timeout)
+}
+
+// okCodeList è l'elenco dei codici di successo per un "case" di bash.
+func okCodeList(n *Node) string {
+	codes := n.OkCodes
+	if len(codes) == 0 {
+		codes = []int{0}
+	}
+	var cs []string
+	for _, c := range codes {
+		cs = append(cs, fmt.Sprint(c))
+	}
+	return strings.Join(cs, "|")
+}
+
+// failCode passa a fail il codice di uscita del nodo: uno script termina con
+// lo stesso codice del nodo non riuscito (gli orchestratori decidono così i
+// nuovi tentativi).
+func failCode(n *Node, id string, native bool) string {
+	return ` "$RC_` + id + `"`
+}
+
+// retryLoop scrive l'esecuzione di un nodo (run, già indentata di due spazi
+// in più) dentro il ciclo dei tentativi; ok è l'elenco dei codici di successo.
+// Con native il tentativo è uno solo e il suo numero arriva da PNS_ATTEMPT.
+func retryLoop(w func(string, ...interface{}), n *Node, indent, id, run, ok string, native bool) {
+	if native || n.Retries == 0 {
+		if native {
+			w("%sATT_%s=${PNS_ATTEMPT:-$((${PNS_RETRY:-0} + 1))}\n", indent, id)
+		} else {
+			w("%sATT_%s=1\n", indent, id)
+		}
+		w("%s{\n%s%s}\n", indent, run, indent)
+		return
+	}
+	w("%sATT_%s=0\n", indent, id)
+	w("%swhile :; do\n", indent)
+	w("%s  ATT_%s=$((ATT_%s+1))\n", indent, id, id)
+	w("%s", run)
+	w("%s  case $RC_%s in %s) break ;; esac\n", indent, id, ok)
+	if len(n.RetryCodes) > 0 {
+		var cs []string
+		for _, c := range n.RetryCodes {
+			cs = append(cs, fmt.Sprint(c))
+		}
+		if n.Timeout > 0 {
+			cs = append(cs, "124") // timeout superato: si ripete sempre
+		}
+		w("%s  case $RC_%s in %s) ;; *) break ;; esac\n", indent, id, strings.Join(cs, "|"))
+	}
+	w("%s  [ \"$ATT_%s\" -le %d ] || break\n", indent, id, n.Retries)
+	w(i18n.T("exp.retry_again"), indent, id, id, id, n.Retries+1)
+	w("%sdone\n", indent)
+}
+
+var iterRe = regexp.MustCompile(`\{iter\}`)
+
+// iterWord è come bashWord, ma conosce anche {iter} (giro di un nodo Ripeti).
+func iterWord(s string, files map[string]string, tmp, itVar string) string {
+	if !iterRe.MatchString(s) {
+		return bashWord(s, files, tmp)
+	}
+	parts := iterRe.Split(s, -1)
+	var sb strings.Builder
+	for i, part := range parts {
+		if i > 0 {
+			sb.WriteString(`"$` + itVar + `"`)
+		}
+		if part != "" {
+			sb.WriteString(bashWord(part, files, tmp))
+		}
+	}
+	return sb.String()
+}
+
+// repeatTestBash è il test di bash della condizione di un nodo Ripeti, sui
+// dati attuali (cur) e su quelli del giro precedente (prev).
+func repeatTestBash(n *Node, cur, prev, rc, tmp, itVar string) string {
+	var t string
+	switch n.Test {
+	case TestConverged:
+		t = fmt.Sprintf(`[ -e "%s" ] && cmp -s "%s" "%s"`, prev, cur, prev)
+	case "lines":
+		t = fmt.Sprintf(`[ "$(awk 'END{print NR}' "%s")" %s %s ]`, cur, bashOps[n.Op], bashWord(n.Value, nil, tmp))
+	case "empty":
+		t = fmt.Sprintf(`[ ! -s "%s" ]`, cur)
+	case "exitcode":
+		t = fmt.Sprintf(`[ "%s" %s %s ]`, rc, bashOps[n.Op], bashWord(n.Value, nil, tmp))
+	case "command":
+		argv := []string{bashWord(n.TestProgram, nil, tmp)}
+		for _, a := range n.TestArgs {
+			argv = append(argv, iterWord(a, nil, tmp, itVar))
+		}
+		t = fmt.Sprintf(`%s < "%s" > /dev/null 2>&1`, strings.Join(argv, " "), cur)
+	default: // regex
+		t = fmt.Sprintf(`grep -Eq -- %s "%s"`, bashWord(n.Pattern, nil, tmp), cur)
+	}
+	if n.Negate {
+		return "! { " + t + "; }"
+	}
+	return t
+}
+
+// exportRepeat scrive un nodo Ripeti: il corpo in un ciclo while di bash, con
+// la condizione prima o dopo ogni giro e il limite dei giri.
+func exportRepeat(w func(string, ...interface{}), p *Pipeline, n *Node, indent, id, tmp string, inFiles map[string]string, srcRC string, native bool) {
+	outF := "$T/" + id + ".out"
+	errF := "$T/" + id + ".err"
+	cur, prev, next := tmp+"/cur", tmp+"/prev", tmp+"/next"
+	it, lim := "IT_"+id, "LIM_"+id
+	w(i18n.T("exp.repeat_note"), indent, strings.ReplaceAll(RepeatSummary(n), "\n", " "))
+	if n.Host != "" || n.Container != "" {
+		w(i18n.T("exp.repeat_target_note"), indent)
+	}
+	outerW, outerIndent := w, indent
+	var runB strings.Builder
+	looped := n.Retries > 0 || n.Timeout > 0
+	if looped {
+		w = func(format string, a ...interface{}) { fmt.Fprintf(&runB, format, a...) }
+		indent += "  "
+	}
+	w("%srm -rf \"%s\"; mkdir -p \"%s\"; : > \"%s\"\n", indent, tmp, tmp, errF)
+	w("%scp -- \"%s\" \"%s\" || fail %s\n", indent, inFiles["in"], cur, shq(n.ID))
+	// corpo
+	itemFiles := map[string]string{"in": cur, "tmp": tmp}
+	for port, f := range inFiles {
+		if port != "in" {
+			itemFiles[port] = f
+		}
+	}
+	if n.Output == "file" {
+		itemFiles["out"] = next
+	}
+	var argv []string
+	switch n.Body {
+	case "pipeline":
+		argv = []string{"pipenode", "run", bashWord(exportSubRef(n.Pipeline, p.Dir), nil, tmp), "-q", "--result", "-i", `"` + cur + `"`}
+		keys := make([]string, 0, len(n.SetVars))
+		for k := range n.SetVars {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			argv = append(argv, "--set", shq(k+"=")+iterWord(n.SetVars[k], nil, tmp, it))
+		}
+		w(i18n.T("exp.sub_note"), indent)
+	case "script":
+		sp := tmp + ".script" + scriptExt[n.Lang]
+		w("%scat > \"%s\" <<'PNS_EOF_%s'\n%s\nPNS_EOF_%s\n", indent, sp, id, strings.TrimSuffix(n.Code, "\n"), id)
+		interp := n.Interpreter
+		if interp == "" {
+			if c, ok := interpreters[n.Lang]; ok {
+				interp = c[0]
+			}
+		}
+		argv = []string{shq(interp)}
+		if n.Lang == "pwsh" {
+			argv = append(argv, "-NoProfile", "-File")
+		}
+		argv = append(argv, `"`+sp+`"`)
+	default:
+		argv = []string{bashWord(n.Program, nil, tmp)}
+	}
+	if n.Body != "pipeline" {
+		for _, a := range n.Args {
+			argv = append(argv, iterWord(a, itemFiles, tmp, it))
+		}
+		if n.Conda != "" {
+			argv = append([]string{"dp_env_run", bashWord(n.Conda, nil, tmp)}, argv...)
+		}
+		if n.Timeout > 0 {
+			argv = append([]string{"dp_timeout", timeoutWord(n, id)}, argv...)
+		}
+	}
+	envs := ""
+	if len(n.Env) > 0 && n.Body != "pipeline" {
+		keys := make([]string, 0, len(n.Env))
+		for k := range n.Env {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			envs += k + "=" + iterWord(n.Env[k], itemFiles, tmp, it) + " "
+		}
+	}
+	stdin := `"` + cur + `"`
+	if n.Input == "none" || n.Input == "file" {
+		stdin = "/dev/null"
+	}
+	out := `> "` + next + `"`
+	if n.Output == "file" {
+		out = "> /dev/null"
+	}
+	ok := okCodeList(n)
+	if n.Body == "pipeline" {
+		ok = "0"
+	}
+	test := repeatTestBash(n, cur, prev, "$RC_"+id, tmp, it)
+	w("%s%s=0; %s=0; RC_%s=%s\n", indent, it, lim, id, srcRC)
+	w("%swhile :; do\n", indent)
+	if n.Check == CheckBefore {
+		w("%s  %s || break\n", indent, test)
+		w("%s  [ \"$%s\" -lt %d ] || { %s=1; break; }\n", indent, it, n.MaxIterations(), lim)
+	}
+	w("%s  %s=$((%s+1))\n", indent, it, it)
+	if n.Output == "file" {
+		w("%s  rm -f \"%s\"\n", indent, next)
+	}
+	w("%s  %s%s < %s %s 2>> \"%s\"\n", indent, envs, strings.Join(argv, " "), stdin, out, errF)
+	w("%s  RC_%s=$?\n", indent, id)
+	w("%s  case $RC_%s in %s) ;; *) break ;; esac\n", indent, id, ok)
+	w("%s  [ -e \"%s\" ] || { echo %s >&2; RC_%s=1; break; }\n", indent, next, shq(i18n.T("eng.msg.no_out")), id)
+	if n.CRLFToLF {
+		w("%s  sed -i 's/\\r$//' \"%s\"\n", indent, next)
+	}
+	w("%s  mv -f \"%s\" \"%s\"; mv -f \"%s\" \"%s\"\n", indent, cur, prev, next, cur)
+	if n.Check != CheckBefore {
+		w("%s  if %s; then break; fi\n", indent, test)
+		w("%s  [ \"$%s\" -lt %d ] || { %s=1; break; }\n", indent, it, n.MaxIterations(), lim)
+	}
+	w("%sdone\n", indent)
+	// un giro non riuscito: RC_ resta il suo codice; altrimenti 0 per i tentativi
+	w("%scase $RC_%s in %s) RC_OK_%s=1 ;; *) RC_OK_%s=0 ;; esac\n", indent, id, ok, id, id)
+	if looped {
+		w, indent = outerW, outerIndent
+		// il ciclo dei tentativi considera riuscito un nodo con RC_OK_ = 1
+		retryLoop(w, n, indent, id, runB.String()+indent+"  [ \"$RC_OK_"+id+"\" = 1 ] && RC_"+id+"=0\n", "0", native)
+		w("%s[ \"$RC_%s\" = 0 ] && RC_OK_%s=1\n", indent, id, id)
+	}
+	w("%sif [ \"$RC_OK_%s\" != 1 ]; then cat \"%s\" >&2; echo %s >&2; fail %s%s; fi\n", indent, id, errF,
+		shq(i18n.T("exp.repeat_failed", n.Name())+" ")+`"$`+it+`"`, shq(n.ID), failCode(n, id, native))
+	if n.MaxFail {
+		w("%sif [ \"$%s\" = 1 ]; then echo %s >&2; fail %s; fi\n", indent, lim, shq(i18n.T("eng.repeat.limit_error", n.MaxIterations())), shq(n.ID))
+	} else {
+		w("%s[ \"$%s\" = 1 ] && echo %s >&2\n", indent, lim, shq("PipeNode Studio: "+n.Name()+": "+i18n.T("eng.repeat.limit", n.MaxIterations())))
+	}
+	w("%scp -- \"%s\" \"%s\" || fail %s\n", indent, cur, outF, shq(n.ID))
+	w("%s%s=1; %s=1\n", indent, portVar(n.ID, "out"), portVar(n.ID, "err"))
+}

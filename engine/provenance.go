@@ -47,6 +47,10 @@ type NodeRecord struct {
 	Frozen   bool              `json:"frozen,omitempty"`
 	Cached   bool              `json:"cached,omitempty"`  // risultato riusato dalla cache, non rieseguito
 	Resumed  bool              `json:"resumed,omitempty"` // ripreso da un run interrotto
+	// Attempt: tentativo con cui il nodo è terminato (da 2 in poi);
+	// Iterations: giri eseguiti da un nodo Ripeti.
+	Attempt    int `json:"attempt,omitempty"`
+	Iterations int `json:"iterations,omitempty"`
 	// profilo: inizio rispetto al run, tempo di CPU, picco di memoria, core
 	StartMs float64 `json:"start_ms,omitempty"`
 	CPUMs   float64 `json:"cpu_ms,omitempty"`
@@ -216,7 +220,7 @@ func Record(p *Pipeline, path, mode, version string, start time.Time, outs map[s
 			default:
 				nr.Command = i18n.T("eng.prov.file") + n.Path
 			}
-		case TypeSub, TypeForEach:
+		case TypeSub, TypeForEach, TypeRepeat:
 			nr.Command = summaryLine(n)
 			// sotto-pipeline o modulo: il file e la versione usati davvero
 			if n.Pipeline != "" && (n.Type == TypeSub || n.Body == "pipeline") && !strings.Contains(n.Pipeline, "{") {
@@ -246,6 +250,7 @@ func Record(p *Pipeline, path, mode, version string, start time.Time, outs map[s
 			r := oc.Result
 			nr.Status, nr.Message, nr.ExitCode, nr.Ms = r.Status, r.Message, r.ExitCode, r.Duration
 			nr.Cached, nr.Resumed = r.Cached, r.Resumed
+			nr.Attempt, nr.Iterations = r.Attempt, r.Iterations
 			nr.StartMs, nr.CPUMs, nr.MaxRSS, nr.Cores = r.Start, r.CPU, r.MaxRSS, r.Cores
 			if r.Status == StError || r.Status == StBlocked {
 				rec.OK = false
@@ -292,6 +297,9 @@ func summaryLine(n *Node) string {
 		body = n.Lang + " script"
 	case "pipeline":
 		body = i18n.T("eng.prog.sub") + n.Pipeline
+	}
+	if n.Type == TypeRepeat {
+		return strings.TrimSpace(body) + " — " + RepeatSummary(n)
 	}
 	what := map[string]string{"files": i18n.T("eng.prov.file") + n.Glob, "blocks": i18n.T("eng.prov.block")}[n.Split]
 	if what == "" {

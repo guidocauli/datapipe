@@ -66,9 +66,18 @@ func checkAt(p *Pipeline, depth int) []string {
 			if _, err := ResolveInterpreter(n); err != nil {
 				probs = append(probs, fmt.Sprintf("%s: %v", n.Name(), err))
 			}
-		case TypeForEach:
-			if n.Split == "files" && n.Glob == "" {
+		case TypeForEach, TypeRepeat:
+			if n.Type == TypeForEach && n.Split == "files" && n.Glob == "" {
 				probs = append(probs, fmt.Sprintf(i18n.T("eng.check.no_glob"), n.Name()))
+			}
+			if n.Type == TypeRepeat && n.Test == "command" {
+				if _, err := r.lookProgram(n.TestProgram); err != nil {
+					probs = append(probs, fmt.Sprintf("%s: %v", n.Name(), err))
+				}
+			}
+			if n.Conda != "" && n.Body != "pipeline" {
+				probs = append(probs, checkConda(r, n)...)
+				continue
 			}
 			switch n.Body {
 			case "script":

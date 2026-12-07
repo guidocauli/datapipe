@@ -261,7 +261,7 @@ func (e *gxEmu) runStep(label string, st *yaml.Node, ins map[string]*gxVal) map[
 var (
 	cdataCmd  = regexp.MustCompile(`(?s)<command[^>]*><!\[CDATA\[(.*?)\]\]></command>`)
 	cdataConf = regexp.MustCompile(`(?s)<configfile name="script"><!\[CDATA\[#raw\n(.*?)#end raw\]\]></configfile>`)
-	cheetahV  = regexp.MustCompile(`\$(in[0-9]*|out|exit_code|script)\b`)
+	cheetahV  = regexp.MustCompile(`\$(in[0-9]*|out|exit_code|script|a|b)\b`)
 )
 
 func (e *gxEmu) runWrapper(label, x string, ins map[string]*gxVal) map[string]*gxVal {
