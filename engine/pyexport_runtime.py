@@ -157,6 +157,94 @@ def group_rss(pgid):
     return total
 
 
+def make_key(spec):
+    """Funzione che estrae la chiave di una riga (porte logiche, gruppi del
+    Per ogni); None se l'espressione regolare non trova nulla."""
+    regex = None
+    if spec["mode"] == "regex":
+        # ERE POSIX nel motore (corrispondenza più lunga a sinistra): con
+        # le alternative re di Python sceglie la prima
+        regex = re.compile(spec["regex"])
+
+    def key(line):
+        s = line[:-1] if line.endswith("\r") else line
+        if spec["mode"] == "regex":
+            if spec["ic"]:
+                s = ascii_lower(s)
+            m = regex.search(s)
+            if m is None:
+                return None
+            k = m.group(0)
+        elif spec["mode"] == "fields":
+            f = [x for x in re.split(r"[ \t]+", s) if x] if spec["sep"] == "" else s.split(spec["sep"])
+            parts = []
+            for a, b in spec["fields"]:
+                b = len(f) if b < 0 else b
+                for i in range(a, b + 1):
+                    parts.append(f[i - 1] if i <= len(f) else "")
+            k = "\x1c".join(parts)
+        else:
+            k = s
+        if spec["trim"]:
+            k = k.strip(" \t")
+        if spec["ic"] and spec["mode"] != "regex":
+            k = ascii_lower(k)
+        return k
+
+    return key
+
+
+def csv_fields(line, sep):
+    """Campi di una riga di samplesheet: tra virgolette con "" per una
+    virgoletta; come nel motore, ogni record sta su una riga."""
+    out, i, n = [], 0, len(line)
+    while True:
+        f = []
+        if i < n and line[i] == '"':
+            i += 1
+            while i < n:
+                if line[i] == '"':
+                    if i + 1 < n and line[i + 1] == '"':
+                        f.append('"')
+                        i += 2
+                        continue
+                    i += 1
+                    break
+                f.append(line[i])
+                i += 1
+        while i < n and line[i] != sep:
+            f.append(line[i])
+            i += 1
+        out.append("".join(f))
+        if i >= n:
+            return out
+        i += 1
+
+
+def sheet_items(data, cols):
+    """Elementi di un samplesheet: (riga, primo campo, colonne)."""
+    header, sep, idx, items = None, ",", {}, []
+    for line in data.split("\n"):
+        if line.endswith("\r"):
+            line = line[:-1]
+        if not line.strip():
+            continue
+        if header is None:
+            sep = "\t" if "\t" in line else ","
+            header = [h.strip() for h in csv_fields(line, sep)]
+            for i, h in enumerate(header):
+                idx.setdefault(h, i)
+            for c in cols:
+                if c not in idx:
+                    raise NodeFailed(msg("no_column", c, ", ".join(header)))
+            continue
+        f = csv_fields(line, sep)
+        items.append((line, f[0], {c: (f[i] if i < len(f) else "") for c, i in idx.items()}))
+    if header is None:
+        raise NodeFailed(msg("no_header"))
+    return items
+
+
 class WinJob:
     """Job object di Windows: il limite di memoria vale per il processo e i
     suoi figli (le allocazioni oltre il limite non riescono), e alla chiusura
@@ -863,36 +951,7 @@ class Runner:
 
     def node_logic(self, n, files):
         spec = n["logic"]
-        regex = None
-        if spec["mode"] == "regex":
-            # ERE POSIX nel motore (corrispondenza più lunga a sinistra): con
-            # le alternative re di Python sceglie la prima
-            regex = re.compile(spec["regex"])
-
-        def key(line):
-            s = line[:-1] if line.endswith("\r") else line
-            if spec["mode"] == "regex":
-                if spec["ic"]:
-                    s = ascii_lower(s)
-                m = regex.search(s)
-                if m is None:
-                    return None
-                k = m.group(0)
-            elif spec["mode"] == "fields":
-                f = [x for x in re.split(r"[ \t]+", s) if x] if spec["sep"] == "" else s.split(spec["sep"])
-                parts = []
-                for a, b in spec["fields"]:
-                    b = len(f) if b < 0 else b
-                    for i in range(a, b + 1):
-                        parts.append(f[i - 1] if i <= len(f) else "")
-                k = "\x1c".join(parts)
-            else:
-                k = s
-            if spec["trim"]:
-                k = k.strip(" \t")
-            if spec["ic"] and spec["mode"] != "regex":
-                k = ascii_lower(k)
-            return k
+        key = make_key(spec)
 
         recs, count, seen = [], {}, {}
         connected = [port for port in n["in_ports"] if PIPELINE["edges"].get(n["id"] + "." + port)]
@@ -969,9 +1028,31 @@ class Runner:
         if split == "files":
             pattern = self.resolve(self.subst(n.get("glob")))
             import glob
-            for f in sorted(glob.glob(pattern)):
+            for f in sorted(glob.glob(os.path.normpath(pattern))):
                 if os.path.isfile(f):
                     items.append((read_bytes(f), f, f))
+        elif split == "samplesheet":
+            data = read_bytes(files.get("in")).decode("utf-8", errors="surrogateescape")
+            for line, first, cols in sheet_items(data, n.get("sheet_cols") or []):
+                items.append(((line + "\n").encode("utf-8", errors="surrogateescape"), first, "", cols))
+        elif split == "groups":
+            key = make_key(n["logic"])
+            order, groups = [], {}
+            for line in read_bytes(files.get("in")).decode("utf-8", errors="surrogateescape").split("\n"):
+                if line.endswith("\r"):
+                    line = line[:-1]
+                if not line:
+                    continue
+                k = key(line)
+                if k is None:
+                    continue
+                if k not in groups:
+                    groups[k] = []
+                    order.append(k)
+                groups[k].append(line + "\n")
+            join = n["logic"]["sep"] or " "
+            for k in order:
+                items.append(("".join(groups[k]).encode("utf-8", errors="surrogateescape"), k.replace("\x1c", join), ""))
         elif split == "blocks":
             data = read_bytes(files.get("in")).replace(b"\r\n", b"\n")
             for blk in data.split(b"\n\n"):
@@ -986,7 +1067,8 @@ class Runner:
         base = self.node_tmp(n)
 
         def one(idx):
-            text, name, path = items[idx]
+            text, name, path = items[idx][:3]
+            cols = items[idx][3] if len(items[idx]) > 3 else {}
             tmp = os.path.join(base, "item%d" % (idx + 1))
             os.makedirs(tmp)
             inf = os.path.join(tmp, "in")
@@ -995,6 +1077,8 @@ class Runner:
             out, err = os.path.join(tmp, "stdout"), os.path.join(tmp, "stderr")
             open(err, "wb").close()
             extra = {"item": name, "index": str(idx + 1), "file": path}
+            for c, v in cols.items():
+                extra["col:" + c] = v
             if n.get("body") == "pipeline":
                 try:
                     self.node_subpipeline(n, {}, extra, inf, out)

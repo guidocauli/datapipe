@@ -105,6 +105,8 @@ def emit_pipeline(p, lang):
         ver = 2
     if any(n["type"] == "repeat" or n.get("retries") for n in p["nodes"]):
         ver = 3
+    if any(n["type"] == "foreach" and (n.get("split") in ("samplesheet", "groups") or n.get("batch")) for n in p["nodes"]):
+        ver = 4
     out.append("pipenode: %d" % ver)
     out.append("name: " + q(pick(p["name"], lang)))
     if p.get("vars"):
@@ -285,6 +287,29 @@ def gen_fastq(rng, seqs):
             quals.append(chr(33 + max(2, base)))
         recs.append("@read%05d %s:%d\n%s\n+\n%s\n" % (i + 1, name, pos + 1, read, "".join(quals)))
     return "".join(recs)
+
+
+def gen_sample_fastqs(rng, seqs):
+    """FASTQ brevi di quattro campioni (due condizioni) e il samplesheet."""
+    names = list(seqs)
+    samples = [("A1", "ctrl", 0.05, "Control, replicate 1"), ("A2", "ctrl", 0.08, "Control, replicate 2"),
+               ("B1", "treat", 0.25, "Treated, replicate 1"), ("B2", "treat", 0.30, "Treated \"batch 7\", replicate 2")]
+    files = {}
+    sheet = ["sample,condition,fastq,description"]
+    for sid, cond, bad_rate, desc in samples:
+        recs = []
+        for i in range(400):
+            g = seqs[rng.choice(names)]
+            ln = rng.randint(50, 120)
+            pos = rng.randint(0, len(g) - ln)
+            read = g[pos:pos + ln]
+            bad = rng.random() < bad_rate
+            quals = "".join(chr(33 + (rng.randint(8, 22) if bad else rng.randint(28, 40))) for _ in range(ln))
+            recs.append("@%s_%04d\n%s\n+\n%s\n" % (sid, i + 1, mutate(rng, read, 0.03 if bad else 0.005), quals))
+        files["sample_%s.fastq" % sid] = "".join(recs)
+        sheet.append('%s,%s,../data/sample_%s.fastq,"%s"' % (sid, cond, sid, desc.replace('"', '""')))
+    files["samples.csv"] = "\n".join(sheet) + "\n"
+    return files
 
 
 def vcf_header(sample, seqs):
@@ -909,6 +934,58 @@ for acc in sorted(peps):
  "titles": {"report.in1": tr("Proteine identificate", "Identified proteins"), "report.in2": tr("Proteine con variazione oltre 2x", "Proteins changing more than 2x"), "report.in3": tr("Copertura di sequenza", "Sequence coverage")},
  "final": "report"})
 
+BIO.append({"file": tr("qc-campioni.pipe.yaml", "sample-qc.pipe.yaml"),
+ "comment": tr("""PipeNode Studio — esempio bioinformatico: controllo qualità di più campioni descritti in un
+samplesheet (samples.csv: campione, condizione, FASTQ, descrizione). Il nodo "Per ogni" elabora una
+riga del samplesheet alla volta ({item} è il campione, {col:fastq} e {col:condition} sono i campi
+delle colonne) e un secondo "Per ogni" raggruppa i risultati per condizione. Sul cluster gli
+elementi possono essere eseguiti a lotti ("Elementi per job"). Dati sintetici.""",
+ """PipeNode Studio — bioinformatics example: quality control of several samples described in a
+samplesheet (samples.csv: sample, condition, FASTQ, description). The "For each" node processes one
+row of the samplesheet at a time ({item} is the sample, {col:fastq} and {col:condition} are the
+fields of the columns) and a second "For each" groups the results by condition. On the cluster the
+items can run in batches ("Items per job"). Synthetic data."""),
+ "name": tr("Controllo qualità per campione (samplesheet)", "Per-sample quality control (samplesheet)"),
+ "vars": [{"name": "min_q", "value": 25, "min": 10, "max": 40, "step": 1}],
+ "nodes": [
+  {"id": "sheet", "type": "input", "label": "samples.csv", "pos": [40, 160], "source": "file", "path": "../data/samples.csv"},
+  {"id": "qc", "type": "foreach", "label": tr("QC di ogni campione", "QC of every sample"), "pos": [320, 160], "split": "samplesheet",
+   "body": "script", "lang": "python", "input": "none", "workers": 2, "args": ["{item}", "{col:condition}", "{col:fastq}", "{var:min_q}"],
+   "code": """import sys
+
+sample, condition, path, min_q = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4])
+reads = bases = gc = qsum = good = 0
+with open(path) as f:
+    while True:
+        head = f.readline()
+        if not head:
+            break
+        seq = f.readline().strip()
+        f.readline()
+        qual = f.readline().strip()
+        q = sum(ord(c) - 33 for c in qual) / len(qual)
+        reads += 1
+        bases += len(seq)
+        gc += seq.count("G") + seq.count("C")
+        qsum += q
+        good += q >= min_q
+print("%s\t%s\t%d\t%.1f\t%.1f\t%.1f\t%.1f" % (sample, condition, reads, bases / reads, 100 * gc / bases, qsum / reads, 100 * good / reads))
+"""},
+  {"id": "table", "type": "command", "label": tr("Tabella per campione", "Per-sample table"), "pos": [600, 60], "program": "sed",
+   "args": ["1i sample\tcondition\treads\tmean_length\tgc_pct\tmean_q\tpct_q_ok"]},
+  {"id": "bycond", "type": "foreach", "label": tr("Riepilogo per condizione", "Summary per condition"), "pos": [600, 260], "split": "groups",
+   "key": "fields", "key_fields": "2", "key_sep": "\\t", "body": "command", "program": "awk", "input": "stdin",
+   "args": ["-F", "\t", "-v", "c={item}", "{ n++; r += $3; g += $5; q += $6 } END { printf \"%s\\t%d\\t%d\\t%.1f\\t%.1f\\n\", c, n, r, g / n, q / n }"]},
+  {"id": "ctable", "type": "command", "label": tr("Tabella per condizione", "Per-condition table"), "pos": [880, 260], "program": "sed",
+   "args": ["1i condition\tsamples\treads\tgc_pct\tmean_q"]},
+  {"id": "report", "type": "merge", "label": tr("Rapporto", "Report"), "pos": [1160, 160], "mode": "concat", "inputs": 2},
+  {"id": "out", "type": "output", "label": tr("Salva rapporto", "Save report"), "pos": [1440, 160], "path": "{dir}/results/sample-qc.tsv"},
+ ],
+ "edges": [("sheet.out", "qc.in"), ("qc.out", "table.in"), ("qc.out", "bycond.in"), ("bycond.out", "ctable.in"),
+           ("table.out", "report.in1"), ("ctable.out", "report.in2"), ("report.out", "out.in")],
+ "titles": {"report.in1": tr("Qualità per campione", "Quality per sample"), "report.in2": tr("Qualità per condizione", "Quality per condition")},
+ "final": "report"})
+
 ENV_YML = """# PipeNode Studio — Guido Cauli <guido.cauli@gmail.com>
 # Environment for the bioinformatics examples / ambiente per gli esempi bioinformatici:
 # PipeNode Studio creates it by itself for the nodes with "conda: ../environment.yml"
@@ -952,6 +1029,8 @@ def main():
     pfa, psms = gen_proteomics(brng)
     write(os.path.join(bdata, "proteins.fasta"), pfa)
     write(os.path.join(bdata, "psms.tsv"), psms)
+    for name, txt in gen_sample_fastqs(random.Random(11), seqs).items():
+        write(os.path.join(bdata, name), txt)
     write(os.path.join(HERE, "bio", "scripts", "protein_quant.py"), PROTEIN_QUANT)
     write(os.path.join(HERE, "bio", "environment.yml"), ENV_YML)
 

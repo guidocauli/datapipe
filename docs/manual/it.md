@@ -145,6 +145,7 @@ I segnaposto si utilizzano negli argomenti, nei percorsi e nelle variabili d'amb
 | `{cpus}` | i core riservati al nodo |
 | `{var:nome}` | il valore di una variabile della pipeline |
 | `{item}`, `{index}`, `{file}` | nel *Per ogni*: l'elemento, il relativo numero, il nome del file |
+| `{col:nome}` | nel *Per ogni* su un samplesheet: il campo della colonna *nome* |
 
 Le **variabili** si creano con il pulsante **+** nel pannello sinistro. A una variabile numerica possono essere associati un minimo, un massimo e un passo: in tal caso viene visualizzato un cursore, e il suo spostamento aggiorna le anteprime. **Sweep…** esegue la pipeline per più valori della variabile (ad esempio `5, 10, 20` oppure `1:50:5`) e ne mostra i risultati affiancati.
 
@@ -211,11 +212,19 @@ Un nodo **Unione** ricongiunge i rami: la modalità *primo ramo attivo* equivale
 
 Il nodo **Per ogni** ripete un'elaborazione per ciascun elemento del proprio input:
 
-- **elementi**: ciascuna riga, ciascun blocco (delimitato da righe vuote) oppure ciascun file corrispondente a un pattern (`{dir}/*.log`);
+- **elementi**: ciascuna riga, ciascun blocco (delimitato da righe vuote), ciascun file corrispondente a un pattern (`{dir}/*.log`), ciascuna riga di un samplesheet oppure ciascun gruppo di righe con la stessa chiave;
 - **corpo**: un comando, uno script o una sotto-pipeline;
 - **paralleli**: il numero di elementi elaborati contemporaneamente.
 
 Gli output dei singoli elementi vengono uniti nell'ordine degli elementi stessi. Nell'anteprima vengono elaborati solo i primi 20 file.
+
+**Samplesheet.** L'input è una tabella con intestazione, del tipo usato dalle pipeline nf-core per descrivere i campioni (`sample,condition,fastq`). Il separatore è la tabulazione se l'intestazione ne contiene una, altrimenti la virgola; i campi possono essere racchiusi tra virgolette (`""` per una virgoletta), ma ogni record deve stare su una riga. Ogni riga successiva all'intestazione è un elemento: `{item}` vale il primo campo, `{col:nome}` il campo della colonna *nome*, e l'input dell'elemento è la riga stessa. Una colonna indicata con `{col:…}` e assente dall'intestazione arresta il nodo con l'elenco delle colonne disponibili.
+
+**Gruppi.** Le righe dell'input vengono raggruppate per chiave, con le stesse opzioni delle porte logiche (riga intera, campi con separatore, espressione regolare, maiuscole e minuscole indifferenti, spazi esterni ignorati); i gruppi seguono l'ordine della prima comparsa della chiave. Ogni gruppo è un elemento: `{item}` vale la chiave (con più campi, uniti dal separatore) e l'input dell'elemento sono le righe del gruppo. Le righe senza chiave (espressione regolare senza corrispondenza) vengono scartate.
+
+**Elementi per job.** Con un gestore di code configurato, il campo indica quanti elementi eseguire in sequenza in un solo job (lotto): con molti elementi brevi riduce il numero di job sottomessi e il carico sul gestore. Il timeout del job è quello del nodo moltiplicato per il numero di elementi del lotto; l'esito, l'output e gli errori restano distinti per elemento. Nell'esecuzione locale il valore non ha effetto.
+
+Negli export bash, a passi (make, Snakemake, DAGMan, Nextflow) e Python samplesheet e gruppi sono tradotti con lo stesso comportamento del run completo; gli export CWL e Galaxy non li supportano e li segnalano nelle note.
 
 Un nodo **Sotto-pipeline** esegue un altro file `.pipe.yaml` o un modulo della libreria (capitolo *Moduli, versioni e collaborazione*): i dati vengono forniti al primo nodo Input della sotto-pipeline, e l'output è costituito da quanto giunge ai suoi nodi Output o, in loro assenza, dall'output dei suoi nodi finali (o del nodo indicato in *Nodo di uscita*). Se la sotto-pipeline dichiara variabili, l'ispettore presenta un campo per ciascuna di esse, con il valore di default come suggerimento; in caso contrario le variabili si indicano una per riga nella forma `nome=valore`. **Apri** apre la sotto-pipeline per la modifica.
 
@@ -644,7 +653,7 @@ edges:
 
 ### Versioni del formato
 
-Il campo `pipenode:` indica la versione del formato. PipeNode Studio salva ciascun file con la versione più bassa in grado di descriverne il contenuto: una pipeline che non utilizza le funzioni del formato 2 (parametri tipizzati, moduli e versioni, ambienti conda, limite di memoria, cluster) rimane al formato 1 ed è leggibile anche dalle versioni 2026.12.4 e precedenti; una pipeline che le utilizza dichiara il formato 2. Il formato 3 è richiesto dai nodi Ripeti e dai tentativi in caso di errore (versioni successive alla 2026.12.6). Una versione precedente del programma rifiuta un formato più recente con un messaggio, anziché ignorarne i campi. I file in un formato precedente vengono aggiornati automaticamente all'apertura. I file scritti da DataPipe con il campo `datapipe:` vengono letti senza modifiche.
+Il campo `pipenode:` indica la versione del formato. PipeNode Studio salva ciascun file con la versione più bassa in grado di descriverne il contenuto: una pipeline che non utilizza le funzioni del formato 2 (parametri tipizzati, moduli e versioni, ambienti conda, limite di memoria, cluster) rimane al formato 1 ed è leggibile anche dalle versioni 2026.12.4 e precedenti; una pipeline che le utilizza dichiara il formato 2. Il formato 3 è richiesto dai nodi Ripeti e dai tentativi in caso di errore (versioni successive alla 2026.12.6), il formato 4 dai *Per ogni* su samplesheet o gruppi, dagli elementi per job e dal motore Nextflow (versioni successive alla 2026.12.8). Una versione precedente del programma rifiuta un formato più recente con un messaggio, anziché ignorarne i campi. I file in un formato precedente vengono aggiornati automaticamente all'apertura. I file scritti da DataPipe con il campo `datapipe:` vengono letti senza modifiche.
 
 `pipenode check` (e **Verifica** nell'interfaccia) segnala i campi non riconosciuti da PipeNode Studio, con il relativo numero di riga: si tratta di norma di errori di battitura (`condaa`, `tipe`), che altrimenti verrebbero ignorati e persi al primo salvataggio.
 
@@ -869,6 +878,16 @@ Il rapporto (`results/fastq-qc-report.txt`) riunisce esito, statistiche e distri
 3. un nodo `awk` riassume il GC di fondo (numero di finestre, media, deviazione standard), e una porta logica di esclusione ricava le finestre scartate, cioè le regioni con GC anomalo.
 
 Rispetto alla soglia calcolata in un solo passaggio (esempio *GC del genoma*), la stima iterativa non è influenzata dalle regioni anomale stesse: nei dati sintetici il GC di fondo risulta prossimo al 42% impostato dal generatore.
+
+### Controllo qualità per campione
+
+`qc-campioni.pipe.yaml` descrive quattro campioni in un samplesheet (`samples.csv`, con le colonne `sample`, `condition`, `fastq` e una descrizione tra virgolette):
+
+1. un **Per ogni** su samplesheet esegue uno script Python per ciascun campione, con `{item}` (il campione), `{col:condition}` e `{col:fastq}` come argomenti, e ne ricava numero di letture, lunghezza media, GC, qualità media e quota di letture sopra la soglia `{var:min_q}`;
+2. un secondo **Per ogni**, per gruppi con chiave il secondo campo (la condizione), riassume i risultati di ciascuna condizione con `awk`;
+3. le due tabelle, con l'intestazione aggiunta da `sed`, formano il rapporto.
+
+Su un cluster, *Elementi per job* consente di eseguire più campioni in un solo job.
 
 ### Proteomica
 

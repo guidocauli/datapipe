@@ -44,9 +44,10 @@ func (r *Runner) globFiles(n *Node) ([]string, error) {
 }
 
 type item struct {
-	text []byte // dati passati su stdin
-	name string // {item}
-	file string // {file}
+	text []byte            // dati passati su stdin
+	name string            // {item}
+	file string            // {file}
+	cols map[string]string // {col:NOME} (samplesheet)
 }
 
 // splitItems divide l'input del nodo negli elementi da elaborare.
@@ -74,6 +75,18 @@ func (r *Runner) splitItems(n *Node, data []byte) ([]item, bool, error) {
 			}
 			items = append(items, item{text: b, name: f, file: f})
 		}
+	case SplitSamplesheet:
+		its, err := n.sheetItems(data)
+		if err != nil {
+			return nil, false, err
+		}
+		items = its
+	case SplitGroups:
+		its, err := n.groupItems(data, func(s string) string { return r.subst(s, nil) })
+		if err != nil {
+			return nil, false, err
+		}
+		items = its
 	case "blocks":
 		norm := bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
 		for _, blk := range bytes.Split(norm, []byte("\n\n")) {
@@ -124,19 +137,31 @@ func (r *Runner) execForEach(ctx context.Context, n *Node, ip inPkt, sample bool
 		workers = 32
 	}
 	results := make([]itemResult, len(items))
+	batch := 1
+	if n.Batch > 1 && n.Body != "pipeline" {
+		batch = n.Batch
+	}
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, workers)
-	for i := range items {
+	for i := 0; i < len(items); i += batch {
 		if ctx.Err() != nil {
 			break
 		}
+		j := i + batch
+		if j > len(items) {
+			j = len(items)
+		}
 		wg.Add(1)
 		sem <- struct{}{}
-		go func(i int) {
+		go func(i, j int) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			results[i] = r.runItem(ctx, n, items[i], i)
-		}(i)
+			if j-i == 1 {
+				results[i] = r.runItem(ctx, n, items[i], i)
+				return
+			}
+			copy(results[i:j], r.runBatch(ctx, n, items[i:j], i))
+		}(i, j)
 	}
 	wg.Wait()
 	out := &spoolWriter{}
@@ -200,7 +225,7 @@ func short(s string) string {
 
 func (r *Runner) runItem(ctx context.Context, n *Node, it item, idx int) itemResult {
 	if n.Body == "pipeline" {
-		extra := map[string]string{"item": it.name, "index": strconv.Itoa(idx + 1), "file": it.file}
+		extra := itemExtra(it, idx)
 		oc := r.execSub(ctx, n, &Packet{Data: it.text}, extra, false)
 		ir := itemResult{code: oc.Result.ExitCode}
 		if p := oc.Outputs["out"]; p != nil {
@@ -223,8 +248,8 @@ func (r *Runner) runItem(ctx context.Context, n *Node, it item, idx int) itemRes
 	if err := os.WriteFile(inF, it.text, 0o600); err != nil {
 		return itemResult{fail: err.Error()}
 	}
-	extra := map[string]string{"tmp": tmp, "in": inF, "item": it.name, "index": strconv.Itoa(idx + 1), "file": it.file,
-		"cpus": strconv.Itoa(maxInt(n.CPUs, 1))}
+	extra := itemExtra(it, idx)
+	extra["tmp"], extra["in"], extra["cpus"] = tmp, inF, strconv.Itoa(maxInt(n.CPUs, 1))
 	outF := filepath.Join(tmp, "out")
 	if n.Output == "file" {
 		extra["out"] = outF

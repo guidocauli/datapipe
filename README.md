@@ -56,7 +56,7 @@ All the functions of the native interface are in the menu bar (File, Edit, View,
 ## Features
 
 **Building pipelines**
-- Nodes for any program, inline scripts (bash, sh, python, PowerShell, node, perl, ruby or any interpreter), conditions, merges, *For each* (lines, blocks, files), *Repeat* (loop with a condition) and sub-pipelines.
+- Nodes for any program, inline scripts (bash, sh, python, PowerShell, node, perl, ruby or any interpreter), conditions, merges, *For each* (lines, blocks, files, samplesheet rows, groups of lines with the same key), *Repeat* (loop with a condition) and sub-pipelines.
 - **Repeat**: the body (command, script or sub-pipeline) runs on its own data until a condition, checked before or after each iteration: data unchanged (convergence), regular expression, number of lines, exit code or command; with a mandatory iteration limit.
 - Import of a shell one-liner (`cat log | grep -i error | sort | uniq -c`) as a chain of nodes; 40 built-in node templates plus user-defined templates.
 - Undo/redo, autosave with recovery after a crash, multiple selection, alignment, copy/paste of node groups between pipelines, node search.
@@ -81,8 +81,9 @@ All the functions of the native interface are in the menu bar (File, Edit, View,
 - **Resume** of an interrupted full run: the nodes already completed are not rerun (`run --resume`).
 - **Retries after an error** per node, limited to given exit codes, with memory limit and timeout multiplied at each attempt; in the exports they become `retries` (Snakemake), `errorStrategy`/`maxRetries` (Nextflow) and `RETRY` (DAGMan).
 - **Run profile**: time, CPU, peak memory and cores of every node, with a Gantt chart (`run --profile`); per-node **memory limit**.
-- **Cluster execution** on **Slurm** or **HTCondor**: command, script and *For each* nodes become jobs, with their state (queued, running, job number) on the canvas.
-- Export to a standalone **bash** or **Python 3** script (standard library only, also on Windows), to a folder of steps for **make**, **Snakemake**, **HTCondor DAGMan** or **Nextflow**, to a **CWL v1.2** workflow, or to a **Galaxy** workflow (usegalaxy.it or custom servers).
+- **Cluster execution** on **Slurm** or **HTCondor**: command, script and *For each* nodes become jobs, with their state (queued, running, job number) on the canvas; several items of a *For each* can share one job.
+- **Nextflow engine** for the full run: the pipeline is exported and executed with `nextflow run -resume` (cloud, Kubernetes, cluster queues), with task state, previews and history in the interface.
+- Export to a standalone **bash** or **Python 3** script (standard library only, also on Windows), to a folder of steps for **make**, **Snakemake** or **HTCondor DAGMan**, to a **Nextflow** pipeline in the nf-core style (modules, `nextflow_schema.json`, checked with `nextflow lint`), to a **CWL v1.2** workflow, or to a **Galaxy** workflow (usegalaxy.it or custom servers).
 - Scheduling with systemd timers or cron, folder watching, e-mail notifications.
 
 **Reproducibility**
@@ -215,6 +216,7 @@ pipenode run examples/bio/en/variant-comparison.pipe.yaml
 - `fastq-qc.pipe.yaml`: FASTQ quality control and filtering, share of reads kept, GC histogram.
 - `variant-comparison.pipe.yaml`: VCF filter, shared and private variants of two samples with logic gates, annotation with the GFF3 genes, `bcftools stats` for every VCF.
 - `genome-gc.pipe.yaml`: `samtools faidx`, GC in sliding windows, anomalous regions in BED format.
+- `sample-qc.pipe.yaml`: quality control of four samples described in a samplesheet (*For each* over the rows, `{col:…}`) with a summary per condition (*For each* over groups).
 - `gc-baseline.pipe.yaml`: baseline GC of the genome with iterative sigma clipping (Repeat node, until convergence) and excluded regions; retries when memory runs out.
 - `proteomics.pipe.yaml`: FDR filter of PSMs, proteins per sample with logic gates, pandas quantification (log2 fold change), sequence coverage.
 

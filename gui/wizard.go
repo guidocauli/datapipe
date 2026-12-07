@@ -515,16 +515,21 @@ func (a *App) wizOutput(n *engine.Node) []wizStep {
 func (a *App) wizForEach(n *engine.Node) []wizStep {
 	return []wizStep{
 		{title: i18n.T("gui.foreach.items"), build: func(rebuild func()) []fyne.CanvasObject {
-			out := []fyne.CanvasObject{radioChoice([]opt{{"lines", i18n.T("gui.foreach.lines")}, {"blocks", i18n.T("gui.foreach.blocks")}, {"files", i18n.T("gui.foreach.files")}},
-				map[string]string{"lines": i18n.T("gui.wizard.each_lines"), "blocks": i18n.T("gui.wizard.each_blocks"), "files": i18n.T("gui.wizard.each_files")},
+			out := []fyne.CanvasObject{radioChoice([]opt{{"lines", i18n.T("gui.foreach.lines")}, {"blocks", i18n.T("gui.foreach.blocks")}, {"files", i18n.T("gui.foreach.files")},
+				{engine.SplitSamplesheet, i18n.T("gui.foreach.samplesheet")}, {engine.SplitGroups, i18n.T("gui.foreach.groups")}},
+				map[string]string{"lines": i18n.T("gui.wizard.each_lines"), "blocks": i18n.T("gui.wizard.each_blocks"), "files": i18n.T("gui.wizard.each_files"),
+					engine.SplitSamplesheet: i18n.T("gui.wizard.each_sample"), engine.SplitGroups: i18n.T("gui.wizard.each_group")},
 				splitOf(n), func(v string) {
 					if v != n.Split {
 						n.Split = v
 						rebuild()
 					}
 				})}
-			if n.Split == "files" {
+			switch n.Split {
+			case "files":
 				out = append(out, field(i18n.T("gui.foreach.glob"), entry(n.Glob, "{dir}/*.log", true, func(s string) { n.Glob = s }), i18n.T("gui.foreach.glob_help")))
+			case engine.SplitGroups:
+				out = append(out, a.keyFields(n, func() {}, rebuild, false)...)
 			}
 			return out
 		}},

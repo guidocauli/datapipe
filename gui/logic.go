@@ -78,6 +78,12 @@ func (a *App) logicFields(n *engine.Node, changed, rebuild func()) []fyne.Canvas
 		}), i18n.T("gui.logic.min_count_help")))
 	}
 	out = append(out, row(counts...))
+	return append(out, a.keyFields(n, changed, rebuild, true)...)
+}
+
+// keyFields: chiave dei record (porte logiche, gruppi del Per ogni).
+func (a *App) keyFields(n *engine.Node, changed, rebuild func(), dupsBox bool) []fyne.CanvasObject {
+	var out []fyne.CanvasObject
 	out = append(out, field(i18n.T("gui.logic.key"), choice(keyOpts(), keyOf(n), func(v string) { n.Key = v; changed(); rebuild() }),
 		i18n.T("gui.logic.key_help")))
 	switch keyOf(n) {
@@ -99,10 +105,13 @@ func (a *App) logicFields(n *engine.Node, changed, rebuild func()) []fyne.Canvas
 	trim := tipCheck(i18n.T("gui.logic.trim"), i18n.T("gui.logic.trim_help"), nil)
 	trim.SetChecked(n.TrimSpace)
 	trim.OnChanged = func(on bool) { n.TrimSpace = on; changed() }
-	dups := tipCheck(i18n.T("gui.logic.keep_dups"), i18n.T("gui.logic.keep_dups_help"), nil)
-	dups.SetChecked(n.KeepDups)
-	dups.OnChanged = func(on bool) { n.KeepDups = on; changed() }
-	out = append(out, ic, trim, dups)
+	out = append(out, ic, trim)
+	if dupsBox {
+		dups := tipCheck(i18n.T("gui.logic.keep_dups"), i18n.T("gui.logic.keep_dups_help"), nil)
+		dups.SetChecked(n.KeepDups)
+		dups.OnChanged = func(on bool) { n.KeepDups = on; changed() }
+		out = append(out, dups)
+	}
 	return out
 }
 

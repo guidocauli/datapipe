@@ -1,0 +1,5 @@
+sample,condition,fastq,description
+A1,ctrl,../data/sample_A1.fastq,"Control, replicate 1"
+A2,ctrl,../data/sample_A2.fastq,"Control, replicate 2"
+B1,treat,../data/sample_B1.fastq,"Treated, replicate 1"
+B2,treat,../data/sample_B2.fastq,"Treated ""batch 7"", replicate 2"

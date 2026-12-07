@@ -407,7 +407,7 @@ function baseSummary(n) {
       return '';
     case 'merge': return n.mode === 'concat' ? t('gui.merge.concat') : t('gui.node.first_branch');
     case 'output': return '→ ' + (n.path || '?');
-    case 'foreach': return t('web.node.foreach') + ({ files: t('eng.prov.file') + (n.glob || ''), blocks: t('eng.prov.block') }[n.split] || t('eng.prov.line')) + ': ' +
+    case 'foreach': return t('web.node.foreach') + ({ files: t('eng.prov.file') + (n.glob || ''), blocks: t('eng.prov.block'), samplesheet: t('eng.prov.sample'), groups: t('eng.prov.group') }[n.split] || t('eng.prov.line')) + ': ' +
       (n.body === 'pipeline' ? n.pipeline : n.body === 'script' ? n.lang + t('gui.node.script_suffix') : [n.program, joinArgs(n.args)].join(' '));
     case 'subpipeline': return '▣ ' + (n.pipeline || t('gui.node.no_pipeline'));
     case 'repeat': return '↻ ' + (n.body === 'pipeline' ? n.pipeline : n.body === 'script' ? n.lang + t('gui.node.script_suffix') : [n.program, joinArgs(n.args)].join(' '));
@@ -649,6 +649,21 @@ function clusterSettings() {
   return out;
 }
 
+// Chiave dei record (porte logiche, gruppi del Per ogni).
+function keyFields(n, dups) {
+  const re = () => { renderInspector(); onEdit(n); };
+  const out = [field(t('gui.logic.key'), selectInput(n, 'key', [['line', t('gui.logic.key_line')], ['fields', t('gui.logic.key_fields')], ['regex', t('gui.logic.key_regex')]], { onChange: re }), t('gui.logic.key_help'))];
+  if (n.key === 'fields') out.push(el('div', { class: 'f inline' },
+    el('div', {}, el('label', { text: t('gui.logic.fields'), title: t('gui.logic.fields_help') }), textInput(n, 'key_fields', { mono: true, placeholder: '1,3' })),
+    el('div', {}, el('label', { text: t('gui.logic.sep'), title: t('gui.logic.sep_help') }), textInput(n, 'key_sep', { mono: true, placeholder: t('gui.logic.sep_ph') }))));
+  if (n.key === 'regex') out.push(field(t('gui.logic.regex'), textInput(n, 'key_regex', { mono: true, placeholder: '[0-9]+(\\.[0-9]+){3}' }), t('gui.logic.regex_help')));
+  out.push(el('div', { class: 'f flags' },
+    boolBox(n, 'ignore_case', t('gui.logic.ignore_case'), t('gui.logic.ignore_case_help')),
+    boolBox(n, 'trim', t('gui.logic.trim'), t('gui.logic.trim_help')),
+    dups ? boolBox(n, 'keep_dups', t('gui.logic.keep_dups'), t('gui.logic.keep_dups_help')) : null));
+  return out;
+}
+
 // Motore del run completo (PipeNode Studio o Nextflow).
 function executorSettings() {
   const set = S.p.settings;
@@ -857,15 +872,7 @@ function renderInspector() {
       el('div', { class: 'f inline' },
         el('div', {}, el('label', { text: t('gui.field.inputs') }), numInput(n, 'inputs', { min: 2, max: 8, step: 1, placeholder: '2', onChange: () => { pruneEdges(); onEdit(n); } })),
         n.logic_op === 'atleast' ? el('div', {}, el('label', { text: t('gui.logic.min_count'), title: t('gui.logic.min_count_help') }), numInput(n, 'min_count', { min: 1, max: 8, step: 1, placeholder: '2' })) : null),
-      field(t('gui.logic.key'), selectInput(n, 'key', [['line', t('gui.logic.key_line')], ['fields', t('gui.logic.key_fields')], ['regex', t('gui.logic.key_regex')]], { onChange: re }), t('gui.logic.key_help')));
-      if (n.key === 'fields') box.append(el('div', { class: 'f inline' },
-        el('div', {}, el('label', { text: t('gui.logic.fields'), title: t('gui.logic.fields_help') }), textInput(n, 'key_fields', { mono: true, placeholder: '1,3' })),
-        el('div', {}, el('label', { text: t('gui.logic.sep'), title: t('gui.logic.sep_help') }), textInput(n, 'key_sep', { mono: true, placeholder: t('gui.logic.sep_ph') }))));
-      if (n.key === 'regex') box.append(field(t('gui.logic.regex'), textInput(n, 'key_regex', { mono: true, placeholder: '[0-9]+(\\.[0-9]+){3}' }), t('gui.logic.regex_help')));
-      box.append(el('div', { class: 'f flags' },
-        boolBox(n, 'ignore_case', t('gui.logic.ignore_case'), t('gui.logic.ignore_case_help')),
-        boolBox(n, 'trim', t('gui.logic.trim'), t('gui.logic.trim_help')),
-        boolBox(n, 'keep_dups', t('gui.logic.keep_dups'), t('gui.logic.keep_dups_help'))));
+      ...keyFields(n, true));
       break;
     }
     case 'command':
@@ -902,13 +909,17 @@ function renderInspector() {
         field(t('gui.field.inputs'), numInput(n, 'inputs', { min: 2, max: 8, step: 1, placeholder: '2', onChange: () => { pruneEdges(); onEdit(n); } })));
       break;
     case 'foreach':
-      box.append(field(t('gui.foreach.items'), selectInput(n, 'split', [['lines', t('gui.node.each_line')], ['blocks', t('gui.node.each_block')], ['files', t('gui.foreach.files')]], { onChange: () => { renderInspector(); onEdit(n); } })));
+      box.append(field(t('gui.foreach.items'), selectInput(n, 'split', [['lines', t('gui.node.each_line')], ['blocks', t('gui.node.each_block')], ['files', t('gui.foreach.files')],
+        ['samplesheet', t('gui.foreach.samplesheet')], ['groups', t('gui.foreach.groups')]], { onChange: () => { renderInspector(); onEdit(n); } }), t('gui.foreach.items_help')));
       if (n.split === 'files') box.append(field(t('gui.foreach.glob'), textInput(n, 'glob', { mono: true, placeholder: '{dir}/*.log' })));
+      if (n.split === 'groups') box.append(...keyFields(n, false));
       box.append(field(t('gui.foreach.body'), selectInput(n, 'body', [['command', t('gui.foreach.body_command')], ['script', 'script'], ['pipeline', 'sotto-pipeline']], { onChange: () => { renderInspector(); onEdit(n); } })));
       if (n.body === 'pipeline') box.append(...subFields(n));
       else if (n.body === 'script') box.append(field(t('gui.field.language'), selectInput(n, 'lang', LANGS)), field(t('gui.field.code'), codeArea(n, 'code', 10)), field(t('gui.field.args'), argsInput(n)));
       else box.append(field(t('gui.field.program'), textInput(n, 'program', { mono: true })), field(t('gui.field.args'), argsInput(n), t('gui.foreach.script_args_help')));
       box.append(field(t('gui.field.parallel'), numInput(n, 'workers', { min: 1, max: 32, step: 1, placeholder: '1' })));
+      if (n.body !== 'pipeline' && S.p.settings && S.p.settings.cluster && !n.local)
+        box.append(field(t('gui.foreach.batch'), numInput(n, 'batch', { min: 0, max: 1000, step: 1, placeholder: '1' }), t('gui.foreach.batch_help')));
       break;
     case 'subpipeline':
       box.append(...subFields(n),

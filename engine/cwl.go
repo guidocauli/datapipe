@@ -791,6 +791,9 @@ func (g *cwlGen) forEachNode(n *Node, id string) error {
 	var itemsSrc string
 	var maybe bool
 	switch n.Split {
+	case SplitSamplesheet, SplitGroups:
+		// {item} e {col:…} richiederebbero di leggere i dati nel workflow
+		return fmt.Errorf("%s", i18n.T("cwl.note.foreach_split"))
 	case "files":
 		pat := strings.ReplaceAll(g.varValue(n.Glob), "{dir}", g.p.Dir)
 		if !filepath.IsAbs(pat) {

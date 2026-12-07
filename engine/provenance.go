@@ -301,7 +301,8 @@ func summaryLine(n *Node) string {
 	if n.Type == TypeRepeat {
 		return strings.TrimSpace(body) + " — " + RepeatSummary(n)
 	}
-	what := map[string]string{"files": i18n.T("eng.prov.file") + n.Glob, "blocks": i18n.T("eng.prov.block")}[n.Split]
+	what := map[string]string{"files": i18n.T("eng.prov.file") + n.Glob, "blocks": i18n.T("eng.prov.block"),
+		SplitSamplesheet: i18n.T("eng.prov.sample"), SplitGroups: i18n.T("eng.prov.group")}[n.Split]
 	if what == "" {
 		what = i18n.T("eng.prov.line")
 	}

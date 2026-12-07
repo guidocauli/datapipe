@@ -22,6 +22,9 @@
 //	3  nodo Ripeti (repeat: check, negate, test_program, test_args, max_iter,
 //	   max_fail) e tentativi (retries, retry_codes, retry_factor). Solo
 //	   campi nuovi.
+//	4  Per ogni su samplesheet e gruppi (split: samplesheet | groups, con la
+//	   chiave key, key_fields, key_sep, key_regex), lotti (batch), motore
+//	   del run completo (executor, nextflow_args). Solo campi o valori nuovi.
 package engine
 
 import (
@@ -37,7 +40,7 @@ import (
 )
 
 // FormatVersion è la versione più recente del formato che PipeNode Studio legge e scrive.
-const FormatVersion = 3
+const FormatVersion = 4
 
 // migration porta l'albero YAML di un file dalla versione from a from+1.
 type migration struct {
@@ -50,6 +53,7 @@ type migration struct {
 var migrations = []migration{
 	{from: 1, desc: "parametri tipizzati, moduli, conda, cluster: solo campi nuovi", run: func(*yaml.Node) error { return nil }},
 	{from: 2, desc: "nodo Ripeti e tentativi: solo campi nuovi", run: func(*yaml.Node) error { return nil }},
+	{from: 3, desc: "samplesheet, gruppi, lotti, motore Nextflow: solo campi e valori nuovi", run: func(*yaml.Node) error { return nil }},
 }
 
 // mapGet restituisce il valore di una chiave di un nodo mappa YAML.
@@ -124,6 +128,14 @@ func migrate(root *yaml.Node) (int, error) {
 // RequiredFormat è la versione del formato più bassa che descrive la
 // pipeline: quella con cui si salva.
 func RequiredFormat(p *Pipeline) int {
+	if s := p.Settings; s != nil && (s.Executor != "" || len(s.NextflowArgs) > 0) {
+		return 4
+	}
+	for _, n := range p.Nodes {
+		if n.Type == TypeForEach && (n.Split == SplitSamplesheet || n.Split == SplitGroups || n.Batch != 0) {
+			return 4
+		}
+	}
 	for _, n := range p.Nodes {
 		if n.Type == TypeRepeat || n.Retries != 0 || len(n.RetryCodes) > 0 || n.RetryFactor != 0 {
 			return 3

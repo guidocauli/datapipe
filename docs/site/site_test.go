@@ -52,7 +52,7 @@ func TestSite(t *testing.T) {
 		if strings.Contains(h, `id="`+homes[lang].Highlights+`"`) {
 			t.Errorf("%s: caratteristiche ripetute nella panoramica", lang)
 		}
-		if n := strings.Count(h, "/examples/bio/"+lang+"/"); n != 5 {
+		if n := strings.Count(h, "/examples/bio/"+lang+"/"); n != 6 {
 			t.Errorf("%s: %d esempi biologici collegati", lang, n)
 		}
 		if n := strings.Count(h, `#bio`); n < 1 || !strings.Contains(h, `id="bio"`) {

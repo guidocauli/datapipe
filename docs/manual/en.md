@@ -147,6 +147,7 @@ Placeholders can be used in arguments, paths and environment variables:
 | `{cpus}` | the cores reserved for the node |
 | `{var:name}` | the value of a pipeline variable |
 | `{item}`, `{index}`, `{file}` | in *For each*: the item, its number, the file name |
+| `{col:name}` | in *For each* over a samplesheet: the field of column *name* |
 
 **Variables** are created with **+** in the left panel. A numeric variable can have minimum, maximum and step: it then shows a slider, and moving it updates the previews. **Sweep…** runs the pipeline for several values of the variable (for example `5, 10, 20` or `1:50:5`) and shows the results side by side.
 
@@ -214,11 +215,19 @@ A **Merge** node joins the branches again: *first active branch* behaves like if
 
 **For each** repeats a body for every item of its input:
 
-- **items**: each line, each block (separated by blank lines) or each file matching a pattern (`{dir}/*.log`);
+- **items**: each line, each block (separated by blank lines), each file matching a pattern (`{dir}/*.log`), each row of a samplesheet or each group of lines with the same key;
 - **body**: a command, a script or a sub-pipeline;
 - **parallel**: how many items run at the same time.
 
 The outputs of the items are joined in the order of the items. In the preview only the first 20 files are processed.
+
+**Samplesheet.** The input is a table with a header, of the kind used by nf-core pipelines to describe samples (`sample,condition,fastq`). The separator is the tab if the header contains one, otherwise the comma; fields may be enclosed in quotes (`""` for a quote), but each record must fit on one line. Every row after the header is an item: `{item}` is the first field, `{col:name}` the field of column *name*, and the input of the item is the row itself. A column given with `{col:…}` and missing from the header stops the node with the list of the available columns.
+
+**Groups.** The lines of the input are grouped by key, with the same options as logic gates (whole line, fields with a separator, regular expression, case-insensitive, outer spaces ignored); groups follow the order in which each key first appears. Every group is an item: `{item}` is the key (with several fields, joined by the separator) and the input of the item is the lines of the group. Lines without a key (regular expression without a match) are discarded.
+
+**Items per job.** With a queue manager configured, this field sets how many items run in sequence in a single job (batch): with many short items it reduces the number of submitted jobs and the load on the manager. The job timeout is the node timeout multiplied by the number of items in the batch; result, output and errors remain separate for each item. In local execution the value has no effect.
+
+In the bash, step-based (make, Snakemake, DAGMan, Nextflow) and Python exports, samplesheets and groups are translated with the same behaviour as the full run; the CWL and Galaxy exports do not support them and report them in the notes.
 
 A **Sub-pipeline** node runs another `.pipe.yaml` file or a module of the library (chapter *Modules, versions and collaboration*): the data goes to its first Input node, and the output is the data reaching its Output nodes, or, if it has none, that of its final nodes (or the node given in *Output node*). If the sub-pipeline declares variables, the inspector shows a field for each one, with the default as a hint; otherwise variables are passed one per line as `name=value`. **Open** opens the sub-pipeline for editing.
 
@@ -647,7 +656,7 @@ edges:
 
 ### Format versions
 
-`pipenode:` is the format version. PipeNode Studio saves every file with the lowest version that describes its content: a pipeline that does not use the features of format 2 (typed parameters, modules and versions, conda environments, memory limit, cluster) stays at format 1 and also opens with PipeNode Studio 2026.12.4 and earlier; one that uses them declares format 2. Format 3 is required by Repeat nodes and by retries after an error (versions after 2026.12.6). An older version of the program refuses a newer format with a message instead of ignoring its fields. Files of an earlier format are upgraded automatically when opened.
+`pipenode:` is the format version. PipeNode Studio saves every file with the lowest version that describes its content: a pipeline that does not use the features of format 2 (typed parameters, modules and versions, conda environments, memory limit, cluster) stays at format 1 and also opens with PipeNode Studio 2026.12.4 and earlier; one that uses them declares format 2. Format 3 is required by Repeat nodes and by retries after an error (versions after 2026.12.6), format 4 by *For each* over samplesheets or groups, by items per job and by the Nextflow engine (versions after 2026.12.8). An older version of the program refuses a newer format with a message instead of ignoring its fields. Files of an earlier format are upgraded automatically when opened.
 
 `pipenode check` (and **Check** in the interface) reports the fields PipeNode Studio does not know, with their line number: usually typos (`condaa`, `tipe`), which would otherwise be ignored and lost at the first save.
 
@@ -872,6 +881,16 @@ The report (`results/fastq-qc-report.txt`) joins the verdict, the statistics and
 3. an `awk` node summarises the baseline GC (number of windows, mean, standard deviation), and an exclusion logic gate derives the discarded windows, that is the regions with anomalous GC.
 
 Compared with a threshold computed in a single pass (example *Genome GC*), the iterative estimate is not influenced by the anomalous regions themselves: on the synthetic data the baseline GC is close to the 42% set by the generator.
+
+### Per-sample quality control
+
+`sample-qc.pipe.yaml` describes four samples in a samplesheet (`samples.csv`, with the columns `sample`, `condition`, `fastq` and a description in quotes):
+
+1. a **For each** over the samplesheet runs a Python script for every sample, with `{item}` (the sample), `{col:condition}` and `{col:fastq}` as arguments, and computes the number of reads, mean length, GC, mean quality and share of reads above the `{var:min_q}` threshold;
+2. a second **For each**, by groups keyed on the second field (the condition), summarises the results of each condition with `awk`;
+3. the two tables, with the header added by `sed`, make up the report.
+
+On a cluster, *Items per job* runs several samples in a single job.
 
 ### Proteomics
 

@@ -56,7 +56,7 @@ Tutte le funzioni dell'interfaccia nativa sono nella barra dei menu (File, Modif
 ## Funzioni
 
 **Costruzione delle pipeline**
-- Nodi per qualsiasi programma, script inline (bash, sh, python, PowerShell, node, perl, ruby o qualsiasi interprete), condizioni, unioni, *Per ogni* (righe, blocchi, file), *Ripeti* (ciclo con condizione) e sotto-pipeline.
+- Nodi per qualsiasi programma, script inline (bash, sh, python, PowerShell, node, perl, ruby o qualsiasi interprete), condizioni, unioni, *Per ogni* (righe, blocchi, file, righe di un samplesheet, gruppi di righe con la stessa chiave), *Ripeti* (ciclo con condizione) e sotto-pipeline.
 - **Ripeti**: il corpo (comando, script o sotto-pipeline) viene eseguito sui propri dati fino a una condizione, verificata prima o dopo ogni giro: dati invariati (convergenza), espressione regolare, numero di righe, codice di uscita o comando; con un limite di giri obbligatorio.
 - Import di un one-liner di shell (`cat log | grep -i error | sort | uniq -c`) come catena di nodi; 40 modelli di nodo inclusi più quelli personali.
 - Annulla/Ripeti, salvataggio automatico con recupero dopo una chiusura anomala, selezione multipla, allineamento, copia e incolla di gruppi di nodi tra pipeline, ricerca dei nodi.
@@ -81,8 +81,9 @@ Tutte le funzioni dell'interfaccia nativa sono nella barra dei menu (File, Modif
 - **Ripresa** di un run completo interrotto: i nodi già completati non si rieseguono (`run --resume`).
 - **Tentativi in caso di errore** per nodo, limitati a codici di uscita indicati, con limite di memoria e timeout moltiplicati a ogni tentativo; negli export diventano `retries` (Snakemake), `errorStrategy`/`maxRetries` (Nextflow) e `RETRY` (DAGMan).
 - **Profilo del run**: tempo, CPU, picco di memoria e core di ogni nodo, con diagramma di Gantt (`run --profile`); **limite di memoria** per nodo.
-- **Esecuzione su cluster** **Slurm** o **HTCondor**: i nodi Comando, Script e *Per ogni* vengono sottomessi come job, con il loro stato (in coda, in corso, numero del job) nel canvas.
-- Export come script **bash** o **Python 3** autonomo (solo libreria standard, anche su Windows), come cartella di passi per **make**, **Snakemake**, **HTCondor DAGMan** o **Nextflow**, come workflow **CWL v1.2**, o come workflow **Galaxy** (usegalaxy.it o server personalizzati).
+- **Esecuzione su cluster** **Slurm** o **HTCondor**: i nodi Comando, Script e *Per ogni* vengono sottomessi come job, con il loro stato (in coda, in corso, numero del job) nel canvas; più elementi di un *Per ogni* possono condividere un job.
+- **Motore Nextflow** per il run completo: la pipeline viene esportata ed eseguita con `nextflow run -resume` (cloud, Kubernetes, code di cluster), con stato dei task, anteprime e storico nell'interfaccia.
+- Export come script **bash** o **Python 3** autonomo (solo libreria standard, anche su Windows), come cartella di passi per **make**, **Snakemake** o **HTCondor DAGMan**, come pipeline **Nextflow** nello stile di nf-core (moduli, `nextflow_schema.json`, verificata con `nextflow lint`), come workflow **CWL v1.2**, o come workflow **Galaxy** (usegalaxy.it o server personalizzati).
 - Pianificazione con timer systemd o cron, osservazione di cartelle, notifiche email.
 
 **Riproducibilità**
@@ -215,6 +216,7 @@ pipenode run examples/bio/it/confronto-varianti.pipe.yaml
 - `qc-fastq.pipe.yaml`: controllo di qualità e filtro di letture FASTQ, quota di letture conservate, istogramma del GC.
 - `confronto-varianti.pipe.yaml`: filtro dei VCF, varianti comuni ed esclusive di due campioni con le porte logiche, annotazione con i geni del GFF3, `bcftools stats` di ogni VCF.
 - `gc-genoma.pipe.yaml`: `samtools faidx`, GC a finestre scorrevoli, regioni anomale in formato BED.
+- `qc-campioni.pipe.yaml`: controllo qualità di quattro campioni descritti in un samplesheet (*Per ogni* sulle righe, `{col:…}`) con riepilogo per condizione (*Per ogni* per gruppi).
 - `gc-fondo.pipe.yaml`: GC di fondo del genoma con sigma clipping iterativo (nodo Ripeti, fino alla convergenza) e regioni escluse; tentativi in caso di esaurimento della memoria.
 - `proteomica.pipe.yaml`: filtro FDR dei PSM, proteine per campione con le porte logiche, quantificazione con pandas (log2 fold change), copertura di sequenza.
 

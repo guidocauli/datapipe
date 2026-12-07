@@ -169,6 +169,15 @@ func TestNoTextOverflow(t *testing.T) {
 				a.renderInspector()
 				a.p.Settings.Cluster, a.p.Settings.Executor = "", ""
 			})
+			for _, split := range []string{engine.SplitSamplesheet, engine.SplitGroups} {
+				split := split
+				states = append(states, func() {
+					a.p.Settings.Cluster = engine.ClusterSlurm
+					a.placeNode(&engine.Node{Type: engine.TypeForEach, Split: split, Body: "command", Program: "echo", Key: "regex", KeyRegex: "x", Batch: 10})
+					a.renderInspector()
+					a.p.Settings.Cluster = ""
+				})
+			}
 			states = append(states, func() { a.selectAll(); a.renderInspector() })
 			for _, tab := range []string{"out", "text", "err", "diff", "info"} {
 				tab := tab

@@ -55,10 +55,16 @@ func (a *App) setVarsField(n *engine.Node) fyne.CanvasObject {
 
 func (a *App) forEachInspector(box *fyne.Container, n *engine.Node) {
 	box.Add(field(i18n.T("gui.foreach.items"), choice([]opt{{"lines", i18n.T("gui.foreach.lines")}, {"blocks", i18n.T("gui.foreach.blocks")},
-		{"files", i18n.T("gui.foreach.files")}}, splitOf(n), func(v string) { n.Split = v; a.renderInspector(); a.onEdit(true) }), ""))
-	if n.Split == "files" {
+		{"files", i18n.T("gui.foreach.files")}, {engine.SplitSamplesheet, i18n.T("gui.foreach.samplesheet")}, {engine.SplitGroups, i18n.T("gui.foreach.groups")}},
+		splitOf(n), func(v string) { n.Split = v; a.renderInspector(); a.onEdit(true) }), i18n.T("gui.foreach.items_help")))
+	switch n.Split {
+	case "files":
 		box.Add(field(i18n.T("gui.foreach.glob"), entry(n.Glob, "{dir}/*.log", true, func(s string) { n.Glob = s; a.onEdit(true) }),
 			i18n.T("gui.foreach.glob_help")))
+	case engine.SplitGroups:
+		for _, o := range a.keyFields(n, func() { a.onEdit(true) }, a.renderInspector, false) {
+			box.Add(o)
+		}
 	}
 	box.Add(field(i18n.T("gui.foreach.body"), choice([]opt{{"command", i18n.T("gui.foreach.body_command")}, {"script", "script"}, {"pipeline", i18n.T("gui.foreach.body_sub")}}, bodyOf(n),
 		func(v string) { n.Body = v; a.renderInspector(); a.onEdit(true) }), ""))
@@ -82,6 +88,12 @@ func (a *App) forEachInspector(box *fyne.Container, n *engine.Node) {
 		a.coreFields(box, n, false)
 		for _, o := range a.ioFieldsOpt(n, false) {
 			box.Add(o)
+		}
+		if a.p.Settings != nil && a.p.Settings.Cluster != "" && !n.Local {
+			box.Add(field(i18n.T("gui.foreach.batch"), numEntry(float64(n.Batch), "1", func(v float64, _ bool) {
+				n.Batch = clampInt(int(v), 0, engine.MaxBatch)
+				a.onEdit(true)
+			}), i18n.T("gui.foreach.batch_help")))
 		}
 	} else {
 		box.Add(row(field(i18n.T("gui.field.parallel"), numEntry(float64(n.Workers), "1", func(v float64, _ bool) { n.Workers = int(v); a.onEdit(true) }), i18n.T("gui.foreach.concat_help")), widget.NewLabel("")))

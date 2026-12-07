@@ -31,7 +31,7 @@ var pyRuntime string
 var pyMessages = []string{"secret", "no_conda", "no_file", "conda_create", "conda_failed", "unknown_lang", "no_interp",
 	"no_program", "not_found", "no_runtime", "ssh_tar", "no_out", "timeout", "mem_limit", "exit_code", "failed", "attempts",
 	"retry", "not_number", "bad_regex", "no_out_path", "written", "no_pipenode", "iter_failed", "limit_error", "limit",
-	"help_set", "help_dir", "help_jobs"}
+	"help_set", "help_dir", "help_jobs", "no_column", "no_header"}
 
 // ExportPython genera lo script Python equivalente alla pipeline (run completo).
 func ExportPython(p *Pipeline, version string) (string, error) {
@@ -134,8 +134,11 @@ func pyNode(p *Pipeline, n *Node) (map[string]interface{}, error) {
 	if n.Pipeline != "" {
 		m["pipeline"] = exportSubRef(n.Pipeline, p.Dir)
 	}
-	if n.Type == TypeLogic {
-		key, err := newLogicKey(n, func(s string) string { return varValue(p, s) })
+	if n.Type == TypeForEach && n.Split == SplitSamplesheet {
+		m["sheet_cols"] = n.sheetColumns()
+	}
+	if n.Type == TypeLogic || n.Type == TypeForEach && n.Split == SplitGroups {
+		key, err := newGroupKey(n, func(s string) string { return varValue(p, s) })
 		if err != nil {
 			return nil, err
 		}

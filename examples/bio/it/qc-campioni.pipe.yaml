@@ -1,0 +1,107 @@
+# PipeNode Studio — esempio bioinformatico: controllo qualità di più campioni descritti in un
+# samplesheet (samples.csv: campione, condizione, FASTQ, descrizione). Il nodo "Per ogni" elabora una
+# riga del samplesheet alla volta ({item} è il campione, {col:fastq} e {col:condition} sono i campi
+# delle colonne) e un secondo "Per ogni" raggruppa i risultati per condizione. Sul cluster gli
+# elementi possono essere eseguiti a lotti ("Elementi per job"). Dati sintetici.
+pipenode: 4
+name: "Controllo qualità per campione (samplesheet)"
+vars:
+  - name: min_q
+    value: "25"
+    min: 10
+    max: 40
+    step: 1
+nodes:
+  - id: sheet
+    type: input
+    label: "samples.csv"
+    pos: [40, 40]
+    source: "file"
+    path: "../data/samples.csv"
+  - id: qc
+    type: foreach
+    label: "QC di ogni campione"
+    pos: [330, 40]
+    split: "samplesheet"
+    body: "script"
+    lang: "python"
+    input: "none"
+    workers: 2
+    args: ["{item}", "{col:condition}", "{col:fastq}", "{var:min_q}"]
+    code: |
+      import sys
+
+      sample, condition, path, min_q = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4])
+      reads = bases = gc = qsum = good = 0
+      with open(path) as f:
+          while True:
+              head = f.readline()
+              if not head:
+                  break
+              seq = f.readline().strip()
+              f.readline()
+              qual = f.readline().strip()
+              q = sum(ord(c) - 33 for c in qual) / len(qual)
+              reads += 1
+              bases += len(seq)
+              gc += seq.count("G") + seq.count("C")
+              qsum += q
+              good += q >= min_q
+      print("%s	%s	%d	%.1f	%.1f	%.1f	%.1f" % (sample, condition, reads, bases / reads, 100 * gc / bases, qsum / reads, 100 * good / reads))
+  - id: table
+    type: command
+    label: "Tabella per campione"
+    pos: [620, 40]
+    program: "sed"
+    args: ["1i sample\tcondition\treads\tmean_length\tgc_pct\tmean_q\tpct_q_ok"]
+  - id: bycond
+    type: foreach
+    label: "Riepilogo per condizione"
+    pos: [620, 204]
+    split: "groups"
+    key: "fields"
+    key_fields: "2"
+    key_sep: "\\t"
+    body: "command"
+    program: "awk"
+    input: "stdin"
+    args: ["-F", "\t", "-v", "c={item}", "{ n++; r += $3; g += $5; q += $6 } END { printf \"%s\\t%d\\t%d\\t%.1f\\t%.1f\\n\", c, n, r, g / n, q / n }"]
+  - id: ctable
+    type: command
+    label: "Tabella per condizione"
+    pos: [910, 204]
+    program: "sed"
+    args: ["1i condition\tsamples\treads\tgc_pct\tmean_q"]
+  - id: t_report_in1
+    type: command
+    label: "Titolo: Qualità per campione"
+    pos: [910, 40]
+    program: "sed"
+    args: ["1i == Qualità per campione =="]
+  - id: t_report_in2
+    type: command
+    label: "Titolo: Qualità per condizione"
+    pos: [1200, 204]
+    program: "sed"
+    args: ["1i == Qualità per condizione =="]
+  - id: report
+    type: merge
+    label: "Rapporto"
+    pos: [1490, 122]
+    mode: "concat"
+    inputs: 2
+  - id: out
+    type: output
+    label: "Salva rapporto"
+    pos: [1780, 122]
+    path: "{dir}/results/sample-qc.tsv"
+edges:
+  - [sheet.out, qc.in]
+  - [qc.out, table.in]
+  - [qc.out, bycond.in]
+  - [bycond.out, ctable.in]
+  - [table.out, t_report_in1.in]
+  - [ctable.out, t_report_in2.in]
+  - [report.out, out.in]
+  - [t_report_in1.out, report.in1]
+  - [t_report_in2.out, report.in2]

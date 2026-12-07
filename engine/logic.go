@@ -324,8 +324,33 @@ func LogicAwk(n *Node, subst func(string) string) (string, error) {
 	for i, f := range key.fields {
 		fmt.Fprintf(&sb, "    SA[%d] = %d; SB[%d] = %d\n", i+1, f.A, i+1, f.B)
 	}
-	sb.WriteString(`}
-function key(s,    k, i, j, a, b, m, t, p, f, first) {
+	sb.WriteString("}\n" + awkKeyFunc + `{
+    k = key($0)
+    if (nomatch) next
+    n++; line[n] = $0; lk[n] = k; lf[n] = fi
+    if (!((k, fi) in seen)) { seen[k, fi] = 1; cnt[k]++ }
+}
+END {
+    for (i = 1; i <= n; i++) {
+        k = lk[i]; c = cnt[k]
+        if (OP == "union") ok = 1
+        else if (OP == "intersect") ok = (lf[i] == 1 && c == N)
+        else if (OP == "diff") ok = (lf[i] == 1 && c == 1)
+        else if (OP == "xor") ok = (c == 1)
+        else ok = (c >= K)
+        if (!ok) continue
+        if (!KEEP) { if (k in done) continue; done[k] = 1 }
+        print line[i]
+    }
+}
+`)
+	return sb.String(), nil
+}
+
+// awkKeyFunc è la funzione awk key(s) che estrae la chiave di un record come
+// logicKey.extract (variabili MODE, SEP, RE, IC, TRIM, NS, SA, SB; nomatch = 1
+// se l'espressione regolare non trova nulla).
+const awkKeyFunc = `function key(s,    k, i, j, a, b, m, t, p, f, first) {
     sub(/\r$/, "", s)
     nomatch = 0
     if (MODE == "regex") {
@@ -357,28 +382,7 @@ function key(s,    k, i, j, a, b, m, t, p, f, first) {
     if (IC && MODE != "regex") k = tolower(k)
     return k
 }
-{
-    k = key($0)
-    if (nomatch) next
-    n++; line[n] = $0; lk[n] = k; lf[n] = fi
-    if (!((k, fi) in seen)) { seen[k, fi] = 1; cnt[k]++ }
-}
-END {
-    for (i = 1; i <= n; i++) {
-        k = lk[i]; c = cnt[k]
-        if (OP == "union") ok = 1
-        else if (OP == "intersect") ok = (lf[i] == 1 && c == N)
-        else if (OP == "diff") ok = (lf[i] == 1 && c == 1)
-        else if (OP == "xor") ok = (c == 1)
-        else ok = (c >= K)
-        if (!ok) continue
-        if (!KEEP) { if (k in done) continue; done[k] = 1 }
-        print line[i]
-    }
-}
-`)
-	return sb.String(), nil
-}
+`
 
 // logicReaders apre i pacchetti degli ingressi (nil = vuoto).
 func logicReaders(pkts []*Packet) ([]io.Reader, func(), error) {

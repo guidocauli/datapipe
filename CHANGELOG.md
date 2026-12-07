@@ -9,6 +9,11 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 ### Added
 - **Nextflow engine for the full run** (pipeline settings → *Full run engine*, or `pipenode run --executor nextflow`): the pipeline is exported in the nf-core style and executed with `nextflow run -resume`, with the profile of the queue manager and optional `nextflow run` options (reports, cloud executors, Kubernetes). Task progress, outputs, retries and errors appear in the canvas as with the internal engine; nodes already completed are taken from the Nextflow cache in later runs.
 
+- **For each over a samplesheet** (CSV/TSV with a header, quoted fields; `{item}` is the first field, `{col:NAME}` any column) and **over groups of lines** with the same key (line, fields or regular expression, as in logic gates). Supported by the full run, the Nextflow engine and the bash, step-based and Python exports.
+- **Items per job** for *For each* nodes on Slurm or HTCondor: several items run in sequence in a single job, with separate results per item.
+- Example *Per-sample quality control (samplesheet)* (bioinformatics), with four samples and a summary per condition.
+- File format 4, used only by pipelines with samplesheets, groups, batches or the Nextflow engine.
+
 ### Changed
 - **Nextflow export in the nf-core style**: one module per node in `modules/local/`, step scripts in `bin/`, parameters in `nextflow.config` and `nextflow_schema.json` (types, limits, choices), strict syntax checked with `nextflow lint`. Data pass between processes as files, so no shared work folder is needed and `-resume` works per node; results are published to `--outdir` (`--publish_all true` for every node). Requires Nextflow 24.04 or later.
 - The bash and step exports of *For each* nodes over files pass absolute, normalised paths to `{file}`, as the full run does (previously `dir/../data/x` instead of `data/x`).

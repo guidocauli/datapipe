@@ -183,7 +183,8 @@ func baseSummary(n *engine.Node) string {
 	case "output":
 		return "→ " + n.Path
 	case "foreach":
-		what := map[string]string{"lines": i18n.T("gui.node.each_line"), "blocks": i18n.T("gui.node.each_block"), "files": i18n.T("gui.node.each_file") + n.Glob}[n.Split]
+		what := map[string]string{"lines": i18n.T("gui.node.each_line"), "blocks": i18n.T("gui.node.each_block"), "files": i18n.T("gui.node.each_file") + n.Glob,
+			engine.SplitSamplesheet: i18n.T("gui.node.each_sample"), engine.SplitGroups: i18n.T("gui.node.each_group")}[n.Split]
 		if what == "" {
 			what = i18n.T("gui.node.each_line")
 		}

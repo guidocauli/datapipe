@@ -428,15 +428,43 @@ func exportBashPlan(p *Pipeline, version string, native bool) (string, []nodeBlo
 				w("%smkdir -p \"%s\"; : > \"%s\"; : > \"%s\"\n", indent, tmp, outF, errF)
 				// Sorgente degli elementi, separati da NUL.
 				var feed string
+				var cols []string // colonne del samplesheet usate con {col:…}
 				switch n.Split {
 				case "files":
 					feed = globFeed(n.Glob)
+				case SplitSamplesheet:
+					cols = n.sheetColumns()
+					pf := tmp + "/sheet.awk"
+					w("%scat > \"%s\" <<'PNS_EOF_%s'\n%sPNS_EOF_%s\n", indent, pf, id, SheetAwk(cols), id)
+					w("%srm -f \"%s/feed.err\"\n", indent, tmp)
+					feed = fmt.Sprintf(`LC_ALL=C awk -v E="%s/feed.err" -f "%s" "%s"`, tmp, pf, inFiles["in"])
+				case SplitGroups:
+					prog, err := GroupAwk(n, func(s string) string {
+						return varRe.ReplaceAllStringFunc(s, func(m string) string {
+							name := varRe.FindStringSubmatch(m)[1]
+							for _, v := range p.Vars {
+								if v.Name == name && !v.Secret {
+									return v.Value
+								}
+							}
+							return ""
+						})
+					})
+					if err != nil {
+						return "", nil, fmt.Errorf("%s: %w", n.Name(), err)
+					}
+					pf := tmp + "/groups.awk"
+					w("%scat > \"%s\" <<'PNS_EOF_%s'\n%sPNS_EOF_%s\n", indent, pf, id, prog, id)
+					feed = fmt.Sprintf(`LC_ALL=C awk -f "%s" "%s"`, pf, inFiles["in"])
 				case "blocks":
 					feed = fmt.Sprintf(`awk 'BEGIN{RS=""}{printf "%%s%%c", $0, 0}' "%s"`, inFiles["in"])
 				default:
 					feed = fmt.Sprintf(`awk 'length{printf "%%s%%c", $0, 0}' "%s"`, inFiles["in"])
 				}
 				itemFiles := map[string]string{"in": tmp + "/item", "item": "${ITEM}", "index": "${IDX}", "file": "${FILE}"}
+				for i, c := range cols {
+					itemFiles["col:"+c] = fmt.Sprintf("${COL_%d}", i+1)
+				}
 				if n.Output == "file" {
 					itemFiles["out"] = tmp + "/itemout"
 				}
@@ -478,10 +506,19 @@ func exportBashPlan(p *Pipeline, version string, native bool) (string, []nodeBlo
 					out = "> /dev/null"
 				}
 				w("%sIDX=0; RC_%s=0\n", indent, id)
-				w("%swhile IFS= read -r -d '' ITEM; do\n", indent)
+				read := "IFS= read -r -d '' ITEM"
+				if n.Split == SplitSamplesheet || n.Split == SplitGroups {
+					read += " && IFS= read -r -d '' TEXT"
+				}
+				for i := range cols {
+					read += fmt.Sprintf(" && IFS= read -r -d '' COL_%d", i+1)
+				}
+				w("%swhile %s; do\n", indent, read)
 				w("%s  IDX=$((IDX+1)); FILE=\"\"\n", indent)
 				if n.Split == "files" {
 					w("%s  FILE=\"$ITEM\"; cp -- \"$ITEM\" \"%s/item\"\n", indent, tmp)
+				} else if n.Split == SplitSamplesheet || n.Split == SplitGroups {
+					w("%s  printf '%%s\\n' \"$TEXT\" > \"%s/item\"\n", indent, tmp)
 				} else {
 					w("%s  printf '%%s\\n' \"$ITEM\" > \"%s/item\"\n", indent, tmp)
 				}
@@ -491,6 +528,9 @@ func exportBashPlan(p *Pipeline, version string, native bool) (string, []nodeBlo
 					w("%s  cat \"%s/itemout\" >> \"%s\"\n", indent, tmp, outF)
 				}
 				w("%sdone < <(%s)\n", indent, feed)
+				if n.Split == SplitSamplesheet {
+					w("%s[ ! -e \"%s/feed.err\" ] || RC_%s=1\n", indent, tmp, id)
+				}
 				if looped {
 					w, indent = outerW, outerIndent
 					retryLoop(w, n, indent, id, runB.String(), "0", native)
@@ -647,7 +687,7 @@ func placeholderSplit(s string) []wordPart {
 	return out
 }
 
-var itemRe = regexp.MustCompile(`\{(item|index|file)\}`)
+var itemRe = regexp.MustCompile(`\{(item|index|file|col:[^{}]+)\}`)
 
 // itemWord è come bashWord, ma conosce anche {item}, {index} e {file}.
 func itemWord(s string, files map[string]string, tmp string) string {

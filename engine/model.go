@@ -182,6 +182,8 @@ type Node struct {
 	Glob    string `yaml:"glob,omitempty" json:"glob,omitempty"`
 	Body    string `yaml:"body,omitempty" json:"body,omitempty"`
 	Workers int    `yaml:"workers,omitempty" json:"workers,omitempty"`
+	// Batch: elementi eseguiti in sequenza in un solo job del cluster (0 o 1 = uno per job)
+	Batch int `yaml:"batch,omitempty" json:"batch,omitempty"`
 
 	// subpipeline (e foreach con Body = pipeline)
 	Pipeline   string            `yaml:"pipeline,omitempty" json:"pipeline,omitempty"`
@@ -431,7 +433,11 @@ func (p *Pipeline) Validate() ([]*Node, error) {
 		}
 		seen[n.ID] = true
 		switch n.Type {
-		case TypeInput, TypeCommand, TypeScript, TypeCondition, TypeMerge, TypeOutput, TypeForEach, TypeSub:
+		case TypeInput, TypeCommand, TypeScript, TypeCondition, TypeMerge, TypeOutput, TypeSub:
+		case TypeForEach:
+			if err := n.checkForEach(); err != nil {
+				return nil, fmt.Errorf("%s: %w", n.Name(), err)
+			}
 		case TypeLogic:
 			if err := n.checkLogic(); err != nil {
 				return nil, fmt.Errorf("%s: %w", n.Name(), err)

@@ -51,6 +51,11 @@
    "it": "proteomica.pipe.yaml",
    "en": "proteomics.pipe.yaml",
    "final": "report"
+  },
+  {
+   "it": "qc-campioni.pipe.yaml",
+   "en": "sample-qc.pipe.yaml",
+   "final": "report"
   }
  ]
 }
