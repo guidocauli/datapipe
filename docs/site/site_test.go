@@ -26,6 +26,9 @@ func TestSite(t *testing.T) {
 	more, _ := filepath.Glob(filepath.Join(out, "*", "manual", "*.html"))
 	for _, f := range append(files, more...) {
 		b, _ := os.ReadFile(f)
+		if !strings.Contains(string(b), `lightbox.js"></script>`) {
+			t.Errorf("%s: lightbox mancante", strings.TrimPrefix(f, out))
+		}
 		for _, m := range link.FindAllStringSubmatch(string(b), -1) {
 			if _, err := os.Stat(filepath.Join(filepath.Dir(f), m[1])); err != nil {
 				t.Errorf("%s: collegamento rotto %s", strings.TrimPrefix(f, out), m[1])

@@ -216,7 +216,8 @@ func build(outDir, rootDir, ver string) {
 	if b, err := os.ReadFile(filepath.Join(*root, "assets", "icon", "datapipe.svg")); err == nil {
 		os.WriteFile(filepath.Join(*out, "icon.svg"), b, 0o644)
 	}
-	os.WriteFile(filepath.Join(*out, "style.css"), []byte(css), 0o644)
+	os.WriteFile(filepath.Join(*out, "style.css"), []byte(css+lightboxCSS), 0o644)
+	os.WriteFile(filepath.Join(*out, "lightbox.js"), []byte(lightboxJS), 0o644)
 	os.WriteFile(filepath.Join(*out, "search.js"), []byte(searchJS), 0o644)
 	os.WriteFile(filepath.Join(*out, ".nojekyll"), nil, 0o644)
 
@@ -350,6 +351,7 @@ const pageTpl = `<!doctype html>
 </div>
 <footer>DataPipe {{.Version}} — Guido Cauli &lt;guido.cauli@gmail.com&gt;</footer>
 {{if .IsManual}}<script src="search-data.js"></script><script src="{{.Root}}search.js"></script>{{end}}
+<script src="{{.Root}}lightbox.js"></script>
 </body>
 </html>
 `
