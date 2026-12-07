@@ -6,6 +6,9 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+### Changed
+- **Nextflow export in the nf-core style**: one module per node in `modules/local/`, step scripts in `bin/`, parameters in `nextflow.config` and `nextflow_schema.json` (types, limits, choices), strict syntax checked with `nextflow lint`. Data pass between processes as files, so no shared work folder is needed and `-resume` works per node; results are published to `--outdir` (`--publish_all true` for every node). Requires Nextflow 24.04 or later.
+
 ## [2026.12.8] — 2026-12-07
 
 ### Changed

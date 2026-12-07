@@ -23,7 +23,7 @@ const (
 )
 
 // ExportSteps genera i file di un export a passi: percorso relativo -> contenuto.
-// Ogni nodo diventa steps/<id>.sh; lo stato tra i passi (dati, porte attive,
+// Ogni nodo diventa steps/<id>.sh (per Nextflow bin/pns_<id>.sh); lo stato tra i passi (dati, porte attive,
 // exit code) sta nella cartella work/.
 func ExportSteps(p *Pipeline, version, format string) (map[string]string, error) {
 	// make non ripete i passi: i tentativi restano nello script del passo;
@@ -48,7 +48,7 @@ func ExportSteps(p *Pipeline, version, format string) (map[string]string, error)
 	}
 	for _, b := range blocks {
 		sort.Strings(parents[b.node.ID])
-		files["steps/"+b.node.ID+".sh"] = stepScript(p, version, b, parents[b.node.ID])
+		files[stepPath(format, b.node.ID)] = stepScript(p, version, b, parents[b.node.ID])
 	}
 	var ids []string
 	for _, b := range blocks {
@@ -65,8 +65,7 @@ func ExportSteps(p *Pipeline, version, format string) (map[string]string, error)
 	case FormatSnakemake:
 		files["Snakefile"] = snakefile(header, name, ids, parents, p)
 	case FormatNextflow:
-		files["main.nf"] = nextflow(header, name, ids, parents, p)
-		files["nextflow.config"] = nextflowConfig(header)
+		nextflowFiles(files, header, name, ids, parents, p)
 	case FormatDAGMan:
 		dag, subs := dagman(header, name, ids, parents, p)
 		files["pipeline.dag"] = dag
@@ -297,6 +296,9 @@ func stepsReadme(header, name, format string) string {
 		FormatDAGMan:    "mkdir -p logs && condor_submit_dag pipeline.dag",
 		FormatNextflow:  "nextflow run main.nf   (-profile slurm | -profile htcondor)",
 	}[format]
+	if format == FormatNextflow {
+		return fmt.Sprintf(i18n.T("exp.readme_nf"), header, name, NextflowMinVersion)
+	}
 	return fmt.Sprintf(i18n.T("exp.readme"), header, name, run)
 }
 
@@ -316,93 +318,6 @@ func WriteSteps(files map[string]string, dir string) error {
 		}
 	}
 	return os.MkdirAll(filepath.Join(dir, "logs"), 0o755)
-}
-
-// nextflow genera main.nf (DSL2): un processo per nodo che esegue il suo passo;
-// le dipendenze passano come valori, i dati restano nella cartella di lavoro
-// condivisa (params.work), come per make, Snakemake e DAGMan.
-func nextflow(header, name string, ids []string, parents map[string][]string, p *Pipeline) string {
-	var sb strings.Builder
-	w := func(f string, a ...interface{}) { fmt.Fprintf(&sb, f, a...) }
-	w("// %s\n// Pipeline: %s\n// nextflow run main.nf\n\nnextflow.enable.dsl = 2\n\n", header, name)
-	w("params.work = \"${launchDir}/work-pipenode\"\n\n")
-	for _, id := range ids {
-		n := p.NodeByID(id)
-		w("process %s {\n", nfName(id))
-		w("    tag %s\n", groovyStr(n.Name()))
-		if c := cpusOf(p, id); c > 1 {
-			w("    cpus %d\n", c)
-		}
-		scaled := n.Retries > 0 && n.RetryFactor > 0 && n.RetryFactor != 1
-		if m := memOf(p, id); m > 0 {
-			if scaled {
-				w("    memory { \"${Math.round(%d * Math.pow(%g, task.attempt - 1))} MB\" }\n", m, n.RetryFactor)
-			} else {
-				w("    memory '%d MB'\n", m)
-			}
-		}
-		if n.Timeout > 0 && n.CanRetry() {
-			if scaled {
-				w("    time { \"${(long) Math.ceil(%g * Math.pow(%g, task.attempt - 1))}s\" }\n", n.Timeout, n.RetryFactor)
-			} else {
-				w("    time '%ds'\n", int(math.Ceil(n.Timeout)))
-			}
-		}
-		if n.Retries > 0 {
-			if len(n.RetryCodes) > 0 {
-				var cs []string
-				for _, c := range n.RetryCodes {
-					cs = append(cs, fmt.Sprint(c))
-				}
-				if n.Timeout > 0 {
-					cs = append(cs, "124")
-				}
-				w("    errorStrategy { task.exitStatus in [%s] ? 'retry' : 'terminate' }\n", strings.Join(cs, ", "))
-			} else {
-				w("    errorStrategy 'retry'\n")
-			}
-			w("    maxRetries %d\n", n.Retries)
-		}
-		if n.Local {
-			w("    executor 'local'\n")
-		}
-		w("    input:\n        val ready\n    output:\n        val %s\n", groovyStr(id))
-		att := ""
-		if n.Retries > 0 {
-			att = "PNS_ATTEMPT=${task.attempt} "
-		}
-		w("    script:\n    \"\"\"\n    mkdir -p ${params.work}\n    %sPNS_WORK=${params.work} bash ${projectDir}/steps/%s.sh\n    \"\"\"\n}\n\n", att, id)
-	}
-	w("workflow {\n    start = Channel.value('start')\n")
-	for _, id := range ids {
-		ps := parents[id]
-		switch len(ps) {
-		case 0:
-			w("    %s = %s(start)\n", nfVar(id), nfName(id))
-		case 1:
-			w("    %s = %s(%s)\n", nfVar(id), nfName(id), nfVar(ps[0]))
-		default:
-			var ch []string
-			for _, up := range ps {
-				ch = append(ch, nfVar(up))
-			}
-			w("    %s = %s(%s.mix(%s).collect())\n", nfVar(id), nfName(id), ch[0], strings.Join(ch[1:], ", "))
-		}
-	}
-	w("}\n")
-	return sb.String()
-}
-
-func nextflowConfig(header string) string {
-	return fmt.Sprintf(`// %s
-// Profili / profiles: nextflow run main.nf -profile slurm (o htcondor)
-process.shell = ['/bin/bash', '-u']
-profiles {
-    standard { process.executor = 'local' }
-    slurm    { process.executor = 'slurm' }
-    htcondor { process.executor = 'condor' }
-}
-`, header)
 }
 
 func nfName(id string) string { return "N_" + sanitize(id) }

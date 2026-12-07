@@ -417,7 +417,7 @@ func TestLoopStepExports(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		step := files["steps/c.sh"]
+		step := files[stepPath(f, "c")]
 		switch f {
 		case FormatMake:
 			// make non ripete: il ciclo dei tentativi è nel passo
@@ -432,7 +432,7 @@ func TestLoopStepExports(t *testing.T) {
 				}
 			}
 		case FormatNextflow:
-			nf := files["main.nf"]
+			nf := nfSources(files)
 			for _, want := range []string{"maxRetries 2", "task.exitStatus in [75]", "Math.pow(2, task.attempt - 1)", "PNS_ATTEMPT=${task.attempt}"} {
 				if !strings.Contains(nf, want) {
 					t.Errorf("main.nf: %q assente\n%s", want, nf)
@@ -482,7 +482,7 @@ func TestLoopStepExports(t *testing.T) {
 			if os.Getenv("PNS_TEST_NEXTFLOW") == "" {
 				continue
 			}
-			cmd = exec.Command("nextflow", "-q", "run", "main.nf")
+			cmd = exec.Command("nextflow", "-q", "run", "main.nf", "--publish_all", "true")
 		default:
 			continue
 		}
@@ -497,7 +497,7 @@ func TestLoopStepExports(t *testing.T) {
 		}
 		work := filepath.Join(out, "work")
 		if f == FormatNextflow {
-			work = filepath.Join(out, "work-pipenode")
+			work = filepath.Join(out, "results")
 		}
 		compareWork(t, f, p, outs, work)
 		if b, _ := os.ReadFile(filepath.Join(dir, "count")); strings.TrimSpace(string(b)) != "2" {

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -48,22 +49,27 @@ func TestExportNextflow(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		nf, cfg := files["main.nf"], files["nextflow.config"]
-		if !strings.Contains(nf, "nextflow.enable.dsl=2") && !strings.Contains(nf, "nextflow.enable.dsl = 2") {
-			t.Errorf("%s: DSL2 mancante\n%s", name, nf)
+		nf, cfg := nfSources(files), files["nextflow.config"]
+		if strings.Contains(nf, "enable.dsl") {
+			t.Errorf("%s: direttiva DSL non necessaria\n%s", name, nf)
 		}
 		for _, prof := range []string{"standard", "slurm", "htcondor"} {
 			if !strings.Contains(cfg, prof) {
 				t.Errorf("%s: profilo %s mancante", name, prof)
 			}
 		}
+		var schema map[string]interface{}
+		if err := json.Unmarshal([]byte(files["nextflow_schema.json"]), &schema); err != nil || schema["$defs"] == nil {
+			t.Errorf("%s: nextflow_schema.json: %v", name, err)
+		}
 		order, _ := p.Validate()
 		for _, n := range order {
-			if _, ok := files["steps/"+n.ID+".sh"]; !ok {
-				t.Errorf("%s: steps/%s.sh mancante", name, n.ID)
+			if _, ok := files["bin/pns_"+sanitize(n.ID)+".sh"]; !ok {
+				t.Errorf("%s: bin/pns_%s.sh mancante", name, n.ID)
 			}
-			if !strings.Contains(nf, "steps/"+n.ID+".sh") {
-				t.Errorf("%s: il processo del nodo %s non esegue il suo passo", name, n.ID)
+			mod := files[nfModule(n.ID)]
+			if !strings.Contains(mod, "pns_"+sanitize(n.ID)+".sh") || !strings.Contains(files["main.nf"], "include { "+nfName(n.ID)+" }") {
+				t.Errorf("%s: il modulo del nodo %s non esegue il suo passo", name, n.ID)
 			}
 		}
 		if os.Getenv("PNS_TEST_NEXTFLOW") == "" {
@@ -78,12 +84,17 @@ func TestExportNextflow(t *testing.T) {
 		if err := WriteSteps(files, out); err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.Command("nextflow", "-q", "run", "main.nf")
+		lint := exec.Command("nextflow", "lint", ".")
+		lint.Dir = out
+		if b, err := lint.CombinedOutput(); err != nil || !strings.Contains(string(b), "had no errors") {
+			t.Errorf("%s: nextflow lint: %v\n%s", name, err, b)
+		}
+		cmd := exec.Command("nextflow", "-q", "run", "main.nf", "--publish_all", "true")
 		cmd.Dir = out
 		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s: nextflow: %v\n%s", name, err, b)
 		}
-		compareWork(t, name, p, outs, filepath.Join(out, "work-pipenode"))
+		compareWork(t, name, p, outs, filepath.Join(out, "results"))
 	}
 }
 
@@ -215,4 +226,20 @@ func TestExportCWL(t *testing.T) {
 			t.Errorf("%s: nessuna uscita confrontata: %s", name, b)
 		}
 	}
+}
+
+// nfSources concatena i file .nf di un export Nextflow.
+func nfSources(files map[string]string) string {
+	var keys []string
+	for k := range files {
+		if strings.HasSuffix(k, ".nf") {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	var sb strings.Builder
+	for _, k := range keys {
+		sb.WriteString(files[k])
+	}
+	return sb.String()
 }
