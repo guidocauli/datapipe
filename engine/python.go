@@ -31,6 +31,7 @@ var pyRuntime string
 var pyMessages = []string{"secret", "no_conda", "no_file", "conda_create", "conda_failed", "unknown_lang", "no_interp",
 	"no_program", "not_found", "no_runtime", "ssh_tar", "no_out", "timeout", "mem_limit", "exit_code", "failed", "attempts",
 	"retry", "not_number", "bad_regex", "no_out_path", "written", "no_pipenode", "iter_failed", "limit_error", "limit",
+	"elevate_remote", "elevate_no_method", "elevate_method",
 	"help_set", "help_dir", "help_jobs", "no_column", "no_header"}
 
 // ExportPython genera lo script Python equivalente alla pipeline (run completo).
@@ -43,6 +44,9 @@ func ExportPython(p *Pipeline, version string) (string, error) {
 	var nodes []interface{}
 	for _, n := range order {
 		ids = append(ids, n.ID)
+		if n.Elevate != nil && (n.Host != "" || n.Container != "") {
+			return "", fmt.Errorf("%s: %s", n.Name(), i18n.T("eng.elevate.remote"))
+		}
 		m, err := pyNode(p, n)
 		if err != nil {
 			return "", fmt.Errorf("%s: %w", n.Name(), err)

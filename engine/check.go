@@ -35,6 +35,9 @@ func checkAt(p *Pipeline, depth int) []string {
 		}
 	}
 	for _, n := range p.Nodes {
+		probs = append(probs, checkElevate(r, n)...)
+	}
+	for _, n := range p.Nodes {
 		switch n.Type {
 		case TypeInput:
 			switch n.Source {
@@ -192,4 +195,23 @@ func checkConda(r *Runner, n *Node) []string {
 		probs = append(probs, n.Name()+": "+err.Error())
 	}
 	return probs
+}
+
+// checkElevate: metodo di elevazione del sistema attuale e suo programma.
+func checkElevate(r *Runner, n *Node) []string {
+	if n.Elevate == nil {
+		return nil
+	}
+	sys := HostOS()
+	if err := ElevateCheck(n, sys); err != nil {
+		return []string{fmt.Sprintf("%s: %v", n.Name(), err)}
+	}
+	if r.p.Settings != nil && r.p.Settings.Sandbox == "always" {
+		return []string{fmt.Sprintf("%s: %s", n.Name(), i18n.T("eng.elevate.sandbox"))}
+	}
+	prog := ElevateProgram(n.Elevate.For(sys).Method)
+	if _, err := exec.LookPath(prog); err != nil {
+		return []string{fmt.Sprintf(i18n.T("eng.elevate.not_found"), n.Name(), prog)}
+	}
+	return nil
 }

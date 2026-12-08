@@ -544,6 +544,20 @@ L'opzione **segreta** di una variabile fa sì che il valore venga salvato nel po
 
 Su Linux, con bubblewrap installato, l'impostazione **Sandbox** esegue i comandi dell'anteprima con il filesystem in sola lettura, una directory `/tmp` privata e senza accesso alla rete; facoltativamente anche nel run completo.
 
+### Privilegi elevati
+
+I nodi Comando, Script, *Per ogni* e Ripeti (con un comando o uno script come corpo) possono eseguire il programma con privilegi elevati: nell'ispettore, sezione **Privilegi elevati**, l'opzione **Esegui con privilegi elevati** propone un metodo per ciascun sistema operativo, modificabile insieme alle opzioni del metodo (separate da spazi) e all'utente di destinazione (vuoto per root o l'amministratore). Il sistema su cui gira PipeNode Studio è indicato come *questo sistema*.
+
+| Sistema | Metodi | Note |
+| --- | --- | --- |
+| Linux e BSD | `pkexec`, `sudo`, `doas`, `run0` | `pkexec` e `run0` mostrano la richiesta grafica di polkit (serve un agente polkit, presente nei desktop); `sudo` e `doas` chiedono la password nel terminale oppure usano credenziali ancora valide, e con l'opzione `-n` non la chiedono mai (adatto a regole `NOPASSWD` e alle esecuzioni pianificate) |
+| macOS | `osascript`, `sudo` | `osascript` mostra la finestra di autenticazione dell'amministratore; ingresso, uscita e codice di uscita del programma passano da file temporanei |
+| Windows | `gsudo`, `sudo` | `gsudo` (da installare, ad esempio con `winget install gerardog.gsudo`) mostra la richiesta UAC e collega ingresso e uscita; `sudo` di Windows 11 richiede la modalità *inline* e non consente di indicare l'utente |
+
+Un nodo con privilegi elevati non viene eseguito nell'anteprima live (come i nodi con effetti collaterali) né sul cluster: gira solo nel run completo, su questa macchina. Le variabili d'ambiente del nodo vengono trasmesse al programma con `env`, poiché `sudo` e i metodi analoghi le azzerano. L'elevazione non si applica ai nodi eseguiti via SSH o in un container, non è compatibile con la sandbox attiva anche nel run completo e i nodi elevati non sono esportabili in CWL e Galaxy; gli export per la shell (bash, make, Snakemake, DAGMan, Nextflow) usano il metodo di Linux e BSD, l'export Python quello del sistema su cui viene eseguito. Nella richiesta di autorizzazione di una pipeline aperta da file, i nodi con privilegi elevati sono segnalati con ⚠; `pipenode check` verifica che il programma del metodo sia installato.
+
+`pkexec`, `run0` e `osascript` chiedono l'autenticazione a ogni esecuzione: con questi metodi gli elementi di un *Per ogni* e le parti di un input diviso tra più core vengono eseguiti uno alla volta, e per molti elementi conviene `sudo -n` con una regola `NOPASSWD` limitata al programma. Con `pkexec` e `doas` il programma sostituisce il processo che lo avvia e gira come root: **Stop** e il timeout non riescono a interromperlo; `sudo`, `run0` e `gsudo` inoltrano invece l'interruzione.
+
 ## Editor nel browser
 
 `pipenode serve file.pipe.yaml` avvia l'editor nel browser, in ascolto esclusivamente su 127.0.0.1 e protetto da un token casuale. L'editor è utilizzabile su un server remoto tramite un tunnel SSH (`ssh -L 8080:127.0.0.1:8080 server`, quindi `pipenode serve --port 8080` sul server). L'editor nel browser comprende modifica, anteprima live, run completo, controllo, export bash ed export Galaxy; storico, sweep, pianificazione e impostazioni della cache sono disponibili nell'interfaccia nativa e da riga di comando.
@@ -662,7 +676,7 @@ edges:
 
 ### Versioni del formato
 
-Il campo `pipenode:` indica la versione del formato. PipeNode Studio salva ciascun file con la versione più bassa in grado di descriverne il contenuto: una pipeline che non utilizza le funzioni del formato 2 (parametri tipizzati, moduli e versioni, ambienti conda, limite di memoria, cluster) rimane al formato 1 ed è leggibile anche dalle versioni 2026.12.4 e precedenti; una pipeline che le utilizza dichiara il formato 2. Il formato 3 è richiesto dai nodi Ripeti e dai tentativi in caso di errore (versioni successive alla 2026.12.6), il formato 4 dai *Per ogni* su samplesheet o gruppi, dagli elementi per job e dal motore Nextflow (versioni successive alla 2026.12.8). Una versione precedente del programma rifiuta un formato più recente con un messaggio, anziché ignorarne i campi. I file in un formato precedente vengono aggiornati automaticamente all'apertura. I file scritti da DataPipe con il campo `datapipe:` vengono letti senza modifiche.
+Il campo `pipenode:` indica la versione del formato. PipeNode Studio salva ciascun file con la versione più bassa in grado di descriverne il contenuto: una pipeline che non utilizza le funzioni del formato 2 (parametri tipizzati, moduli e versioni, ambienti conda, limite di memoria, cluster) rimane al formato 1 ed è leggibile anche dalle versioni 2026.12.4 e precedenti; una pipeline che le utilizza dichiara il formato 2. Il formato 3 è richiesto dai nodi Ripeti e dai tentativi in caso di errore (versioni successive alla 2026.12.6), il formato 4 dai *Per ogni* su samplesheet o gruppi, dagli elementi per job e dal motore Nextflow (versioni successive alla 2026.12.8), il formato 5 dai privilegi elevati (versioni successive alla 2026.12.9). Una versione precedente del programma rifiuta un formato più recente con un messaggio, anziché ignorarne i campi. I file in un formato precedente vengono aggiornati automaticamente all'apertura. I file scritti da DataPipe con il campo `datapipe:` vengono letti senza modifiche.
 
 `pipenode check` (e **Verifica** nell'interfaccia) segnala i campi non riconosciuti da PipeNode Studio, con il relativo numero di riga: si tratta di norma di errori di battitura (`condaa`, `tipe`), che altrimenti verrebbero ignorati e persi al primo salvataggio.
 
@@ -712,6 +726,7 @@ vars:
 | `retries`, `retry_codes`, `retry_factor` | tentativi aggiuntivi, codici di uscita che fanno ripetere, fattore di crescita di memoria e timeout (Comando, Script, Per ogni, Ripeti) |
 | `frozen`, `frozen_file` | output congelato e file che lo contiene |
 | `local` | con un cluster configurato, il nodo viene comunque eseguito sulla macchina locale |
+| `elevate` | privilegi elevati: `linux`, `macos`, `windows` (ciascuno con `method` e `flags`) e `user` (Comando, Script, Per ogni, Ripeti) |
 | `conda` | file `environment.yml` dell'ambiente del nodo (Comando, Script, Per ogni); il lockfile si trova nella stessa cartella |
 
 ### Campi per tipo

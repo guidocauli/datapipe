@@ -526,7 +526,54 @@ class Runner:
         argv += [self.subst(a, extra) for a in n.get("args") or []]
         if conda:
             argv = self.conda_run(n, argv)
+        if n.get("elevate"):
+            argv = self.elevate(n, argv, extra, tmp)
         return argv, self.env(n, extra)
+
+    # ------------------------------------------------------------- privilegi elevati
+    def elevate(self, n, argv, extra, tmp):
+        """Riga di comando con privilegi elevati, con il metodo del sistema:
+        Linux e BSD pkexec, sudo, doas, run0; macOS osascript, sudo;
+        Windows gsudo, sudo."""
+        e = n["elevate"]
+        system = "windows" if WINDOWS else ("macos" if sys.platform == "darwin" else "linux")
+        m = e.get(system) or {}
+        method = m.get("method") or ""
+        flags = list(m.get("flags") or [])
+        user = e.get("user") or ""
+        if not method:
+            raise NodeFailed(msg("elevate_no_method", system), 1)
+        if WINDOWS:
+            if method == "gsudo":
+                return ["gsudo"] + (["-u", user] if user else []) + flags + argv
+            if method == "sudo":
+                return ["sudo"] + flags + argv
+            raise NodeFailed(msg("elevate_method", method, system), 1)
+        # sudo e simili non trasmettono l'ambiente: passa con env
+        cpus = str(max(n.get("cpus") or 1, 1))
+        env = ["PNS_CPUS=" + cpus, "DATAPIPE_CPUS=" + cpus]
+        env += [k + "=" + self.subst(n["env"][k], extra) for k in sorted(n.get("env") or {})]
+        cmd = ["/usr/bin/env"] + env + argv
+        if method == "sudo" or (method == "doas" and system == "linux"):
+            return [method] + (["-u", user] if user else []) + flags + ["--"] + cmd
+        if method == "run0" and system == "linux":
+            return ["run0"] + (["--user=" + user] if user else []) + ["--chdir=" + self.dir] + flags + cmd
+        if method == "pkexec" and system == "linux":
+            return (["pkexec"] + (["--user", user] if user else []) + flags +
+                    ["/bin/sh", "-c", 'cd -- "$1" && shift && exec "$@"', "pns-elevate", self.dir] + cmd)
+        if method == "osascript" and system == "macos":
+            d = tempfile.mkdtemp(prefix="elevate", dir=tmp)
+            f = {k: os.path.join(d, k) for k in ("in", "out", "err", "code")}
+            words = (["/usr/bin/sudo", "-u", shlex.quote(user), "--"] if user else []) + [shlex.quote(a) for a in cmd]
+            inner = "cd %s && %s < %s > %s 2> %s; echo $? > %s" % (
+                shlex.quote(self.dir), " ".join(words), shlex.quote(f["in"]), shlex.quote(f["out"]),
+                shlex.quote(f["err"]), shlex.quote(f["code"]))
+            script = ('do shell script "%s" with prompt "PipeNode Studio" with administrator privileges'
+                      % inner.replace("\\", "\\\\").replace('"', '\\"'))
+            wrap = ('cat > "$1" && /usr/bin/osascript -e "$5" > /dev/null || exit 126\n'
+                    'cat "$2"; cat "$3" >&2; exit "$(cat "$4")"')
+            return ["/bin/sh", "-c", wrap, "pns-elevate", f["in"], f["out"], f["err"], f["code"], script]
+        raise NodeFailed(msg("elevate_method", method, system), 1)
 
     def remote_env(self, n, extra):
         cpus = str(max(n.get("cpus") or 1, 1))

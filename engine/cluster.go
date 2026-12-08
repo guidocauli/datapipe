@@ -60,7 +60,7 @@ func (r *Runner) cluster() string {
 
 // onCluster dice se il nodo gira come job del cluster.
 func (r *Runner) onCluster(n *Node) bool {
-	if r.opt.Mode != ModeFull || n.Local || n.Host != "" || r.cluster() == "" {
+	if r.opt.Mode != ModeFull || n.Local || n.Host != "" || n.Elevate != nil || r.cluster() == "" {
 		return false
 	}
 	switch n.Type {

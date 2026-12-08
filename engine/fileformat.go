@@ -25,6 +25,8 @@
 //	4  Per ogni su samplesheet e gruppi (split: samplesheet | groups, con la
 //	   chiave key, key_fields, key_sep, key_regex), lotti (batch), motore
 //	   del run completo (executor, nextflow_args). Solo campi o valori nuovi.
+//	5  privilegi elevati (elevate: linux, macos, windows, user). Solo campi
+//	   nuovi: una versione precedente eseguirebbe il nodo senza privilegi.
 package engine
 
 import (
@@ -40,7 +42,7 @@ import (
 )
 
 // FormatVersion è la versione più recente del formato che PipeNode Studio legge e scrive.
-const FormatVersion = 4
+const FormatVersion = 5
 
 // migration porta l'albero YAML di un file dalla versione from a from+1.
 type migration struct {
@@ -54,6 +56,7 @@ var migrations = []migration{
 	{from: 1, desc: "parametri tipizzati, moduli, conda, cluster: solo campi nuovi", run: func(*yaml.Node) error { return nil }},
 	{from: 2, desc: "nodo Ripeti e tentativi: solo campi nuovi", run: func(*yaml.Node) error { return nil }},
 	{from: 3, desc: "samplesheet, gruppi, lotti, motore Nextflow: solo campi e valori nuovi", run: func(*yaml.Node) error { return nil }},
+	{from: 4, desc: "privilegi elevati: solo campi nuovi", run: func(*yaml.Node) error { return nil }},
 }
 
 // mapGet restituisce il valore di una chiave di un nodo mappa YAML.
@@ -128,6 +131,11 @@ func migrate(root *yaml.Node) (int, error) {
 // RequiredFormat è la versione del formato più bassa che descrive la
 // pipeline: quella con cui si salva.
 func RequiredFormat(p *Pipeline) int {
+	for _, n := range p.Nodes {
+		if n.Elevate != nil {
+			return 5
+		}
+	}
 	if s := p.Settings; s != nil && (s.Executor != "" || len(s.NextflowArgs) > 0) {
 		return 4
 	}

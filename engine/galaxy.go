@@ -231,6 +231,9 @@ func ExportGalaxy(p *Pipeline, opt GalaxyOptions) (*GalaxyExport, error) {
 	if _, err := p.Validate(); err != nil {
 		return nil, err
 	}
+	if err := noElevated(p); err != nil {
+		return nil, err
+	}
 	if opt.Tools == nil {
 		opt.Tools = DefaultGalaxyTools()
 	}

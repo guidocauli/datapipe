@@ -975,6 +975,18 @@ func (r *Runner) runProcMax(ctx context.Context, n *Node, argv []string, stdin *
 // buildArgv prepara la riga di comando di un nodo Comando o Script
 // (o del corpo di un Per ogni), locale, remota via SSH o in container.
 func (r *Runner) buildArgv(n *Node, script bool, tmp string, extra map[string]string) ([]string, error) {
+	argv, err := r.plainArgv(n, script, tmp, extra)
+	if err != nil || n.Elevate == nil {
+		return argv, err
+	}
+	if n.Host != "" || n.Container != "" {
+		return nil, errors.New(i18n.T("eng.elevate.remote"))
+	}
+	return r.elevate(n, argv, tmp, extra)
+}
+
+// plainArgv è la riga di comando senza elevazione.
+func (r *Runner) plainArgv(n *Node, script bool, tmp string, extra map[string]string) ([]string, error) {
 	switch {
 	case n.Host != "" && n.Conda != "":
 		return nil, errors.New(i18n.T("eng.conda.with_ssh"))

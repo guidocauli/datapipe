@@ -789,6 +789,35 @@ function retryFields(n) {
       el('div', {}, el('label', { text: t('gui.retry.factor'), title: t('gui.retry.factor_help') }), numInput(n, 'retry_factor', { min: 0, max: 100, step: 0.5, placeholder: '1', rerun: false })))];
 }
 
+// Privilegi elevati: metodo e opzioni per ciascun sistema operativo.
+const ELEVATE_METHODS = { linux: ['pkexec', 'sudo', 'doas', 'run0'], macos: ['osascript', 'sudo'], windows: ['gsudo', 'sudo'] };
+function elevateFields(n) {
+  const on = el('input', { type: 'checkbox', onchange: (ev) => {
+    if (ev.target.checked) n.elevate = { linux: { method: 'pkexec' }, macos: { method: 'osascript' }, windows: { method: 'gsudo' } };
+    else delete n.elevate;
+    onEdit(n, false);
+    renderInspector();
+  } });
+  on.checked = !!n.elevate;
+  const out = [el('h4', { text: t('gui.elevate.section') }),
+    el('label', { title: t('gui.elevate.enable_help') }, on, el('span', {}, t('gui.elevate.enable')))];
+  if (!n.elevate) return out;
+  for (const sys of ['linux', 'macos', 'windows']) {
+    const m = n.elevate[sys] || (n.elevate[sys] = {});
+    const opts = [['', t('gui.elevate.none')]].concat(ELEVATE_METHODS[sys].map((x) => [x, x]));
+    const flags = el('input', {
+      type: 'text', value: (m.flags || []).join(' '), spellcheck: 'false', style: 'font-family: var(--mono)',
+      oninput: (ev) => { const f = ev.target.value.split(/\s+/).filter(Boolean); if (f.length) m.flags = f; else delete m.flags; onEdit(n, false); },
+    });
+    out.push(el('div', { class: 'f inline' },
+      el('div', {}, el('label', { text: t('eng.elevate.os.' + sys), title: t('gui.elevate.methods_help') }),
+        selectInput(m, 'method', opts, { onChange: () => { if (!m.method) delete m.method; onEdit(n, false); } })),
+      el('div', {}, el('label', { text: t('gui.elevate.flags'), title: t('gui.elevate.flags_help') }), flags)));
+  }
+  out.push(field(t('gui.elevate.user'), textInput(n.elevate, 'user', { placeholder: 'root', rerun: false, onChange: () => { if (!n.elevate.user) delete n.elevate.user; onEdit(n, false); } }), t('gui.elevate.user_help')));
+  return out;
+}
+
 function boolBox(n, key, label, help) {
   const cb = el('input', { type: 'checkbox', onchange: (ev) => { n[key] = ev.target.checked || undefined; onEdit(n); } });
   cb.checked = !!n[key];
@@ -957,6 +986,7 @@ function renderInspector() {
       break;
   }
   if (['command', 'script', 'foreach', 'repeat'].includes(n.type)) box.append(...retryFields(n));
+  if (['command', 'script'].includes(n.type) || (['foreach', 'repeat'].includes(n.type) && n.body !== 'pipeline')) box.append(...elevateFields(n));
   const conn = connectSelect(n);
   if (conn) box.append(conn);
   if (n.type !== 'output') {

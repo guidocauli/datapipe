@@ -547,6 +547,20 @@ Check **secret** on a variable: its value is saved in the system keyring (Secret
 
 On Linux with bubblewrap installed, the **Sandbox** setting runs the preview commands with a read-only filesystem, a private `/tmp` and no network; optionally also in the full run.
 
+### Elevated privileges
+
+Command, Script, *For each* and Repeat nodes (with a command or a script as body) can run their program with elevated privileges: in the inspector, section **Elevated privileges**, the option **Run with elevated privileges** proposes a method for each operating system, which can be changed together with the options of the method (separated by spaces) and the target user (empty for root or the administrator). The system running PipeNode Studio is marked as *this system*.
+
+| System | Methods | Notes |
+| --- | --- | --- |
+| Linux and BSD | `pkexec`, `sudo`, `doas`, `run0` | `pkexec` and `run0` show the graphical polkit prompt (a polkit agent is needed, as found in desktops); `sudo` and `doas` ask for the password in the terminal or use credentials that are still valid, and with the option `-n` never ask (suitable for `NOPASSWD` rules and scheduled runs) |
+| macOS | `osascript`, `sudo` | `osascript` shows the administrator authentication window; input, output and exit code of the program pass through temporary files |
+| Windows | `gsudo`, `sudo` | `gsudo` (to be installed, for example with `winget install gerardog.gsudo`) shows the UAC prompt and connects input and output; the Windows 11 `sudo` needs the *inline* mode and cannot run as another user |
+
+A node with elevated privileges does not run in the live preview (like nodes with side effects) nor on the cluster: it runs only in the full run, on this machine. The environment variables of the node reach the program through `env`, since `sudo` and similar methods reset them. Elevation does not apply to nodes run over SSH or in a container, is not compatible with the sandbox also active in the full run, and elevated nodes cannot be exported to CWL and Galaxy; the shell exports (bash, make, Snakemake, DAGMan, Nextflow) use the Linux and BSD method, the Python export the one of the system it runs on. When a pipeline is opened from a file, the authorisation request marks the elevated nodes with ⚠; `pipenode check` verifies that the program of the method is installed.
+
+`pkexec`, `run0` and `osascript` ask for authentication at every execution: with these methods the items of a *For each* and the parts of an input split across cores run one at a time, and for many items `sudo -n` with a `NOPASSWD` rule limited to the program is preferable. With `pkexec` and `doas` the program replaces the process that starts it and runs as root: **Stop** and the timeout cannot interrupt it; `sudo`, `run0` and `gsudo` forward the interruption instead.
+
 ## Browser editor
 
 `pipenode serve file.pipe.yaml` opens the editor in the browser, listening only on 127.0.0.1 with a random token. It can be used on a remote server through an SSH tunnel (`ssh -L 8080:127.0.0.1:8080 server`, then `pipenode serve --port 8080` on the server). The browser editor covers editing, live preview, full run, check, bash export and Galaxy export; history, sweep, scheduling and cache settings are in the native interface and on the command line.
@@ -665,7 +679,7 @@ edges:
 
 ### Format versions
 
-`pipenode:` is the format version. PipeNode Studio saves every file with the lowest version that describes its content: a pipeline that does not use the features of format 2 (typed parameters, modules and versions, conda environments, memory limit, cluster) stays at format 1 and also opens with PipeNode Studio 2026.12.4 and earlier; one that uses them declares format 2. Format 3 is required by Repeat nodes and by retries after an error (versions after 2026.12.6), format 4 by *For each* over samplesheets or groups, by items per job and by the Nextflow engine (versions after 2026.12.8). An older version of the program refuses a newer format with a message instead of ignoring its fields. Files of an earlier format are upgraded automatically when opened.
+`pipenode:` is the format version. PipeNode Studio saves every file with the lowest version that describes its content: a pipeline that does not use the features of format 2 (typed parameters, modules and versions, conda environments, memory limit, cluster) stays at format 1 and also opens with PipeNode Studio 2026.12.4 and earlier; one that uses them declares format 2. Format 3 is required by Repeat nodes and by retries after an error (versions after 2026.12.6), format 4 by *For each* over samplesheets or groups, by items per job and by the Nextflow engine (versions after 2026.12.8), format 5 by elevated privileges (versions after 2026.12.9). An older version of the program refuses a newer format with a message instead of ignoring its fields. Files of an earlier format are upgraded automatically when opened.
 
 `pipenode check` (and **Check** in the interface) reports the fields PipeNode Studio does not know, with their line number: usually typos (`condaa`, `tipe`), which would otherwise be ignored and lost at the first save.
 
@@ -715,6 +729,7 @@ vars:
 | `retries`, `retry_codes`, `retry_factor` | additional attempts, exit codes that trigger a retry, growth factor of memory and timeout (Command, Script, For each, Repeat) |
 | `frozen`, `frozen_file` | frozen output and the file that holds it |
 | `local` | with a cluster configured, the node still runs on this machine |
+| `elevate` | elevated privileges: `linux`, `macos`, `windows` (each with `method` and `flags`) and `user` (Command, Script, For each, Repeat) |
 | `conda` | `environment.yml` file of the node's environment (Command, Script, For each); the lockfile sits next to it |
 
 ### Fields by type
