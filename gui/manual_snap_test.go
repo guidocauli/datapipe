@@ -129,6 +129,32 @@ func TestManualScreenshots(t *testing.T) {
 		a.selectNode("dec")
 		shot("repeat")
 
+		// Esegui come: utente specifico di un nodo
+		for _, n := range a.p.Nodes {
+			if n.Type == engine.TypeCommand {
+				n.RunAs = &engine.RunAs{User: "root", Linux: engine.ElevateOS{Method: "sudo", Flags: []string{"-n"}}}
+				a.selectNode(n.ID)
+				a.inspector.ScrollToBottom()
+				a.inspector.ScrollToOffset(fyne.NewPos(0, a.inspector.Offset.Y-200))
+				shot("runas")
+				n.RunAs = nil
+				break
+			}
+		}
+
+		// tutorial: il pannello del passo dentro il wizard del nodo Input
+		a.dirty = false
+		a.startTutorial()
+		a.tutorialGo(1)
+		a.paletteAdd(engine.TypeInput)
+		a.checkModals()
+		a.wiz.node.Source = engine.SourceText
+		a.wiz.next()
+		a.tutorialCheck()
+		shot("tutorial")
+		a.closeModals()
+		a.stopTutorial()
+
 		// Apri esempio…, con un esempio bioinformatico selezionato
 		t.Setenv("PNS_EXAMPLES", "/home/user/PipeNodeStudio/examples") // la finestra non scrive nulla
 		a.examplesDialog()

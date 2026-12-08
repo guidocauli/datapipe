@@ -1,6 +1,11 @@
 {
  "it": [
   {
+   "after": "## Primi passi",
+   "image": "tutorial",
+   "caption": "Il tutorial interattivo dentro il wizard del nodo Input: il testo da inserire è già scritto e il pannello indica il passo successivo."
+  },
+  {
    "after": "## La finestra",
    "image": "main",
    "caption": "La finestra principale con l'esempio *Rapporto traffico web*: palette, canvas, ispettore della Condizione e anteprima."
@@ -69,9 +74,19 @@
    "after": "### Nodo Ripeti",
    "image": "repeat",
    "caption": "Un nodo Ripeti che decodifica le richieste fino alla convergenza (esempio *Decodifica ripetuta degli URL*): condizione «dati invariati» e anteprima dopo l'ultimo giro."
+  },
+  {
+   "after": "### Esegui come: utente e privilegi elevati",
+   "image": "runas",
+   "caption": "Un nodo Comando eseguito come root con `sudo -n`: utente, metodo e opzioni per ciascun sistema operativo."
   }
  ],
  "en": [
+  {
+   "after": "## First steps",
+   "image": "tutorial",
+   "caption": "The interactive tutorial inside the Input node wizard: the text to enter is already written and the panel shows the next step."
+  },
   {
    "after": "## The window",
    "image": "main",
@@ -141,6 +156,11 @@
    "after": "### Repeat node",
    "image": "repeat",
    "caption": "A Repeat node that decodes the requests until convergence (example *Repeated URL decoding*): \"data unchanged\" condition and preview after the last iteration."
+  },
+  {
+   "after": "### Run as: user and elevated privileges",
+   "image": "runas",
+   "caption": "A Command node run as root with `sudo -n`: user, method and options for each operating system."
   }
  ]
 }
