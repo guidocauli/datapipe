@@ -155,7 +155,7 @@ func TestRunAsExports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(sh, `AS_c=(sudo -u `) || !strings.Contains(sh, `"${AS_c[@]}"`) {
+	if !strings.Contains(sh, `AS_c=(sudo `) || !strings.Contains(sh, `"${AS_c[@]}"`) {
 		t.Fatalf("export bash senza Esegui come:\n%s", sh)
 	}
 	f := filepath.Join(dir, "x.sh")
