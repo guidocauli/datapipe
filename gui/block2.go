@@ -167,13 +167,16 @@ func (a *App) importDialog() {
 		i18n.T("gui.import.help2"))
 	d := dialog.NewCustomConfirm(i18n.T("gui.import.title"), i18n.T("gui.toolbar.import"), i18n.T("common.cancel"),
 		container.NewVBox(e, link, info), func(ok bool) {
+			defer a.dlgClosed("import")
 			if ok {
 				a.importLine(e.Text, link.Checked && prev != nil, prev)
 			}
 		}, a.win)
+	a.tutEntry("import.line", e)
 	d.Resize(fyne.NewSize(760, 320))
 	d.Show()
 	a.win.Canvas().Focus(e)
+	a.dlgOpened("import")
 }
 
 func (a *App) importLine(line string, linkPrev bool, prev *engine.Node) {

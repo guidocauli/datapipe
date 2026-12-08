@@ -212,9 +212,12 @@ func (a *App) varValueChanged(v *engine.Var, slider *widget.Slider) func(string)
 func (a *App) addVar() {
 	e := widget.NewEntry()
 	e.SetPlaceHolder(i18n.T("gui.vars.name_ph"))
+	a.tutEntry("var.name", e)
+	defer a.dlgOpened("var")
 	dialog.ShowForm(i18n.T("gui.vars.new"), i18n.T("common.add"), i18n.T("common.cancel"), []*widget.FormItem{
 		widget.NewFormItem(i18n.T("common.name"), e),
 	}, func(ok bool) {
+		defer a.dlgClosed("var")
 		if !ok {
 			return
 		}

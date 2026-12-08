@@ -106,6 +106,12 @@ type App struct {
 	graphArea *fyne.Container              // canvas con il pannello del tutorial
 	frames    map[string]*canvas.Rectangle // cornici del tutorial
 	menu      *menuState                   // barra dei menu
+
+	modals  map[*widget.PopUp]*modalState // finestre modali aperte (trascinamento, tutorial)
+	openDlg map[string]bool               // finestre seguite dal tutorial (wizard, variabile, import, salva)
+	wiz     *wizardCtl                    // wizard del nodo aperto
+
+	leftScroll *container.Scroll // palette, modelli e variabili
 }
 
 // Run avvia l'interfaccia nativa; initial è un file .pipe.yaml opzionale.
@@ -116,6 +122,7 @@ func Run(version, initial string) error {
 	a.win.SetCloseIntercept(a.requestClose)
 	a.startAutosave()
 	a.startProgress()
+	a.watchModals()
 	if a.offerRecovery() {
 		// la scelta dell'utente decide cosa aprire
 	} else if initial != "" {
@@ -151,6 +158,8 @@ func newApp(fa fyne.App, version string) *App {
 	a.applyAccessibility() // dimensione e contrasto, prima di costruire l'interfaccia
 	a.openDiskCache()
 	a.win = a.app.NewWindow("PipeNode Studio")
+	windowClassHints()             // Linux/X11: classe della finestra fissa per tutte le finestre
+	setDockIcon(AppIcon.Content()) // macOS: icona nel Dock anche senza app bundle
 	a.win.Resize(fyne.NewSize(1480, 900))
 	a.build()
 	a.load(newPipeline(a.cwd), "")
@@ -232,7 +241,7 @@ func (a *App) build() {
 			widget.NewSeparator(),
 			a.live, a.frame(zRun, runBtn), a.resumeBtn, a.stopBtn, profBtn,
 			widget.NewSeparator(),
-			iconButton(iconTerminal, "gui.toolbar.import", "gui.tip.import", a.importDialog),
+			a.frame(zImport, iconButton(iconTerminal, "gui.toolbar.import", "gui.tip.import", a.importDialog)),
 			iconButton(iconCheck, "gui.toolbar.check", "gui.tip.check", a.check),
 			iconButton(iconExport, "gui.toolbar.export", "gui.tip.export", a.exportDialog),
 			iconButton(iconSchedule, "gui.toolbar.schedule", "gui.tip.schedule", a.scheduleDialog),
@@ -247,6 +256,7 @@ func (a *App) build() {
 	for _, t := range paletteTypes() {
 		t := t
 		b := tipButton(t.name, t.desc+" — "+i18n.T("gui.tip.palette"), func() { a.paletteAdd(t.typ) })
+		b.SetIcon(typeIconRes(t.typ))
 		b.Alignment = widget.ButtonAlignLeading
 		palette.Add(b)
 	}
@@ -269,6 +279,7 @@ func (a *App) build() {
 		credits(a.Version),
 	)
 	left := container.NewVScroll(a.leftBox)
+	a.leftScroll = left
 	a.renderTemplates("")
 
 	// Canvas con zoom.
@@ -908,6 +919,7 @@ func (a *App) save(as bool) {
 		return
 	}
 	d := dialog.NewFileSave(func(w fyne.URIWriteCloser, err error) {
+		defer a.dlgClosed("save")
 		if err != nil || w == nil {
 			return
 		}
@@ -920,11 +932,15 @@ func (a *App) save(as bool) {
 		a.saveTo(path)
 	}, a.win)
 	name := "pipeline.pipe.yaml"
-	if a.path != "" {
+	switch {
+	case a.path != "":
 		name = filepath.Base(a.path)
-	} else if a.p.Name != "" {
+	case a.tutorialActive():
+		name = tutFile // nome già pronto
+	case a.p.Name != "":
 		name = slug(a.p.Name) + ".pipe.yaml"
 	}
+	defer a.dlgOpened("save")
 	d.SetFileName(name)
 	setDialogDir(d, a.dialogDir())
 	d.Resize(fyne.NewSize(820, 560))

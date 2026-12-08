@@ -49,7 +49,7 @@ Building PipeNode Studio from source needs Go, gcc and the development libraries
 
 ## First steps
 
-The recommended starting point is the **interactive tutorial**: PipeNode Studio offers it on the first start, and it opens later from the manual (**Interactive tutorial** button), with Shift+F1 or, in the browser editor, with the mortarboard button. In a new pipeline it guides the user through building, testing, running and saving a small pipeline; each step is completed automatically once the requested operation has been performed, and the relevant area of the interface is highlighted by an amber frame.
+The recommended starting point is the **interactive tutorial**: PipeNode Studio offers it on the first start, and it opens later from the manual (**Interactive tutorial** button), with Shift+F1 or, in the browser editor, with the mortarboard button. In a new pipeline it guides the user through building, testing, parameterising, running and saving a pipeline that filters and counts log lines. Each step asks for a single operation and is completed automatically once it has been performed; the relevant area of the interface is highlighted by an amber frame. The tutorial panel also appears at the top of the windows opened along the way (node wizards, new variable, import, save), and the texts to enter (log lines, program and arguments, variable name, line to import, file name) are already written in the fields; the **Insert** button performs the changes described in the step. **Previous step** closes the open windows and undoes the operations of the step it returns to, restoring the pipeline as it was at the start of that step.
 
 1. Open an example: **File → Open example…** (Ctrl+Shift+E) and choose *Failed login attempts*. PipeNode Studio copies it to the user's examples folder (`~/PipeNodeStudio/examples`) and opens it from there, already authorised, so that it can be run, modified and saved.
 2. A pipeline opened with **File → Open…** instead first shows the programs that it launches and asks whether to trust it: **Authorise and run** runs it.
@@ -77,10 +77,11 @@ Unsaved changes are copied automatically every 20 seconds (every 5 seconds in th
 
   Items that cannot be used at the moment (Undo without changes, Copy without selected nodes, Stop without a running run) are disabled.
 - **Toolbar**: icons for New, Open, Save, Save as, undo/redo, **Live**, **Full run** (▶), **Stop**, Import, Check, Export, Schedule, History and this manual (?). Hover over an icon to see the name of the command and what it does.
-- **Left panel**: the node palette, the node **templates** (ready-made commands, searchable) and the pipeline **variables**.
+- **Left panel**: the node palette (each type has its own icon and colour, also used in the canvas and the inspector), the node **templates** (ready-made commands, searchable) and the pipeline **variables**.
 - **Canvas**: the nodes and their connections. Drag the background to move the view, use the mouse wheel to zoom and the icons at the bottom right to zoom and fit the view.
 - **Inspector** (right): the settings of the selected node; with no node selected, the settings of the pipeline. The **i** icons next to the fields show a description when the pointer is placed over them.
 - **Preview** (bottom): the output of the selected node, with the tabs Output, Text, Errors, Compare and Details.
+- **Dialogs** and wizards: they can be moved by dragging their background, title or labels; part of them always stays inside the main window.
 
 The status line at the top right reports the result of the last run; the core meter shows how many processor cores are in use.
 

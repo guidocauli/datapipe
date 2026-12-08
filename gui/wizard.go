@@ -35,7 +35,7 @@ func (a *App) wizardsEnabled() bool { return a.app.Preferences().BoolWithFallbac
 
 // paletteAdd aggiunge un nodo dalla palette, con il wizard se attivo.
 func (a *App) paletteAdd(typ string) {
-	if a.wizardsEnabled() {
+	if a.wizardsEnabled() || a.tutorialActive() {
 		a.nodeWizard(typ)
 		return
 	}
@@ -77,6 +77,7 @@ type wizardCtl struct {
 	step       func() int
 	node       *engine.Node
 	warn       *widget.Label
+	rebuild    func() // ricostruisce la pagina dopo una modifica del nodo
 }
 
 // nodeWizard apre il wizard del tipo di nodo.
@@ -128,6 +129,7 @@ func (a *App) runWizard(n *engine.Node, steps []wizStep) *wizardCtl {
 	show = func() {
 		st := steps[cur]
 		header.SetText(i18n.T("gui.wizard.step", cur+1, len(steps), st.title))
+		defer a.tutorialCheck() // il tutorial segue le pagine del wizard
 		body.RemoveAll()
 		for _, o := range st.build(rebuild) {
 			body.Add(o)
@@ -182,10 +184,19 @@ func (a *App) runWizard(n *engine.Node, steps []wizStep) *wizardCtl {
 	content := container.NewBorder(container.NewVBox(header, widget.NewSeparator()), container.NewVBox(warn, widget.NewSeparator(), buttons), nil, nil,
 		container.NewVScroll(body))
 	d = dialog.NewCustomWithoutButtons(i18n.T("gui.wizard.title", typeName(n.Type)), content, a.win)
+	ctl := &wizardCtl{next: next.OnTapped, back: back.OnTapped, step: func() int { return cur }, node: n, warn: warn, rebuild: rebuild}
+	d.SetOnClosed(func() {
+		if a.wiz == ctl {
+			a.wiz = nil
+		}
+		a.tutorialCheck()
+	})
 	show()
 	d.Resize(fyne.NewSize(720, 560))
 	d.Show()
-	return &wizardCtl{next: next.OnTapped, back: back.OnTapped, step: func() int { return cur }, node: n, warn: warn}
+	a.wiz = ctl
+	a.tutorialCheck()
+	return ctl
 }
 
 // ------------------------------------------------------------------ passi

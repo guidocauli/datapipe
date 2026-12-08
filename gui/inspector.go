@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -238,7 +239,10 @@ func (a *App) pipelineInspector(box *fyne.Container) {
 }
 
 func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
-	head := container.NewHBox(styledText(typeIcon(n.Type), 14, typeColors[n.Type], fyne.TextStyle{Bold: true, Monospace: true}),
+	ic := canvas.NewImageFromResource(typeIconRes(n.Type))
+	ic.FillMode = canvas.ImageFillContain
+	ic.SetMinSize(fyne.NewSize(20, 20))
+	head := container.NewHBox(ic,
 		styledText(typeName(n.Type), 15, colText, fyne.TextStyle{Bold: true}))
 	box.Add(head)
 	box.Add(styledText(i18n.T("gui.inspector.id")+n.ID, 11, colMuted, fyne.TextStyle{}))

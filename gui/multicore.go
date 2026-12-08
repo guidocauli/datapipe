@@ -103,7 +103,12 @@ func (a *App) startCoreMeter(lbl *widget.Label) {
 			}
 			if txt != last {
 				last = txt
-				fyne.Do(func() { lbl.SetText(txt) })
+				fyne.Do(func() {
+					lbl.SetText(txt)
+					if a.toolbar != nil {
+						a.toolbar.Refresh() // la larghezza cambia: si ridispone la barra
+					}
+				})
 			}
 		}
 	}()

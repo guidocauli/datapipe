@@ -38,19 +38,6 @@ var (
 	iconTutorial  = svgIcon("school", "M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z")
 	iconWeb       = svgIcon("public", "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z")
 	iconCode      = svgIcon("code", "M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z")
-
-	nodeIcons = map[string]fyne.Resource{
-		"input":       svgIcon("input", "M21 3.01H3c-1.1 0-2 .9-2 2V9h2V4.99h18v14.03H3V15H1v4.01c0 1.1.9 1.98 2 1.98h18c1.1 0 2-.88 2-1.98v-14c0-1.11-.9-2-2-2zM11 16l4-4-4-4v3H1v2h10v3z"),
-		"command":     iconTerminal,
-		"script":      iconCode,
-		"condition":   svgIcon("call_split", "M14 4l2.29 2.29-2.88 2.88 1.42 1.42 2.88-2.88L20 10V4zm-4 0H4v6l2.29-2.29 4.71 4.7V20h2v-8.41l-5.29-5.3z"),
-		"merge":       svgIcon("merge_type", "M17 20.41L18.41 19 15 15.59 13.59 17 17 20.41zM7.5 8H11v5.59L5.59 19 7 20.41l6-6V8h3.5L12 3.5 7.5 8z"),
-		"logic":       svgIcon("device_hub", "M17 16l-4-4V8.82C14.16 8.4 15 7.3 15 6c0-1.66-1.34-3-3-3S9 4.34 9 6c0 1.3.84 2.4 2 2.82V12l-4 4H3v5h5v-3.05l4-4.2 4 4.2V21h5v-5h-4z"),
-		"output":      svgIcon("save_alt", "M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2z"),
-		"foreach":     svgIcon("repeat", "M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"),
-		"repeat":      svgIcon("loop", "M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"),
-		"subpipeline": svgIcon("account_tree", "M22 11V3h-7v3H9V3H2v8h7V8h2v10h4v3h7v-8h-7v3h-2V8h2v3z"),
-	}
 )
 
 func key(k fyne.KeyName, mod fyne.KeyModifier) fyne.Shortcut {
@@ -137,7 +124,7 @@ func (a *App) buildMenu() {
 	var adds []*fyne.MenuItem
 	for _, t := range paletteTypes() {
 		t := t
-		adds = append(adds, fyne.NewMenuItemWithIcon(t.name, nodeIcons[t.typ], func() { a.paletteAdd(t.typ) }))
+		adds = append(adds, fyne.NewMenuItemWithIcon(t.name, typeIconRes(t.typ), func() { a.paletteAdd(t.typ) }))
 	}
 	addNode := fyne.NewMenuItemWithIcon(i18n.T("gui.menu.add_node"), theme.ContentAddIcon(), nil)
 	addNode.ChildMenu = fyne.NewMenu("", adds...)

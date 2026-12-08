@@ -527,6 +527,47 @@ type graphRenderer struct {
 	g    *GraphView
 	bg   *canvas.Rectangle
 	objs []fyne.CanvasObject
+	// icons riusa le immagini delle icone dei nodi tra un ridisegno e
+	// l'altro: un oggetto nuovo a ogni ridisegno rifarebbe la texture.
+	icons map[string]*canvas.Image
+	seen  map[string]bool
+}
+
+// icon disegna l'icona del tipo di n nel riquadro (x, y) di lato size.
+func (r *graphRenderer) icon(n *engine.Node, x, y, size float32) {
+	g := r.g
+	if size*g.k < 6 {
+		return
+	}
+	if r.icons == nil {
+		r.icons, r.seen = map[string]*canvas.Image{}, map[string]bool{}
+	}
+	res := nodeIcon(n.Type, colBg)
+	img := r.icons[n.ID]
+	if img == nil {
+		img = canvas.NewImageFromResource(res)
+		img.FillMode = canvas.ImageFillContain
+		r.icons[n.ID] = img
+	} else if img.Resource != res {
+		img.Resource = res
+		img.Refresh()
+	}
+	r.seen[n.ID] = true
+	img.Move(g.toScreen(x, y))
+	img.Resize(fyne.NewSize(size*g.k, size*g.k))
+	r.add(img)
+}
+
+// pruneIcons scarta le icone dei nodi non più disegnati.
+func (r *graphRenderer) pruneIcons() {
+	for id := range r.icons {
+		if !r.seen[id] {
+			delete(r.icons, id)
+		}
+	}
+	for id := range r.seen {
+		delete(r.seen, id)
+	}
 }
 
 func (r *graphRenderer) Layout(s fyne.Size) {
@@ -721,6 +762,7 @@ func (r *graphRenderer) rebuild() {
 	a := g.a
 	r.objs = r.objs[:0]
 	r.add(r.bg)
+	defer r.pruneIcons()
 	if a.p == nil {
 		return
 	}
@@ -834,7 +876,7 @@ func (r *graphRenderer) node(n *engine.Node) {
 	// Testata.
 	r.rect(x+1.5, y+1.5, 3, headH-3, tc, color.Transparent, 0, 1)
 	r.rect(x+10, y+6, 18, 18, tc, color.Transparent, 0, 4)
-	r.text(typeIcon(n.Type), x+19-measureHalf(typeIcon(n.Type), 10, fyne.TextStyle{Bold: true, Monospace: true}), y+15, 10, colBg, fyne.TextStyle{Bold: true, Monospace: true}, 18, fyne.TextAlignLeading)
+	r.icon(n, x+11.5, y+7.5, 15)
 	stText := ""
 	stCol := color.Color(colMuted)
 	if hasRes {

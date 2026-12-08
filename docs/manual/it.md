@@ -49,7 +49,7 @@ La compilazione di PipeNode Studio dai sorgenti richiede Go, gcc e le librerie d
 
 ## Primi passi
 
-Il **tutorial interattivo** costituisce il punto di partenza consigliato: PipeNode Studio lo propone al primo avvio, ed è poi disponibile dal manuale (pulsante **Tutorial interattivo**), con Maiusc+F1 oppure, nell'editor nel browser, con il pulsante dedicato. Il tutorial guida, in una pipeline nuova, la costruzione, la verifica, l'esecuzione e il salvataggio di una pipeline elementare; ciascun passo si completa automaticamente quando l'operazione richiesta viene eseguita, e l'area dell'interfaccia interessata è evidenziata da una cornice ambra.
+Il **tutorial interattivo** costituisce il punto di partenza consigliato: PipeNode Studio lo propone al primo avvio, ed è poi disponibile dal manuale (pulsante **Tutorial interattivo**), con Maiusc+F1 oppure, nell'editor nel browser, con il pulsante dedicato. Il tutorial guida, in una pipeline nuova, la costruzione, la verifica, la parametrizzazione, l'esecuzione e il salvataggio di una pipeline che filtra e conta righe di log. Ciascun passo indica una sola operazione e si completa automaticamente quando questa viene eseguita; l'area dell'interfaccia interessata è evidenziata da una cornice ambra. Il pannello del tutorial compare anche in cima alle finestre che si aprono durante il percorso (wizard dei nodi, nuova variabile, importazione, salvataggio), e i testi da inserire (righe di log, programma e argomenti, nome della variabile, riga da importare, nome del file) sono già scritti nei campi; il pulsante **Inserisci** esegue le modifiche descritte nel passo. **Passo precedente** chiude le finestre aperte e annulla le operazioni del passo di arrivo, riportando la pipeline allo stato in cui si trovava all'inizio di quel passo.
 
 1. Aprire un esempio: selezionare **File → Apri esempio…** (Ctrl+Maiusc+E) e scegliere *Tentativi di accesso falliti*. L'esempio viene copiato nella cartella degli esempi dell'utente (`~/PipeNodeStudio/examples`) e aperto da tale posizione, già autorizzato: è possibile eseguirlo, modificarlo e salvarlo.
 2. Una pipeline aperta con **File → Apri…** mostra invece, prima dell'esecuzione, l'elenco dei programmi che avvia e richiede un'autorizzazione: **Autorizza ed esegui** ne consente l'esecuzione.
@@ -77,10 +77,11 @@ Le modifiche non salvate vengono copiate automaticamente ogni 20 secondi (nell'e
 
   Le voci non utilizzabili nello stato corrente (Annulla in assenza di modifiche, Copia senza nodi selezionati, Stop senza run in corso) sono disattivate.
 - **Barra degli strumenti**: icone per Nuova, Apri, Salva, Salva come, annulla/ripeti, **Live**, **Run completo** (▶), **Stop**, Importa, Controlla, Export, Pianifica, Storico e il presente manuale (?). Il passaggio del mouse su un'icona mostra il nome del comando e la relativa descrizione.
-- **Pannello sinistro**: contiene la palette dei nodi, i **modelli** di nodo (comandi predefiniti, con funzione di ricerca) e le **variabili** della pipeline.
+- **Pannello sinistro**: contiene la palette dei nodi (ogni tipo ha un'icona e un colore propri, ripresi nel canvas e nell'ispettore), i **modelli** di nodo (comandi predefiniti, con funzione di ricerca) e le **variabili** della pipeline.
 - **Canvas**: contiene i nodi e i collegamenti. Il trascinamento dello sfondo sposta la vista, la rotella del mouse regola lo zoom e le icone in basso a destra consentono zoom e adattamento alla finestra.
 - **Ispettore** (a destra): mostra le impostazioni del nodo selezionato o, in assenza di selezione, quelle della pipeline. Le icone **i** accanto ai campi ne visualizzano la descrizione al passaggio del mouse.
 - **Anteprima** (in basso): mostra l'output del nodo selezionato, con le schede Output, Testo, Errori, Confronto e Dettagli.
+- **Finestre di dialogo** e wizard: si spostano trascinandone lo sfondo, il titolo o le etichette; restano comunque in parte visibili all'interno della finestra principale.
 
 La riga di stato in alto a destra riporta l'esito dell'ultima esecuzione; l'indicatore dei core mostra il numero di core del processore in uso.
 

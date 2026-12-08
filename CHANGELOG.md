@@ -6,6 +6,17 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+### Added
+- **Node type icons**: each node type has its own drawn icon (Input, Command, Script, Condition, Merge, Logic gate, Output, For each, Repeat, Sub-pipeline) in the palette, the *Add node* menu, the canvas, the inspector and the browser editor.
+- **Draggable dialogs and wizards**: every modal window, including the file chooser, is moved by dragging its background, title or labels, and stays at least partly inside the main window.
+
+### Changed
+- **Interactive tutorial** rewritten: 16 shorter steps that also cover the modal windows (node wizards, new variable, shell command import, save), with the tutorial panel at the top of each window; the texts to enter are already written in the fields, the **Insert** button performs the changes of a step, steps inside windows advance by themselves, and **Previous step** closes the open windows and undoes the operations of the step it returns to. The new pipeline also counts the errors with an imported `sort | uniq -c`.
+- **Application icon while running**: on Linux/X11 every window has the class `PipeNode Studio` (matching `StartupWMClass` of the desktop entry), so the taskbar shows the program icon also for the manual window; on macOS the Dock shows the icon also for the binary started outside the app bundle.
+
+### Fixed
+- The core meter in the toolbar could be drawn outside the window until the next layout.
+
 ## [2026.12.9] — 2026-12-08
 
 ### Added

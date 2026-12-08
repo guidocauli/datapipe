@@ -94,6 +94,29 @@ const TYPES = {
   subpipeline: { name: t('node.type.sub'), ic: '▣', color: '#9fd36a',       desc: t('node.type.sub_desc') },
 };
 
+// Icone dei tipi di nodo: gli stessi disegni della GUI nativa (gui/nodeicons.go).
+const NODE_SVG = {
+  input: '<path d="M13 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"/><path d="M3 12h11"/><path d="M10 8l4 4-4 4"/>',
+  command: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3"/><path d="M12.5 15H17"/>',
+  script: '<path d="M8 7l-5 5 5 5"/><path d="M16 7l5 5-5 5"/><path d="M13.5 4l-3 16"/>',
+  condition: '<path d="M12 4l6 6-6 6-6-6z"/><path d="M6 10H3v9"/><path d="M18 10h3v9"/><path d="M1 17l2 2 2-2"/><path d="M19 17l2 2 2-2"/>',
+  merge: '<path d="M6 3v3c0 4 6 4 6 8v7"/><path d="M18 3v3c0 4-6 4-6 8"/><path d="M8.5 17.5L12 21l3.5-3.5"/>',
+  logic: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',
+  output: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 16v4h16v-4"/>',
+  foreach: '<path d="M10 6h10"/><path d="M10 12h10"/><path d="M10 18h10"/><circle cx="5" cy="6" r="1.6" fill="C" stroke="none"/><circle cx="5" cy="12" r="1.6" fill="C" stroke="none"/><circle cx="5" cy="18" r="1.6" fill="C" stroke="none"/>',
+  repeat: '<path d="M20 12a8 8 0 1 1-2.35-5.65"/><path d="M20 3.5v4h-4"/>',
+  subpipeline: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="2"/><circle cx="15.5" cy="15.5" r="2"/><path d="M10.5 8.5H13a2.5 2.5 0 0 1 2.5 2.5v2.5"/>',
+};
+
+// nodeIc è il riquadro colorato con l'icona del tipo.
+function nodeIc(type, style) {
+  const ty = TYPES[type] || {};
+  const body = (NODE_SVG[type] || '<circle cx="12" cy="12" r="3" fill="C"/>').replaceAll('fill="C"', 'fill="currentColor"');
+  const s = el('span', { class: 'ic', style: `background:${ty.color};` + (style || '') });
+  s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
+  return s;
+}
+
 const STATUS_IT = {
   ok: 'ok', error: t('status.error'), skipped: t('status.skipped'), blocked: t('status.blocked'),
   waiting: t('gui.status.waiting'), running: t('gui.status.running'), cancelled: t('status.cancelled'),
@@ -465,7 +488,7 @@ function renderNodes() {
       'data-id': n.id, style: `left:${n.pos[0]}px; top:${n.pos[1]}px`,
     },
     el('div', { class: 'head', style: `border-left: 3px solid ${tt.color}` },
-      el('span', { class: 'ic', style: `background:${tt.color}`, text: tt.ic }),
+      nodeIc(n.type),
       el('span', { class: 'lbl', text: n.label || tt.name }),
       el('span', { class: 'st', text: stText })),
     el('div', { class: 'sum', title: summary(n) }, el('span', { text: summary(n) })),
@@ -844,7 +867,7 @@ function renderInspector() {
     return;
   }
   const tt = TYPES[n.type];
-  box.append(el('h2', {}, el('span', { class: 'ic', style: `background:${tt.color};color:#0e1014;border-radius:4px;padding:0 5px;font-family:var(--mono);font-size:12px`, text: tt.ic }), tt.name),
+  box.append(el('h2', {}, nodeIc(n.type, 'color:#0e1014;border-radius:4px;width:20px;height:20px;display:inline-grid;place-items:center;vertical-align:-3px;margin-right:6px'), tt.name),
     el('div', { class: 'sub', text: t('gui.inspector.id') + n.id }),
     field(t('common.name'), textInput(n, 'label', { rerun: false, placeholder: tt.name })));
 
@@ -1783,7 +1806,7 @@ function setupUI() {
   const pal = $('#palette');
   for (const [type, ty] of Object.entries(TYPES)) {
     pal.append(el('button', { class: 'pal', title: t('web.palette.add') + ty.name + t('web.palette.linked'), onclick: () => addNode(type) },
-      el('span', { class: 'ic', style: `background:${ty.color}`, text: ty.ic }),
+      nodeIc(type),
       el('span', {}, ty.name, el('small', { text: ty.desc }))));
   }
   $('#btn-new').onclick = newPipeline;
@@ -2294,10 +2317,10 @@ function tutShow() {
   const last = TUT.step === TUT_STEPS.length - 1;
   TUT.card.textContent = '';
   TUT.card.append(
-    el('div', { class: 'tuthead' }, el('b', { text: t('tut.' + s.key + '.title') }),
+    el('div', { class: 'tuthead' }, el('b', { text: t('web.tut.' + s.key + '.title') }),
       el('span', { class: 'tutcount', text: t('gui.tutorial.count').replace('%d', TUT.step + 1).replace('%d', TUT_STEPS.length) }),
       el('button', { class: 'mini', text: t('gui.tutorial.exit'), onclick: stopTutorial })),
-    el('p', { text: t('tut.' + s.key + '.text') }),
+    el('p', { text: t('web.tut.' + s.key + '.text') }),
     el('div', { class: 'tutbtns' },
       el('button', { text: t('gui.tutorial.back'), disabled: TUT.step === 0, onclick: () => tutGo(-1) }),
       el('button', { id: 'tut-next', text: last ? t('gui.tutorial.finish') : t('gui.tutorial.next'), onclick: () => tutGo(1) })));
