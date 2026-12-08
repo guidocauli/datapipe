@@ -262,10 +262,11 @@ go test ./...
 
 Il workflow `release` (`.github/workflows/release.yml`) si avvia al push di un tag `v*`, anche quando la release viene creata dal sito di GitHub. Controlla che il tag corrisponda alla versione in `main.go`, esegue i test e `build.sh` su Ubuntu, crea la release se manca (note da `.github/release-notes/<tag>.md`, altrimenti generate) e allega i pacchetti Linux e Windows, gli installer e l'archivio complessivo. Un secondo job compila l'app macOS e il `.dmg` su un runner Mac; con la variabile di repository `BUILD_MACOS=false` viene omesso. Da *Actions → release → Run workflow* il workflow si avvia manualmente per un tag esistente, o senza tag per avere solo gli artifact.
 
-Altri due workflow lo utilizzano:
+Altri tre workflow lo utilizzano:
 
 - **build** (`.github/workflows/build.yml`): a ogni push su `main` che modifica il codice, oppure manualmente, compila tutti i pacchetti senza pubblicarli; i pacchetti sono scaricabili dagli artifact dell'esecuzione (`pipenode-linux-windows`, `pipenode-manual` e `pipenode-macos` se avviato manualmente con l'opzione *macos*).
 - **prepare-release** (`.github/workflows/prepare-release.yml`): preparazione della release da *Actions → prepare-release → Run workflow* su `main`. Imposta la nuova versione (campo vuoto = la successiva `anno.mese.N`) in `main.go` e nei README, chiude la sezione *Unreleased* di `CHANGELOG.md` con versione e data, ne ricava `.github/release-notes/v<versione>.md` (se non già presente, in modo che le note possano essere redatte in anticipo), esegue gofmt e i test, fa commit, tag e push e avvia la compilazione della release. Si ferma se *Unreleased* è vuota o se il tag esiste. La stessa preparazione si esegue in locale con `.github/scripts/prepare_release.py [versione]`.
+- **publish-release** (`.github/workflows/publish-release.yml`): pubblicazione di una release già preparata su `main` (ad esempio in locale con `prepare_release.py` e il commit *Release <versione>*), da *Actions → publish-release → Run workflow*. Verifica che il tag `v<versione di main.go>` non esista ancora, che le note di rilascio e la sezione del CHANGELOG siano presenti e che i test passino, quindi crea il tag sull'ultimo commit di `main` e avvia la compilazione della release.
 
 Manualmente, senza i workflow:
 

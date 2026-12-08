@@ -1,0 +1,80 @@
+# PipeNode Studio — Guido Cauli
+#
+# Pubblicazione di una release già preparata (Actions → publish-release →
+# Run workflow, sul ramo main): quando versione, CHANGELOG e note di
+# rilascio sono già su main (preparati in locale con
+# .github/scripts/prepare_release.py e il commit "Release <versione>"),
+# crea il tag v<versione di main.go> sull'ultimo commit di main e avvia
+# release.yml, che compila i pacchetti e crea la release con le note di
+# .github/release-notes/v<versione>.md.
+#
+# Si ferma se il tag esiste già, se mancano le note di rilascio, se la
+# versione non è nel CHANGELOG o se i test non passano.
+name: publish-release
+on:
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: "Compila anche macOS"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Versione, note e CHANGELOG
+        id: check
+        run: |
+          v=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go)
+          tag="v$v"
+          if [ -z "$v" ]; then
+            echo "::error::versione non trovata in main.go"
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "::error::il tag $tag esiste già"
+            exit 1
+          fi
+          if [ ! -s ".github/release-notes/$tag.md" ]; then
+            echo "::error::mancano le note .github/release-notes/$tag.md (prepararle con prepare_release.py o usare prepare-release)"
+            exit 1
+          fi
+          if ! grep -q "^## \[$v\]" CHANGELOG.md; then
+            echo "::error::la versione $v non è nel CHANGELOG (usare prepare-release)"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Pubblicazione di $tag su $(git rev-parse --short HEAD)"
+      - name: Test
+        run: |
+          test -z "$(gofmt -l .)"
+          go test ./engine/ ./i18n/ ./docs/
+      - name: Tag e push
+        env:
+          TAG: ${{ steps.check.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898583+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "PipeNode Studio ${TAG#v}"
+          git push origin "refs/tags/$TAG"
+
+  release:
+    needs: tag
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+      macos: ${{ inputs.macos }}
+    secrets: inherit

@@ -262,10 +262,11 @@ go test ./...
 
 The `release` workflow (`.github/workflows/release.yml`) runs when a `v*` tag is pushed, also when the release is created on the GitHub site. It checks that the tag matches the version in `main.go`, runs the tests and `build.sh` on Ubuntu, creates the release if missing (notes from `.github/release-notes/<tag>.md`, otherwise generated) and attaches the Linux and Windows packages, the installers and the combined archive. A second job builds the macOS app and `.dmg` on a Mac runner; the repository variable `BUILD_MACOS=false` disables it. From *Actions → release → Run workflow* the workflow can be started manually for an existing tag, or without a tag to get only the artifacts.
 
-Two more workflows use it:
+Three more workflows use it:
 
 - **build** (`.github/workflows/build.yml`): at every push to `main` that modifies the code, or manually, builds all the packages without publishing them; they are downloadable from the run's artifacts (`pipenode-linux-windows`, `pipenode-manual`, and `pipenode-macos` when started manually with the *macos* option).
 - **prepare-release** (`.github/workflows/prepare-release.yml`): release preparation from *Actions → prepare-release → Run workflow* on `main`. It sets the new version (empty field = the next `year.month.N`) in `main.go` and the READMEs, closes the *Unreleased* section of `CHANGELOG.md` with version and date, writes `.github/release-notes/v<version>.md` from it (unless already present, so that the notes can be written in advance), runs gofmt and the tests, commits, tags, pushes and starts the release build. It stops if *Unreleased* is empty or the tag exists. The same preparation runs locally with `.github/scripts/prepare_release.py [version]`.
+- **publish-release** (`.github/workflows/publish-release.yml`): publication of a release already prepared on `main` (for example locally with `prepare_release.py` and the *Release <version>* commit), from *Actions → publish-release → Run workflow*. It checks that the tag `v<version of main.go>` does not exist yet, that the release notes and the CHANGELOG section are present and that the tests pass, then creates the tag on the last commit of `main` and starts the release build.
 
 Manually, without the workflows:
 
