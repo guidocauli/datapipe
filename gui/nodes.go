@@ -113,9 +113,7 @@ func summary(n *engine.Node) string {
 	if n.Parallel != 0 && n.Parallel != 1 && (n.Type == engine.TypeCommand || n.Type == engine.TypeScript) {
 		s = "∥ " + s
 	}
-	if n.Elevate != nil {
-		s = n.Elevate.For(engine.HostOS()).Method + ": " + s // privilegi elevati
-	}
+
 	switch {
 	case n.Host != "":
 		return "@" + n.Host + ": " + s

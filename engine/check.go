@@ -35,7 +35,7 @@ func checkAt(p *Pipeline, depth int) []string {
 		}
 	}
 	for _, n := range p.Nodes {
-		probs = append(probs, checkElevate(r, n)...)
+		probs = append(probs, checkRunAs(r, n)...)
 	}
 	for _, n := range p.Nodes {
 		switch n.Type {
@@ -197,21 +197,22 @@ func checkConda(r *Runner, n *Node) []string {
 	return probs
 }
 
-// checkElevate: metodo di elevazione del sistema attuale e suo programma.
-func checkElevate(r *Runner, n *Node) []string {
-	if n.Elevate == nil {
+// checkRunAs: metodo di Esegui come del sistema attuale e suo programma.
+func checkRunAs(r *Runner, n *Node) []string {
+	e := r.runAs(n)
+	if e == nil {
 		return nil
 	}
 	sys := HostOS()
-	if err := ElevateCheck(n, sys); err != nil {
+	if err := RunAsCheck(n, e, sys); err != nil {
 		return []string{fmt.Sprintf("%s: %v", n.Name(), err)}
 	}
-	if r.p.Settings != nil && r.p.Settings.Sandbox == "always" {
-		return []string{fmt.Sprintf("%s: %s", n.Name(), i18n.T("eng.elevate.sandbox"))}
+	if r.sandboxSetting() == "always" {
+		return []string{fmt.Sprintf("%s: %s", n.Name(), i18n.T("eng.runas.sandbox"))}
 	}
-	prog := ElevateProgram(n.Elevate.For(sys).Method)
+	prog := e.For(sys).Method
 	if _, err := exec.LookPath(prog); err != nil {
-		return []string{fmt.Sprintf(i18n.T("eng.elevate.not_found"), n.Name(), prog)}
+		return []string{fmt.Sprintf(i18n.T("eng.runas.not_found"), n.Name(), prog)}
 	}
 	return nil
 }

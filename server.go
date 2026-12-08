@@ -505,7 +505,9 @@ func handleI18N(w http.ResponseWriter, r *http.Request) {
 	for _, l := range i18n.Langs() {
 		langs[l] = i18n.Catalog(l, "")
 	}
-	b, err := json.Marshal(map[string]interface{}{"langs": langs, "forced": i18n.Normalize(os.Getenv("PNS_LANG"))})
+	// user e os: utente e sistema del server, per Esegui come
+	b, err := json.Marshal(map[string]interface{}{"langs": langs, "forced": i18n.Normalize(os.Getenv("PNS_LANG")),
+		"user": engine.CurrentUser(), "os": engine.HostOS()})
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

@@ -916,7 +916,11 @@ func (r *graphRenderer) node(n *engine.Node) {
 	r.polyline([][2]float32{{x + 1, y + headH}, {x + nodeW - 1, y + headH}}, colBorder, 1)
 	// Riassunto e output.
 	mono := fyne.TextStyle{Monospace: true}
-	r.text(summary(n), x+9, y+headH+sumH/2, 10.5, mutedCol, mono, nodeW-18, fyne.TextAlignLeading)
+	sum := summary(n)
+	if e := a.p.SwitchesUser(n); e != nil {
+		sum = "[" + e.User + "] " + sum // gira come un altro utente
+	}
+	r.text(sum, x+9, y+headH+sumH/2, 10.5, mutedCol, mono, nodeW-18, fyne.TextAlignLeading)
 	r.rect(x+1, y+headH+sumH, nodeW-2, snipH, colInput, color.Transparent, 0, 0)
 	snipCol := textCol
 	if a.stale[n.ID] {

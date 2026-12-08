@@ -93,7 +93,7 @@ func exportBashPlan(p *Pipeline, version string, native bool) (string, []nodeBlo
 		return "", nil, err
 	}
 	for _, n := range order {
-		if err := elevateExportCheck(n); err != nil {
+		if err := runAsExportCheck(p, n); err != nil {
 			return "", nil, fmt.Errorf("%s: %w", n.Name(), err)
 		}
 	}
@@ -283,9 +283,9 @@ func exportBashPlan(p *Pipeline, version string, native bool) (string, []nodeBlo
 						envs += k + "=" + bashWord(n.Env[k], nil, tmp) + " "
 					}
 				}
-				if n.Elevate != nil && !custom {
+				if p.EffectiveRunAs(n) != nil && !custom {
 					// sudo e simili non trasmettono l'ambiente: passa con env
-					argv = append(elevateWords(n, envWords), argv...)
+					argv = append(runAsWords(w, p, n, indent, id, envWords), argv...)
 					envs = ""
 				}
 				if !custom {
@@ -504,8 +504,8 @@ func exportBashPlan(p *Pipeline, version string, native bool) (string, []nodeBlo
 					if n.Conda != "" {
 						argv = append([]string{"dp_env_run", bashWord(n.Conda, nil, tmp)}, argv...)
 					}
-					if n.Elevate != nil {
-						argv = append(elevateWords(n, nil), argv...)
+					if p.EffectiveRunAs(n) != nil {
+						argv = append(runAsWords(w, p, n, indent, id, nil), argv...)
 					}
 				}
 				if n.Timeout > 0 && n.Body != "pipeline" {
@@ -1205,8 +1205,8 @@ func exportRepeat(w func(string, ...interface{}), p *Pipeline, n *Node, indent, 
 		if n.Conda != "" {
 			argv = append([]string{"dp_env_run", bashWord(n.Conda, nil, tmp)}, argv...)
 		}
-		if n.Elevate != nil {
-			argv = append(elevateWords(n, nil), argv...)
+		if p.EffectiveRunAs(n) != nil {
+			argv = append(runAsWords(w, p, n, indent, id, nil), argv...)
 		}
 		if n.Timeout > 0 {
 			argv = append([]string{"dp_timeout", timeoutWord(n, id)}, argv...)

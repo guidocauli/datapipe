@@ -36,6 +36,9 @@ func (r *Runner) streamable(n *Node) bool {
 	if n.HasEffects() && !r.opt.RunEffects {
 		return false
 	}
+	if r.runAs(n) != nil {
+		return false // cambio di utente: il nodo gira da solo
+	}
 	for _, a := range n.Args {
 		for _, ph := range filePlaceholder {
 			if strings.Contains(a, ph) {

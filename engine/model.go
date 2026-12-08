@@ -107,6 +107,9 @@ type Settings struct {
 	// quello di Cluster). NextflowArgs: opzioni aggiunte a nextflow run.
 	Executor     string   `yaml:"executor,omitempty" json:"executor,omitempty"`
 	NextflowArgs []string `yaml:"nextflow_args,omitempty" json:"nextflow_args,omitempty"`
+	// RunAs: utente di default dei programmi (vuoto: chi avvia PipeNode
+	// Studio) e metodi per ottenerlo.
+	RunAs *RunAs `yaml:"run_as,omitempty" json:"run_as,omitempty"`
 }
 
 type Var struct {
@@ -210,9 +213,9 @@ type Node struct {
 	Conda string `yaml:"conda,omitempty" json:"conda,omitempty"`
 	// Local: con un cluster configurato il nodo gira comunque su questa macchina.
 	Local bool `yaml:"local,omitempty" json:"local,omitempty"`
-	// Elevate: esecuzione con privilegi elevati, con il metodo di ciascun
-	// sistema operativo (solo in locale, mai nell'anteprima né sul cluster).
-	Elevate *Elevate `yaml:"elevate,omitempty" json:"elevate,omitempty"`
+	// RunAs: utente con cui eseguire il programma (vuoto: quello del progetto)
+	// e metodi per ottenerlo; "root" = privilegi elevati.
+	RunAs *RunAs `yaml:"run_as,omitempty" json:"run_as,omitempty"`
 
 	// Tentativi (Comando, Script, Per ogni, Ripeti; solo nel run completo):
 	// Retries = tentativi aggiuntivi dopo un errore; RetryCodes = codici di
@@ -291,7 +294,7 @@ func (n *Node) HasFlag(f string) bool {
 
 // HasEffects: il nodo non va eseguito nell'anteprima live.
 func (n *Node) HasEffects() bool {
-	return n.Type == TypeOutput || n.HasFlag(FlagEffects) || n.Elevate != nil
+	return n.Type == TypeOutput || n.HasFlag(FlagEffects)
 }
 
 func (n *Node) NumInputs() int {
@@ -681,9 +684,9 @@ func (p *Pipeline) Programs() []string {
 		case TypeSub:
 			set[i18n.T("eng.prog.sub")+n.Pipeline] = true
 		}
-		if n.Elevate != nil {
-			// l'elevazione si segnala in evidenza nella richiesta di fiducia
-			set[fmt.Sprintf(i18n.T("eng.prog.elevated"), n.Name(), n.Elevate.For(HostOS()).Method)] = true
+		if as := p.RunAsLabel(n); as != "" {
+			// il cambio di utente si segnala in evidenza nella richiesta di fiducia
+			set[fmt.Sprintf(i18n.T("eng.prog.runas"), n.Name(), as)] = true
 		}
 	}
 	var out []string

@@ -789,32 +789,46 @@ function retryFields(n) {
       el('div', {}, el('label', { text: t('gui.retry.factor'), title: t('gui.retry.factor_help') }), numInput(n, 'retry_factor', { min: 0, max: 100, step: 0.5, placeholder: '1', rerun: false })))];
 }
 
-// Privilegi elevati: metodo e opzioni per ciascun sistema operativo.
-const ELEVATE_METHODS = { linux: ['pkexec', 'sudo', 'doas', 'run0'], macos: ['osascript', 'sudo'], windows: ['gsudo', 'sudo'] };
-function elevateFields(n) {
-  const on = el('input', { type: 'checkbox', onchange: (ev) => {
-    if (ev.target.checked) n.elevate = { linux: { method: 'pkexec' }, macos: { method: 'osascript' }, windows: { method: 'gsudo' } };
-    else delete n.elevate;
-    onEdit(n, false);
-    renderInspector();
-  } });
-  on.checked = !!n.elevate;
-  const out = [el('h4', { text: t('gui.elevate.section') }),
-    el('label', { title: t('gui.elevate.enable_help') }, on, el('span', {}, t('gui.elevate.enable')))];
-  if (!n.elevate) return out;
+// Esegui come: utente (root = privilegi elevati) e metodo per sistema operativo.
+const RUNAS_METHODS = { linux: ['pkexec', 'sudo', 'doas', 'run0'], macos: ['osascript', 'sudo'], windows: ['gsudo', 'sudo'] };
+const HOST = { user: (window.PNS_I18N || {}).user || '', os: (window.PNS_I18N || {}).os || '' };
+function runAsRows(ra, userPH, inherit, changed) {
+  const out = [field(t('gui.runas.user'), textInput(ra, 'user', { placeholder: userPH, rerun: false, onChange: () => { if (!ra.user) delete ra.user; changed(); } }), t('gui.runas.user_help'))];
   for (const sys of ['linux', 'macos', 'windows']) {
-    const m = n.elevate[sys] || (n.elevate[sys] = {});
-    const opts = [['', t('gui.elevate.none')]].concat(ELEVATE_METHODS[sys].map((x) => [x, x]));
+    const m = ra[sys] || {};
+    const opts = [['', inherit(sys)]].concat(RUNAS_METHODS[sys].map((x) => [x, x]));
+    const sync = () => { if (m.method || m.flags) ra[sys] = m; else delete ra[sys]; changed(); };
     const flags = el('input', {
       type: 'text', value: (m.flags || []).join(' '), spellcheck: 'false', style: 'font-family: var(--mono)',
-      oninput: (ev) => { const f = ev.target.value.split(/\s+/).filter(Boolean); if (f.length) m.flags = f; else delete m.flags; onEdit(n, false); },
+      oninput: (ev) => { const f = ev.target.value.split(/\s+/).filter(Boolean); if (f.length) m.flags = f; else delete m.flags; sync(); },
     });
     out.push(el('div', { class: 'f inline' },
-      el('div', {}, el('label', { text: t('eng.elevate.os.' + sys), title: t('gui.elevate.methods_help') }),
-        selectInput(m, 'method', opts, { onChange: () => { if (!m.method) delete m.method; onEdit(n, false); } })),
-      el('div', {}, el('label', { text: t('gui.elevate.flags'), title: t('gui.elevate.flags_help') }), flags)));
+      el('div', {}, el('label', { text: t('eng.runas.os.' + sys) + (sys === HOST.os ? t('gui.runas.this_os') : ''), title: t('gui.runas.methods_help') }),
+        selectInput(m, 'method', opts, { onChange: () => { if (!m.method) delete m.method; sync(); } })),
+      el('div', {}, el('label', { text: t('gui.runas.flags'), title: t('gui.runas.flags_help') }), flags)));
   }
-  out.push(field(t('gui.elevate.user'), textInput(n.elevate, 'user', { placeholder: 'root', rerun: false, onChange: () => { if (!n.elevate.user) delete n.elevate.user; onEdit(n, false); } }), t('gui.elevate.user_help')));
+  return out;
+}
+function projectRunAs() {
+  const ra = S.p.settings.run_as || {};
+  const changed = () => { if (Object.keys(ra).length) S.p.settings.run_as = ra; else delete S.p.settings.run_as; markDirty(); scheduleRun(); };
+  return [el('h3', { style: 'margin-top:16px', text: t('gui.runas.section') }),
+    ...runAsRows(ra, t('gui.runas.current').replace('%s', HOST.user), (sys) => t('gui.runas.default_method').replace('%s', RUNAS_METHODS[sys][0]), changed),
+    el('div', { class: 'help', style: 'color:var(--faint);font-size:12px', text: t('gui.runas.project_help') })];
+}
+function nodeRunAs(n) {
+  const on = el('input', { type: 'checkbox', onchange: (ev) => {
+    if (ev.target.checked) n.run_as = {}; else delete n.run_as;
+    onEdit(n);
+    renderInspector();
+  } });
+  on.checked = !!n.run_as;
+  const out = [el('h4', { text: t('gui.runas.section') }),
+    el('label', { title: t('gui.runas.node_help') }, on, el('span', {}, t('gui.runas.node')))];
+  if (!n.run_as) return out;
+  const proj = (S.p.settings && S.p.settings.run_as) || {};
+  out.push(...runAsRows(n.run_as, proj.user || HOST.user,
+    (sys) => t('gui.runas.project_method').replace('%s', (proj[sys] && proj[sys].method) || RUNAS_METHODS[sys][0]), () => onEdit(n)));
   return out;
 }
 
@@ -886,6 +900,7 @@ function renderInspector() {
       })(),
       ...clusterSettings(),
       ...executorSettings(),
+      ...projectRunAs(),
       (() => {
         const cb = el('input', { type: 'checkbox', onchange: (ev) => { S.p.settings.no_checkpoint = !ev.target.checked || undefined; markDirty(); } });
         cb.checked = !S.p.settings.no_checkpoint;
@@ -986,7 +1001,8 @@ function renderInspector() {
       break;
   }
   if (['command', 'script', 'foreach', 'repeat'].includes(n.type)) box.append(...retryFields(n));
-  if (['command', 'script'].includes(n.type) || (['foreach', 'repeat'].includes(n.type) && n.body !== 'pipeline')) box.append(...elevateFields(n));
+  if (['command', 'script'].includes(n.type) || (['foreach', 'repeat'].includes(n.type) && n.body !== 'pipeline') ||
+    (n.type === 'input' && n.source === 'command')) box.append(...nodeRunAs(n));
   const conn = connectSelect(n);
   if (conn) box.append(conn);
   if (n.type !== 'output') {

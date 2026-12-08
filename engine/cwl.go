@@ -64,7 +64,7 @@ func ExportCWL(p *Pipeline, version string) (*CWLExport, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := noElevated(p); err != nil {
+	if err := noRunAs(p); err != nil {
 		return nil, err
 	}
 	g := &cwlGen{p: p, header: fmt.Sprintf("PipeNode Studio %s — Guido Cauli <guido.cauli@gmail.com>", version),

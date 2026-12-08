@@ -8,7 +8,7 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ### Added
 - **Node type icons**: each node type has its own drawn icon (Input, Command, Script, Condition, Merge, Logic gate, Output, For each, Repeat, Sub-pipeline) in the palette, the *Add node* menu, the canvas, the inspector and the browser editor.
-- **Elevated privileges** for Command, Script, For each and Repeat nodes, with a method and options for each operating system: pkexec, sudo, doas or run0 on Linux and BSD, osascript or sudo on macOS, gsudo or sudo on Windows, plus an optional target user. Elevated nodes run only in the full run and on this machine, are marked in the authorisation request and checked by `pipenode check`; shell and Python exports keep the elevation. File format 5.
+- **Run as**: a default user for the programs of the project (pipeline settings; empty = the user who starts PipeNode Studio) and a specific user per node (Command, Script, For each, Repeat, Input from a command); `root` means elevated privileges. The user is switched with a method and options for each operating system — pkexec, sudo, doas or run0 on Linux and BSD, osascript or sudo on macOS, gsudo or sudo on Windows — and passwords are always asked by the system, never by PipeNode Studio. Such nodes run in the live preview only with a non-interactive method (`sudo -n`, `doas -n`), never on the cluster; they are marked in the canvas and in the authorisation request and checked by `pipenode check`; shell and Python exports keep the switch. File format 5.
 - **Draggable dialogs and wizards**: every modal window, including the file chooser, is moved by dragging its background, title or labels, and stays at least partly inside the main window.
 
 ### Changed

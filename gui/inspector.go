@@ -328,7 +328,7 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 			i18n.T("gui.output.dest_help")))
 	}
 	a.retryFields(box, n)
-	a.elevateFields(box, n)
+	a.nodeRunAs(box, n)
 	if c := a.connectField(n); c != nil {
 		box.Add(c)
 	}

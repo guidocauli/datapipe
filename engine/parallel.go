@@ -79,7 +79,7 @@ func (r *Runner) chunks(n *Node) int {
 // chunksFor tiene conto anche della dimensione dell'input.
 func (r *Runner) chunksFor(n *Node, in *Packet) int {
 	k := r.chunks(n)
-	if k <= 1 || in.Len() < MinParallelBytes || n.ElevatePrompts() {
+	if k <= 1 || in.Len() < MinParallelBytes || r.runAsPrompts(n) {
 		return 1
 	}
 	if max := int(in.Len() / (64 << 10)); k > max {

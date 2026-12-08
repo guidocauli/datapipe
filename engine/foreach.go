@@ -136,7 +136,7 @@ func (r *Runner) execForEach(ctx context.Context, n *Node, ip inPkt, sample bool
 	if workers > 32 {
 		workers = 32
 	}
-	if n.ElevatePrompts() {
+	if r.runAsPrompts(n) {
 		workers = 1 // una richiesta di autenticazione alla volta
 	}
 	results := make([]itemResult, len(items))

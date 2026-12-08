@@ -48,6 +48,7 @@ func (a *App) securityInspector(box *fyne.Container) {
 	a.wizardSetting(box)
 	a.clusterSetting(box)
 	a.executorSetting(box)
+	a.projectRunAs(box)
 	a.reproSetting(box)
 	defer a.accessibilitySetting(box)
 	defer a.languageSetting(box)

@@ -409,10 +409,15 @@ func (r *Runner) runNode(ctx context.Context, n *Node, send func(Result)) *Outco
 		base.Message = i18n.T("eng.msg.effects")
 		return &Outcome{Result: base}
 	}
+	if r.opt.Mode != ModeFull && r.previewBlocked(n) {
+		base.Status = StWaiting
+		base.Message = fmt.Sprintf(i18n.T("eng.runas.preview"), r.runAs(n).User)
+		return &Outcome{Result: base}
+	}
 
 	// Cache.
 	key, dkey := "", ""
-	cacheable := r.opt.Cache != nil && !n.HasFlag(FlagNondeterministic) && !n.HasEffects() && r.chains[n.ID] == nil
+	cacheable := r.opt.Cache != nil && !n.HasFlag(FlagNondeterministic) && !n.HasEffects() && r.runAs(n) == nil && r.chains[n.ID] == nil
 	if cacheable {
 		key, err = r.cacheKey(n, ins)
 		if err != nil {
@@ -976,13 +981,13 @@ func (r *Runner) runProcMax(ctx context.Context, n *Node, argv []string, stdin *
 // (o del corpo di un Per ogni), locale, remota via SSH o in container.
 func (r *Runner) buildArgv(n *Node, script bool, tmp string, extra map[string]string) ([]string, error) {
 	argv, err := r.plainArgv(n, script, tmp, extra)
-	if err != nil || n.Elevate == nil {
+	if err != nil || r.runAs(n) == nil {
 		return argv, err
 	}
 	if n.Host != "" || n.Container != "" {
-		return nil, errors.New(i18n.T("eng.elevate.remote"))
+		return nil, errors.New(i18n.T("eng.runas.remote"))
 	}
-	return r.elevate(n, argv, tmp, extra)
+	return r.applyRunAs(n, argv, tmp, extra)
 }
 
 // plainArgv è la riga di comando senza elevazione.
