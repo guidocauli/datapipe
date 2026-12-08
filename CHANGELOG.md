@@ -6,6 +6,8 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+## [2026.12.10] — 2026-12-08
+
 ### Added
 - **Node type icons**: each node type has its own drawn icon (Input, Command, Script, Condition, Merge, Logic gate, Output, For each, Repeat, Sub-pipeline) in the palette, the *Add node* menu, the canvas, the inspector and the browser editor.
 - **Run as**: a default user for the programs of the project (pipeline settings; empty = the user who starts PipeNode Studio) and a specific user per node (Command, Script, For each, Repeat, Input from a command); `root` means elevated privileges. The user is switched with a method and options for each operating system — pkexec, sudo, doas or run0 on Linux and BSD, osascript or sudo on macOS, gsudo or sudo on Windows — and passwords are always asked by the system, never by PipeNode Studio. Such nodes run in the live preview only with a non-interactive method (`sudo -n`, `doas -n`), never on the cluster; they are marked in the canvas and in the authorisation request and checked by `pipenode check`; shell and Python exports keep the switch. File format 5.
@@ -137,7 +139,8 @@ First public release.
 - Export to bash, make, Snakemake, HTCondor DAGMan and Galaxy (usegalaxy.it or custom servers); scheduling with systemd or cron.
 - Installers for Linux (.deb, .rpm, Arch), Windows and macOS.
 
-[Unreleased]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.9...HEAD
+[Unreleased]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.10...HEAD
+[2026.12.10]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.9...v2026.12.10
 [2026.12.9]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.8...v2026.12.9
 [2026.12.8]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.7...v2026.12.8
 [2026.12.7]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.6...v2026.12.7
