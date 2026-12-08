@@ -6,6 +6,8 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+## [2026.12.9] — 2026-12-08
+
 ### Added
 - **Nextflow engine for the full run** (pipeline settings → *Full run engine*, or `pipenode run --executor nextflow`): the pipeline is exported in the nf-core style and executed with `nextflow run -resume`, with the profile of the queue manager and optional `nextflow run` options (reports, cloud executors, Kubernetes). Task progress, outputs, retries and errors appear in the canvas as with the internal engine; nodes already completed are taken from the Nextflow cache in later runs.
 
@@ -123,7 +125,8 @@ First public release.
 - Export to bash, make, Snakemake, HTCondor DAGMan and Galaxy (usegalaxy.it or custom servers); scheduling with systemd or cron.
 - Installers for Linux (.deb, .rpm, Arch), Windows and macOS.
 
-[Unreleased]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.8...HEAD
+[Unreleased]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.9...HEAD
+[2026.12.9]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.8...v2026.12.9
 [2026.12.8]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.7...v2026.12.8
 [2026.12.7]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.6...v2026.12.7
 [2026.12.6]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.5...v2026.12.6
