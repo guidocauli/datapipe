@@ -6,6 +6,8 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+## [2026.12.11] — 2026-12-09
+
 ### Added
 - **Context menu of the nodes** (right click): Cut, Copy, Paste, **Paste over**, Duplicate, Delete, *First row as header* and *Export the result*; on the canvas background, Paste at the clicked point and Select all. *Paste over* replaces the settings of a node with those of the copied node of the same type, after a confirmation, keeping identifier, position and connections (undoable). Cut (Ctrl+X) and Paste over are also in the *Edit* menu.
 - **Merge line by line**: the Merge node joins the corresponding lines of the active branches, in port order, with a separator of any length (`\t`, `\n` and `\\` escapes; like `paste`), also in the bash, Python and CWL exports. File format 6.
@@ -146,7 +148,8 @@ First public release.
 - Export to bash, make, Snakemake, HTCondor DAGMan and Galaxy (usegalaxy.it or custom servers); scheduling with systemd or cron.
 - Installers for Linux (.deb, .rpm, Arch), Windows and macOS.
 
-[Unreleased]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.10...HEAD
+[Unreleased]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.11...HEAD
+[2026.12.11]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.10...v2026.12.11
 [2026.12.10]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.9...v2026.12.10
 [2026.12.9]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.8...v2026.12.9
 [2026.12.8]: https://github.com/guidocauli/pipenode-studio/compare/v2026.12.7...v2026.12.8
