@@ -78,15 +78,17 @@ type App struct {
 	debounce   *time.Timer
 	runPending bool
 
-	multi     map[string]bool // selezione multipla (oltre a sel)
-	undo      []string
-	redo      []string
-	undoTimer *time.Timer
-	restoring bool
-	session   int64
-	runStart  time.Time
-	runWhat   string
-	nodeStart map[string]time.Time
+	multi         map[string]bool // selezione multipla (oltre a sel)
+	mproxy        *multiProxy     // delegato della modifica multipla
+	applyingMulti bool
+	undo          []string
+	redo          []string
+	undoTimer     *time.Timer
+	restoring     bool
+	session       int64
+	runStart      time.Time
+	runWhat       string
+	nodeStart     map[string]time.Time
 
 	undoBtn, redoBtn, stopBtn, errBtn, resumeBtn *ttwidget.Button
 	manualWin                                    fyne.Window
@@ -384,6 +386,7 @@ func (a *App) load(p *engine.Pipeline, path string) {
 }
 
 func (a *App) markDirty() {
+	a.applyMulti()
 	if !a.dirty {
 		a.dirty = true
 		a.updateTitle()

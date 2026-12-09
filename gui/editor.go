@@ -144,6 +144,8 @@ func (a *App) multiInspector(box *fyne.Container, ids []string) {
 		names = append(names, nodeTitle(a.p.NodeByID(id)))
 	}
 	box.Add(help(strings.Join(names, ", ")))
+	a.multiFields(box, ids)
+	box.Add(widget.NewSeparator())
 	alignH := tipButton(i18n.T("gui.multi.row"), i18n.T("gui.multi.align_row"), func() { a.align(ids, true) })
 	alignV := tipButton(i18n.T("gui.multi.col"), i18n.T("gui.multi.align_col"), func() { a.align(ids, false) })
 	box.Add(container.NewGridWithColumns(2, alignH, alignV))
@@ -312,6 +314,7 @@ func (a *App) restore(s string) {
 	}
 	a.restoring = true
 	defer func() { a.restoring = false }()
+	a.mproxy = nil
 	dir := a.p.Dir
 	a.p = &p
 	if a.p.Settings == nil {

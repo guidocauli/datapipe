@@ -200,8 +200,10 @@ func (a *App) renderInspector() {
 	if ids := a.selectedIDs(); len(ids) > 1 {
 		a.multiInspector(box, ids)
 	} else if n == nil {
+		a.mproxy = nil
 		a.pipelineInspector(box)
 	} else {
+		a.mproxy = nil
 		a.nodeInspector(box, n)
 	}
 	a.inspector.Content = container.NewPadded(a.sectionize(box))
@@ -251,6 +253,46 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 	box.Add(sectionLabel(i18n.T("gui.sec.general")))
 	box.Add(field(i18n.T("common.name"), entry(n.Label, typeName(n.Type), false, func(s string) { n.Label = s; a.onEdit(false) }), ""))
 
+	a.typeFields(box, n)
+	if c := a.connectField(n); c != nil {
+		box.Add(sectionLabel(i18n.T("gui.sec.links")))
+		box.Add(c)
+	}
+	a.retryFields(box, n)
+	a.nodeRunAs(box, n)
+	box.Add(endSections())
+	if n.Type != engine.TypeOutput {
+		until := tipButton(i18n.T("gui.run.until_button"), i18n.T("gui.run.until_tip"), func() { a.runUntilNode(n.ID) })
+		until.SetIcon(theme.MediaPlayIcon())
+		box.Add(until)
+	}
+	a.extraInspector(box, n)
+	del := tipButton(i18n.T("common.delete"), i18n.T("gui.tip.delete_node"), func() { a.deleteNode(n.ID) })
+	del.Importance = widget.DangerImportance
+	box.Add(widget.NewSeparator())
+	box.Add(container.NewGridWithColumns(2, tipButton(i18n.T("common.duplicate"), i18n.T("gui.tip.duplicate"), func() { a.duplicateNode(n) }), del))
+	if n.Type == engine.TypeCommand || n.Type == engine.TypeScript || n.HasBody() || n.Type == engine.TypeSub {
+		box.Add(tipButton(i18n.T("gui.templates.save_short"), i18n.T("gui.templates.save_title"), func() { a.saveTemplate(n) }))
+	}
+}
+
+func sourceOf(n *engine.Node) string {
+	switch n.Source {
+	case engine.SourceText, engine.SourceCommand, engine.SourceStream:
+		return n.Source
+	}
+	return engine.SourceFile
+}
+
+func testOf(n *engine.Node) string {
+	if n.Test == "" {
+		return "regex"
+	}
+	return n.Test
+}
+
+// typeFields: le opzioni proprie del tipo di nodo (usate anche dalla modifica multipla).
+func (a *App) typeFields(box *fyne.Container, n *engine.Node) {
 	switch n.Type {
 	case engine.TypeInput:
 		a.inputInspector(box, n)
@@ -336,39 +378,4 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 		box.Add(field(i18n.T("gui.output.dest"), entry(n.Path, "{dir}/risultato.txt", true, func(s string) { n.Path = s; a.onEdit(true) }),
 			i18n.T("gui.output.dest_help")))
 	}
-	if c := a.connectField(n); c != nil {
-		box.Add(sectionLabel(i18n.T("gui.sec.links")))
-		box.Add(c)
-	}
-	a.retryFields(box, n)
-	a.nodeRunAs(box, n)
-	box.Add(endSections())
-	if n.Type != engine.TypeOutput {
-		until := tipButton(i18n.T("gui.run.until_button"), i18n.T("gui.run.until_tip"), func() { a.runUntilNode(n.ID) })
-		until.SetIcon(theme.MediaPlayIcon())
-		box.Add(until)
-	}
-	a.extraInspector(box, n)
-	del := tipButton(i18n.T("common.delete"), i18n.T("gui.tip.delete_node"), func() { a.deleteNode(n.ID) })
-	del.Importance = widget.DangerImportance
-	box.Add(widget.NewSeparator())
-	box.Add(container.NewGridWithColumns(2, tipButton(i18n.T("common.duplicate"), i18n.T("gui.tip.duplicate"), func() { a.duplicateNode(n) }), del))
-	if n.Type == engine.TypeCommand || n.Type == engine.TypeScript || n.HasBody() || n.Type == engine.TypeSub {
-		box.Add(tipButton(i18n.T("gui.templates.save_short"), i18n.T("gui.templates.save_title"), func() { a.saveTemplate(n) }))
-	}
-}
-
-func sourceOf(n *engine.Node) string {
-	switch n.Source {
-	case engine.SourceText, engine.SourceCommand, engine.SourceStream:
-		return n.Source
-	}
-	return engine.SourceFile
-}
-
-func testOf(n *engine.Node) string {
-	if n.Test == "" {
-		return "regex"
-	}
-	return n.Test
 }
