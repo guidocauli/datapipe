@@ -19,6 +19,7 @@ on:
         default: false
 permissions:
   contents: write
+  actions: write # chiesto dal job "site" di release.yml (che qui non parte)
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
