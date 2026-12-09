@@ -36,6 +36,27 @@ func (g *GraphView) TappedSecondary(ev *fyne.PointEvent) {
 			a.selectNode(h.node)
 		}
 		items = a.nodeMenuItems(h.node)
+	case hitGroup, hitGroupToggle:
+		gr := a.p.GroupByID(h.group)
+		if gr == nil {
+			return
+		}
+		if !a.groupSelected(gr) {
+			a.selectGroup(gr.ID)
+		}
+		tog := "gui.group.collapse"
+		if gr.Collapsed {
+			tog = "gui.group.expand"
+		}
+		items = []*fyne.MenuItem{
+			menuItem(tog, nil, nil, func() { a.toggleGroup(gr.ID) }),
+			menuItem("gui.menu.ungroup", iconUngroup, ctrlShiftKey(fyne.KeyG), a.ungroupSelection),
+			fyne.NewMenuItemSeparator(),
+			menuItem("gui.menu.cut", theme.ContentCutIcon(), ctrlKey(fyne.KeyX), a.cutSelection),
+			menuItem("gui.menu.copy", theme.ContentCopyIcon(), ctrlKey(fyne.KeyC), a.copySelection),
+			menuItem("gui.menu.duplicate", iconDuplicate, ctrlKey(fyne.KeyD), a.duplicateSelection),
+			menuItem("gui.menu.delete", theme.DeleteIcon(), &desktop.CustomShortcut{KeyName: fyne.KeyDelete}, a.deleteSelection),
+		}
 	case hitEdge:
 		a.selectEdge(h.edge)
 		items = []*fyne.MenuItem{menuItem("gui.menu.delete", theme.DeleteIcon(), &desktop.CustomShortcut{KeyName: fyne.KeyDelete}, a.deleteSelection)}
@@ -56,6 +77,10 @@ func menuItem(key string, icon fyne.Resource, sc fyne.Shortcut, f func()) *fyne.
 	it.Icon = icon
 	it.Shortcut = sc
 	return it
+}
+
+func ctrlShiftKey(k fyne.KeyName) fyne.Shortcut {
+	return &desktop.CustomShortcut{KeyName: k, Modifier: fyne.KeyModifierShortcutDefault | fyne.KeyModifierShift}
 }
 
 func ctrlKey(k fyne.KeyName) fyne.Shortcut {
@@ -80,6 +105,11 @@ func (a *App) nodeMenuItems(id string) []*fyne.MenuItem {
 		menuItem("gui.menu.delete", theme.DeleteIcon(), &desktop.CustomShortcut{KeyName: fyne.KeyDelete}, a.deleteSelection),
 		fyne.NewMenuItemSeparator(),
 	}
+	grp := menuItem("gui.menu.group", iconGroup, ctrlKey(fyne.KeyG), a.groupSelection)
+	grp.Disabled = len(a.selectedIDs()) < 2
+	ungrp := menuItem("gui.menu.ungroup", iconUngroup, ctrlShiftKey(fyne.KeyG), a.ungroupSelection)
+	ungrp.Disabled = a.p.GroupOf(id) == nil
+	items = append(items, grp, ungrp, fyne.NewMenuItemSeparator())
 	head := fyne.NewMenuItem(i18n.T("gui.ctx.header"), func() {
 		n.NoHeader = !n.NoHeader
 		a.markDirty()

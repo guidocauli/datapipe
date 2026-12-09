@@ -38,13 +38,16 @@ const (
 	hitOut
 	hitIn
 	hitEdge
+	hitGroup       // testata o corpo di un gruppo
+	hitGroupToggle // triangolo che comprime ed espande il gruppo
 )
 
 type hit struct {
-	kind hitKind
-	node string
-	port string
-	edge int
+	kind  hitKind
+	node  string
+	port  string
+	edge  int
+	group string
 }
 
 type GraphView struct {
@@ -202,8 +205,14 @@ func (g *GraphView) hitTest(pos fyne.Position) hit {
 	if portR < 7 {
 		portR = 7
 	}
+	if h := g.groupPortHit(wx, wy, portR); h.kind != hitNone {
+		return h
+	}
 	for i := len(p.Nodes) - 1; i >= 0; i-- {
 		n := p.Nodes[i]
+		if g.a.hiddenIn(n.ID) != nil {
+			continue
+		}
 		for _, port := range n.OutPorts() {
 			x, y := portPos(n, port, false)
 			if hypot(wx-x, wy-y) <= portR {
@@ -219,6 +228,9 @@ func (g *GraphView) hitTest(pos fyne.Position) hit {
 	}
 	for i := len(p.Nodes) - 1; i >= 0; i-- {
 		n := p.Nodes[i]
+		if g.a.hiddenIn(n.ID) != nil {
+			continue
+		}
 		x0, y0 := float32(n.Pos[0]), float32(n.Pos[1])
 		if wx >= x0 && wx <= x0+nodeW && wy >= y0 && wy <= y0+nodeHeight(n) {
 			if wy <= y0+headH {
@@ -226,6 +238,9 @@ func (g *GraphView) hitTest(pos fyne.Position) hit {
 			}
 			return hit{kind: hitBody, node: n.ID}
 		}
+	}
+	if h := g.hitGroup(wx, wy); h.kind != hitNone {
+		return h
 	}
 	tol := float32(6) / g.k
 	for i, e := range p.Edges {
@@ -246,11 +261,14 @@ func (g *GraphView) edgeWorld(e engine.Edge) ([][2]float32, bool) {
 	fn, fp := splitRef(e.From)
 	tn, tp := splitRef(e.To)
 	a, b := g.a.p.NodeByID(fn), g.a.p.NodeByID(tn)
-	if a == nil || b == nil {
+	if a == nil || b == nil || g.a.edgeHidden(e) {
 		return nil, false
 	}
-	x1, y1 := portPos(a, fp, false)
-	x2, y2 := portPos(b, tp, true)
+	x1, y1 := g.a.portWorld(a, fp, false)
+	x2, y2 := g.a.portWorld(b, tp, true)
+	if g.a.hiddenIn(fn) != nil {
+		a = nil // il percorso non aggira un nodo nascosto
+	}
 	return edgePoints(x1, y1, x2, y2, a), true
 }
 
@@ -288,6 +306,23 @@ func (g *GraphView) MouseDown(ev *desktop.MouseEvent) {
 		default:
 			g.a.selectNode(g.down.node)
 		}
+	case hitGroup, hitGroupToggle:
+		gr := g.a.p.GroupByID(g.down.group)
+		switch {
+		case gr == nil:
+		case g.shiftDown:
+			for _, id := range gr.Nodes {
+				g.a.toggleSelect(id)
+			}
+		case g.a.groupSelected(gr) || allIn(g.a, gr.Nodes):
+			// già selezionato: si mantiene la selezione (per spostarla)
+			if g.a.groupSelected(gr) {
+				g.a.selGroup = gr.ID
+				g.a.renderInspector()
+			}
+		default:
+			g.a.selectGroup(gr.ID)
+		}
 	case hitEdge:
 		g.a.selectEdge(g.down.edge)
 	case hitBG:
@@ -307,6 +342,11 @@ func (g *GraphView) MouseUp(ev *desktop.MouseEvent) {
 	if !g.dragged && g.down.kind == hitBG && !g.shiftDown {
 		g.a.selectNone()
 	}
+	if !g.dragged && g.down.kind == hitGroupToggle && !g.shiftDown {
+		if h := g.hitTest(ev.Position); h.kind == hitGroupToggle && h.group == g.down.group {
+			g.a.toggleGroup(h.group)
+		}
+	}
 }
 
 func (g *GraphView) Dragged(ev *fyne.DragEvent) {
@@ -322,9 +362,17 @@ func (g *GraphView) Dragged(ev *fyne.DragEvent) {
 		g.offX += ev.Dragged.DX
 		g.offY += ev.Dragged.DY
 		g.Refresh()
-	case hitHead:
+	case hitHead, hitGroup, hitGroupToggle:
 		ids := []string{g.down.node}
-		if g.a.inSelection(g.down.node) {
+		if g.down.kind != hitHead {
+			ids = nil
+			if gr := g.a.p.GroupByID(g.down.group); gr != nil {
+				ids = gr.Nodes
+				if allIn(g.a, gr.Nodes) {
+					ids = g.a.selectedIDs()
+				}
+			}
+		} else if g.a.inSelection(g.down.node) {
 			ids = g.a.selectedIDs()
 		}
 		for _, id := range ids {
@@ -339,7 +387,7 @@ func (g *GraphView) Dragged(ev *fyne.DragEvent) {
 			n := g.a.p.NodeByID(g.down.node)
 			g.conn = true
 			g.connFrom = g.down.node + "." + g.down.port
-			g.connX1, g.connY1 = portPos(n, g.down.port, false)
+			g.connX1, g.connY1 = g.a.portWorld(n, g.down.port, false)
 		}
 		g.connTo = ev.Position
 		g.updateHot(ev.Position)
@@ -364,7 +412,7 @@ func (g *GraphView) Dragged(ev *fyne.DragEvent) {
 			src := g.a.p.NodeByID(fn)
 			g.conn, g.detached = true, true
 			g.connFrom = e.From
-			g.connX1, g.connY1 = portPos(src, fp, false)
+			g.connX1, g.connY1 = g.a.portWorld(src, fp, false)
 			g.a.markDirty()
 			g.down.kind = hitOut
 		}
@@ -406,15 +454,28 @@ func (g *GraphView) DragEnd() {
 		}
 		var ids []string
 		for _, n := range g.a.p.Nodes {
+			if g.a.hiddenIn(n.ID) != nil {
+				continue
+			}
 			nx, ny := float32(n.Pos[0]), float32(n.Pos[1])
 			if nx+nodeW >= x0 && nx <= x1 && ny+nodeHeight(n) >= y0 && ny <= y1 {
 				ids = append(ids, n.ID)
 			}
 		}
+		for _, gr := range g.a.p.Groups {
+			if gx, gy, gw, gh, ok := g.a.groupRect(gr); ok && gr.Collapsed && gx+gw >= x0 && gx <= x1 && gy+gh >= y0 && gy <= y1 {
+				ids = append(ids, gr.Nodes...)
+			}
+		}
+		g.a.selGroup = ""
 		g.a.selectMany(ids)
 		g.Refresh()
-	case g.down.kind == hitHead && g.dragged:
-		for _, id := range append(g.a.selectedIDs(), g.down.node) {
+	case (g.down.kind == hitHead || g.down.kind == hitGroup || g.down.kind == hitGroupToggle) && g.dragged:
+		ids := append(g.a.selectedIDs(), g.down.node)
+		if gr := g.a.p.GroupByID(g.down.group); gr != nil {
+			ids = append(ids, gr.Nodes...)
+		}
+		for _, id := range ids {
 			if n := g.a.p.NodeByID(id); n != nil {
 				n.Pos[0] = math.Round(n.Pos[0])
 				n.Pos[1] = math.Round(n.Pos[1])
@@ -786,6 +847,13 @@ func (r *graphRenderer) rebuild() {
 		}
 	}
 
+	// Cornici dei gruppi espansi.
+	for _, gr := range a.p.Groups {
+		if !gr.Collapsed {
+			r.groupFrame(gr)
+		}
+	}
+
 	// Archi.
 	for i, e := range a.p.Edges {
 		pts, ok := g.edgeWorld(e)
@@ -810,7 +878,14 @@ func (r *graphRenderer) rebuild() {
 
 	// Nodi.
 	for _, n := range a.p.Nodes {
-		r.node(n)
+		if a.hiddenIn(n.ID) == nil {
+			r.node(n)
+		}
+	}
+	for _, gr := range a.p.Groups {
+		if gr.Collapsed {
+			r.groupBox(gr)
+		}
 	}
 	if g.band {
 		x0, y0 := minf(g.bandA.X, g.bandB.X), minf(g.bandA.Y, g.bandB.Y)
@@ -972,4 +1047,24 @@ func diffColor(kind string) color.Color {
 		return rgb(0x7fb2ff)
 	}
 	return colWarn
+}
+
+// allIn: tutti i nodi indicati sono selezionati.
+func allIn(a *App, ids []string) bool {
+	for _, id := range ids {
+		if !a.inSelection(id) {
+			return false
+		}
+	}
+	return len(ids) > 0
+}
+
+// DoubleTapped: il doppio clic sulla testata di un gruppo lo comprime o lo espande.
+func (g *GraphView) DoubleTapped(ev *fyne.PointEvent) {
+	if h := g.hitTest(ev.Position); h.kind == hitGroup {
+		wx, wy := g.toWorld(ev.Position)
+		if x, y, w, _, ok := g.a.groupRect(g.a.p.GroupByID(h.group)); ok && wx >= x && wx <= x+w && wy <= y+headH {
+			g.a.toggleGroup(h.group)
+		}
+	}
 }

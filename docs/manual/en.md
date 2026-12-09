@@ -68,8 +68,8 @@ Unsaved changes are copied automatically every 20 seconds (every 5 seconds in th
 
 - **Menu bar**: all the functions, grouped, with icons and keyboard shortcuts.
   - **File**: New pipeline (Ctrl+N), Open… (Ctrl+O), Open example… (Ctrl+Shift+E), Save (Ctrl+S), Save as… (Ctrl+Shift+S), Import shell command…, Export… (Ctrl+E), Quit (Ctrl+Q).
-  - **Edit**: Undo (Ctrl+Z), Redo (Ctrl+Y), Cut (Ctrl+X), Copy, Paste, Paste over, Duplicate (Ctrl+D), Delete, Select all (Ctrl+A), Find node… (Ctrl+F). With the cursor in a text field, copy, paste, undo and select all act on the text.
-  - **View**: zoom in and out, Fit to window.
+  - **Edit**: Undo (Ctrl+Z), Redo (Ctrl+Y), Cut (Ctrl+X), Copy, Paste, Paste over, Duplicate (Ctrl+D), Delete, Group (Ctrl+G), Ungroup (Ctrl+Shift+G), Select all (Ctrl+A), Find node… (Ctrl+F). With the cursor in a text field, copy, paste, undo and select all act on the text.
+  - **View**: Inspector (F4), Inspector in a window, zoom in and out, Fit to window.
   - **Pipeline**: Add node (submenu with all the types), Add variable, Check, Go to error, Pipeline settings.
   - **Run**: Live preview, Full run (Ctrl+R), Resume run, Stop (Ctrl+.), Run profile…, Run history…, Schedule….
   - **Versions**: Compare versions…, Git history…, Publish as module…, Galaxy servers….
@@ -81,7 +81,10 @@ Unsaved changes are copied automatically every 20 seconds (every 5 seconds in th
 - **Canvas**: the nodes and their connections. Drag the background to move the view, use the mouse wheel to zoom and the icons at the bottom right to zoom and fit the view. Right-clicking a node opens the **context menu**: Cut, Copy, Paste, **Paste over**, Duplicate, Delete, **First row as header** and **Export the result** (TXT, CSV, TSV, ODS, XLSX); on the background, Paste at the clicked point and Select all.
 
   **Paste over** replaces the settings of the node with those of the single node in the clipboard, if it has the same type, after a confirmation: the identifier, position and connections of the node stay the same (only connections to ports that no longer exist are dropped), and Ctrl+Z undoes the operation. **Duplicate** instead creates a copy next to the original.
-- **Inspector** (right): the settings of the selected node; with no node selected, the settings of the pipeline. The **i** icons next to the fields show a description when the pointer is placed over them.
+- **Inspector** (right): the settings of the selected node; with no node selected, the settings of the pipeline. The **i** icons next to the fields show a description when the pointer is placed over them. The options are arranged in collapsible sections (General, Execution, Multiple cores, Inputs and outputs, Connections, Retries on error, Run as…): clicking a title opens or closes the section, and the state of the sections is kept from one node to the next and between sessions. F4, the toolbar icon or the close button hide and show the inspector; the detach button moves it into a separate window, which reattaches it when closed.
+
+  **Multiple editing**: with several nodes selected (Shift+click, Shift+drag on the background, Ctrl+A) the inspector shows only the options common to the selection. Nodes of the same type offer all the options of the type except the name; nodes of different types offer the shared options (execution, multiple cores, inputs and outputs for Command and Script, retries, Run as). The fields whose values differ between the nodes are listed at the top and are left empty; a change applies to every selected node and a single Ctrl+Z undoes it. The fields left unchanged keep the value of each node.
+- **Node groups**: Group (Ctrl+G, Edit menu or context menu) gathers the selected nodes into a group, drawn as a coloured frame with a name. A node belongs to one group only and groups are not nested. Clicking the header selects the group: the inspector shows its name, optional description and colour, followed by the options common to the nodes of the group. Dragging the header moves the group. The triangle, a double click on the header or the **Collapse** button reduce the group to a single box that exposes its **boundary ports**, i.e. the internal ports connected to external nodes, labelled "node · port"; internal connections are not drawn and boundary ports are connected like the ports of a node. **Ungroup** (Ctrl+Shift+G) removes the group and leaves the nodes unchanged. Groups are purely graphical: the file stores them in the `groups` section (id, name, desc, color, nodes, collapsed), while execution, cache and exports ignore them. The browser editor shows groups and can collapse, expand, move and ungroup them.
 - **Preview** (bottom): the output of the selected node, with the tabs Output, Text, Errors, Compare and Details.
 - **Dialogs** and wizards: they can be moved by dragging their background, title or labels; part of them always stays inside the main window.
 
@@ -949,6 +952,9 @@ On a cluster, *Items per job* runs several samples in a single job.
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo, Redo |
 | Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D | Cut, copy, paste, duplicate nodes |
 | Right click on a node or the background | Context menu |
+| Ctrl+G, Ctrl+Shift+G | Group the selected nodes, ungroup |
+| Double click on a group header | Collapse or expand the group |
+| F4 | Show or hide the inspector |
 | Ctrl+A | Select all nodes |
 | Shift+click, Shift+drag | Add to the selection, select an area |
 | Del | Delete the selected node or edge |

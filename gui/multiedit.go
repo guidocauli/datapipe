@@ -1,3 +1,5 @@
+//go:build !nogui
+
 // PipeNode Studio — Guido Cauli
 //
 // Modifica multipla: con più nodi selezionati l'ispettore mostra le sole

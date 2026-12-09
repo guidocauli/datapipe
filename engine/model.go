@@ -77,6 +77,8 @@ type Pipeline struct {
 	Vars        []Var     `yaml:"vars,omitempty" json:"vars"`
 	Nodes       []*Node   `yaml:"nodes" json:"nodes"`
 	Edges       []Edge    `yaml:"edges" json:"edges"`
+	// Groups: gruppi di nodi, solo grafici (esecuzione ed esportazioni li ignorano).
+	Groups []*Group `yaml:"groups,omitempty" json:"groups,omitempty"`
 	// Dir è la cartella di riferimento ({dir}, percorsi relativi). Non salvata.
 	Dir string `yaml:"-" json:"dir"`
 }
@@ -585,11 +587,13 @@ func Parse(b []byte) (*Pipeline, error) {
 		}
 	}
 	p.Version = FormatVersion // in memoria una pipeline è sempre alla versione attuale
+	p.CleanGroups()
 	return &p, nil
 }
 
 // Marshal produce lo YAML della pipeline.
 func (p *Pipeline) Marshal() ([]byte, error) {
+	p.CleanGroups()
 	cp := *p
 	cp.Version = RequiredFormat(p) // la versione più bassa che descrive la pipeline
 	// I valori delle variabili segrete non finiscono mai nel file.

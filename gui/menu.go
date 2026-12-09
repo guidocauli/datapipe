@@ -32,6 +32,8 @@ const (
 var (
 	iconExamples  = svgIcon("science", "M19.8 18.4L14 10.67V6.5l1.35-1.69c.26-.33.03-.81-.39-.81H9.04c-.42 0-.65.48-.39.81L10 6.5v4.17L4.2 18.4c-.49.66-.02 1.6.8 1.6h14c.82 0 1.29-.94.8-1.6z")
 	iconDuplicate = svgIcon("control_point_duplicate", "M16 8h-2v3h-3v2h3v3h2v-3h3v-2h-3zM2 12c0-2.79 1.64-5.2 4.01-6.32V3.52C2.52 4.76 0 8.09 0 12s2.52 7.24 6.01 8.48v-2.16C3.64 17.2 2 14.79 2 12zm13-9c-4.96 0-9 4.04-9 9s4.04 9 9 9 9-4.04 9-9-4.04-9-9-9zm0 16c-3.86 0-7-3.14-7-7s3.14-7 7-7 7 3.14 7 7-3.14 7-7 7z")
+	iconGroup     = svgIcon("group_work", "M3 3h8v2H5v6H3V3zm18 0v8h-2V5h-6V3h8zM3 21v-8h2v6h6v2H3zm18 0h-8v-2h6v-6h2v8zM8 8h8v8H8z")
+	iconUngroup   = svgIcon("ungroup", "M3 3h6v2H5v4H3V3zm18 0v6h-2V5h-4V3h6zM3 21v-6h2v4h4v2H3zm18 0h-6v-2h4v-4h2v6zM8 8h3v3H8zm5 5h3v3h-3z")
 	iconSelectAll = svgIcon("select_all", "M3 5h2V3c-1.1 0-2 .9-2 2zm0 8h2v-2H3v2zm4 8h2v-2H7v2zM3 9h2V7H3v2zm10-6h-2v2h2V3zm6 0v2h2c0-1.1-.9-2-2-2zM5 21v-2H3c0 1.1.9 2 2 2zm-2-4h2v-2H3v2zM9 3H7v2h2V3zm2 18h2v-2h-2v2zm8-8h2v-2h-2v2zm0 8c1.1 0 2-.9 2-2h-2v2zm0-12h2V7h-2v2zm0 8h2v-2h-2v2zm-4 4h2v-2h-2v2zm0-16h2V3h-2v2zM7 17h10V7H7v10zm2-8h6v6H9V9z")
 	iconCompare   = svgIcon("compare_arrows", "M9.01 14H2v2h7.01v3L13 15l-3.99-4v3zm5.98-1v-3H22V8h-7.01V5L11 9l3.99 4z")
 	iconGit       = svgIcon("commit", "M16.9 11a5 5 0 0 0-9.8 0H2v2h5.1a5 5 0 0 0 9.8 0H22v-2h-5.1zM12 15c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3z")
@@ -119,6 +121,9 @@ func (a *App) buildMenu() {
 			}
 		}),
 		m.dup, m.del,
+		fyne.NewMenuItemSeparator(),
+		item("gui.menu.group", iconGroup, key(fyne.KeyG, ctrl), a.groupSelection),
+		item("gui.menu.ungroup", iconUngroup, key(fyne.KeyG, ctrl|fyne.KeyModifierShift), a.ungroupSelection),
 		fyne.NewMenuItemSeparator(),
 		item("gui.menu.select_all", iconSelectAll, key(fyne.KeyA, ctrl), a.textAware(&fyne.ShortcutSelectAll{}, a.selectAll)),
 		item("gui.menu.find", theme.SearchIcon(), key(fyne.KeyF, ctrl), a.findNodeDialog),

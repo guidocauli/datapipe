@@ -81,6 +81,7 @@ type App struct {
 	multi         map[string]bool // selezione multipla (oltre a sel)
 	mproxy        *multiProxy     // delegato della modifica multipla
 	applyingMulti bool
+	selGroup      string // gruppo selezionato come tale
 	undo          []string
 	redo          []string
 	undoTimer     *time.Timer
@@ -423,12 +424,14 @@ func (a *App) shutdown() {
 func (a *App) isSelected(id string) bool { return a.sel.kind == selNode && a.sel.id == id }
 
 func (a *App) selectNode(id string) {
+	a.selGroup = ""
 	a.multi = nil
 	a.sel = selection{kind: selNode, id: id}
 	a.afterSelect()
 }
 
 func (a *App) selectEdge(i int) {
+	a.selGroup = ""
 	a.multi = nil
 	a.sel = selection{kind: selEdge, edge: i}
 	a.afterSelect()
@@ -438,6 +441,7 @@ func (a *App) selectNone() {
 	if a.sel.kind == selNone && len(a.multi) == 0 {
 		return
 	}
+	a.selGroup = ""
 	a.multi = nil
 	a.sel = selection{}
 	a.afterSelect()
@@ -468,6 +472,7 @@ func (a *App) onEdit(rerun bool) {
 }
 
 func (a *App) afterGraphChange() {
+	a.p.CleanGroups()
 	a.diffMarks = nil
 	a.markDirty()
 	a.graph.Refresh()

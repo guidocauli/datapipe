@@ -68,8 +68,8 @@ Le modifiche non salvate vengono copiate automaticamente ogni 20 secondi (nell'e
 
 - **Barra dei menu**: raccoglie tutte le funzioni, raggruppate per categoria, con icone e scorciatoie da tastiera.
   - **File**: Nuova pipeline (Ctrl+N), Apri… (Ctrl+O), Apri esempio… (Ctrl+Maiusc+E), Salva (Ctrl+S), Salva con nome… (Ctrl+Maiusc+S), Importa comando di shell…, Export… (Ctrl+E), Esci (Ctrl+Q).
-  - **Modifica**: Annulla (Ctrl+Z), Ripeti (Ctrl+Y), Taglia (Ctrl+X), Copia, Incolla, Incolla sovrascrivendo, Duplica (Ctrl+D), Elimina, Seleziona tutto (Ctrl+A), Trova nodo… (Ctrl+F). Quando il cursore si trova in un campo di testo, i comandi copia, incolla, annulla e seleziona tutto operano sul testo.
-  - **Visualizza**: zoom avanti e indietro, Adatta alla finestra.
+  - **Modifica**: Annulla (Ctrl+Z), Ripeti (Ctrl+Y), Taglia (Ctrl+X), Copia, Incolla, Incolla sovrascrivendo, Duplica (Ctrl+D), Elimina, Raggruppa (Ctrl+G), Separa (Ctrl+Maiusc+G), Seleziona tutto (Ctrl+A), Trova nodo… (Ctrl+F). Quando il cursore si trova in un campo di testo, i comandi copia, incolla, annulla e seleziona tutto operano sul testo.
+  - **Visualizza**: Ispettore (F4), Ispettore in una finestra, zoom avanti e indietro, Adatta alla finestra.
   - **Pipeline**: Aggiungi nodo (sottomenu con tutti i tipi), Aggiungi variabile, Controlla, Vai all'errore, Impostazioni della pipeline.
   - **Esegui**: Anteprima live, Run completo (Ctrl+R), Riprendi run, Stop (Ctrl+.), Profilo del run…, Storico dei run…, Pianifica….
   - **Versioni**: Confronta versioni…, Cronologia git…, Pubblica come modulo…, Server Galaxy….
@@ -81,7 +81,10 @@ Le modifiche non salvate vengono copiate automaticamente ogni 20 secondi (nell'e
 - **Canvas**: contiene i nodi e i collegamenti. Il trascinamento dello sfondo sposta la vista, la rotella del mouse regola lo zoom e le icone in basso a destra consentono zoom e adattamento alla finestra. Il clic destro su un nodo apre il **menu contestuale**: Taglia, Copia, Incolla, **Incolla sovrascrivendo**, Duplica, Elimina, **Prima riga come intestazione** e **Esporta il risultato** (TXT, CSV, TSV, ODS, XLSX); sullo sfondo, Incolla nel punto del clic e Seleziona tutto.
 
   **Incolla sovrascrivendo** sostituisce le impostazioni del nodo con quelle dell'unico nodo negli appunti, purché dello stesso tipo, dopo una richiesta di conferma: identificativo, posizione e collegamenti del nodo restano invariati (cadono solo i collegamenti verso porte che non esistono più), e l'operazione si annulla con Ctrl+Z. **Duplica** crea invece una copia accanto all'originale.
-- **Ispettore** (a destra): mostra le impostazioni del nodo selezionato o, in assenza di selezione, quelle della pipeline. Le icone **i** accanto ai campi ne visualizzano la descrizione al passaggio del mouse.
+- **Ispettore** (a destra): mostra le impostazioni del nodo selezionato o, in assenza di selezione, quelle della pipeline. Le icone **i** accanto ai campi ne visualizzano la descrizione al passaggio del mouse. Le opzioni sono suddivise in sezioni comprimibili (Generale, Esecuzione, Core multipli, Ingressi e uscite, Collegamenti, Tentativi in caso di errore, Esegui come…): il clic sul titolo apre o chiude la sezione e lo stato delle sezioni viene conservato tra un nodo e l'altro e tra una sessione e l'altra. L'ispettore si nasconde e si mostra con F4, con l'icona della barra degli strumenti o con il pulsante di chiusura; il pulsante di sgancio lo trasferisce in una finestra separata, che alla chiusura lo riaggancia.
+
+  **Modifica multipla**: con più nodi selezionati (Maiusc+clic, Maiusc+trascinamento sullo sfondo, Ctrl+A) l'ispettore mostra le sole opzioni comuni alla selezione. Con nodi dello stesso tipo sono disponibili tutte le opzioni del tipo, escluso il nome; con tipi diversi le opzioni condivise (esecuzione, core multipli, ingressi e uscite per Comando e Script, tentativi, Esegui come). I campi i cui valori differiscono tra i nodi sono elencati in testa e risultano vuoti; una modifica si applica a tutti i nodi selezionati e si annulla con un solo Ctrl+Z. I campi non modificati conservano il valore di ciascun nodo.
+- **Gruppi di nodi**: Raggruppa (Ctrl+G, menu Modifica o menu contestuale) riunisce i nodi selezionati in un gruppo, disegnato come una cornice colorata con nome. Un nodo appartiene a un solo gruppo e i gruppi non si annidano. Il clic sulla testata seleziona il gruppo: l'ispettore ne mostra nome, descrizione facoltativa e colore, seguiti dalle opzioni comuni dei nodi del gruppo. Il trascinamento della testata sposta il gruppo. Il triangolo, il doppio clic sulla testata o il pulsante **Comprimi** riducono il gruppo a un unico riquadro che espone le **porte di confine**, cioè le porte interne collegate a nodi esterni, indicate come «nodo · porta»; i collegamenti interni non sono visualizzati e le porte di confine si collegano come quelle di un nodo. **Separa** (Ctrl+Maiusc+G) elimina il gruppo lasciando i nodi invariati. I gruppi sono esclusivamente grafici: il file li memorizza nella sezione `groups` (id, name, desc, color, nodes, collapsed), mentre esecuzione, cache ed export non ne tengono conto. L'editor nel browser visualizza i gruppi e consente di comprimerli, espanderli, spostarli e separarli.
 - **Anteprima** (in basso): mostra l'output del nodo selezionato, con le schede Output, Testo, Errori, Confronto e Dettagli.
 - **Finestre di dialogo** e wizard: si spostano trascinandone lo sfondo, il titolo o le etichette; restano comunque in parte visibili all'interno della finestra principale.
 
@@ -946,6 +949,9 @@ Su un cluster, *Elementi per job* consente di eseguire più campioni in un solo 
 | Ctrl+Z, Ctrl+Maiusc+Z o Ctrl+Y | Annulla, Ripeti |
 | Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D | Taglia, copia, incolla, duplica i nodi |
 | Clic destro su un nodo o sullo sfondo | Menu contestuale |
+| Ctrl+G, Ctrl+Maiusc+G | Raggruppa i nodi selezionati, separa il gruppo |
+| Doppio clic sulla testata di un gruppo | Comprime o espande il gruppo |
+| F4 | Mostra o nasconde l'ispettore |
 | Ctrl+A | Seleziona tutti i nodi |
 | Maiusc+clic, Maiusc+trascinamento | Aggiunge alla selezione, seleziona un'area |
 | Canc | Elimina il nodo o l'arco selezionato |

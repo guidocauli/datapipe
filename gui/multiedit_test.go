@@ -1,3 +1,5 @@
+//go:build !nogui
+
 // PipeNode Studio — Guido Cauli
 
 package gui
@@ -7,6 +9,7 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
@@ -23,6 +26,8 @@ func inspectorText(a *App) string {
 		case *widget.RichText:
 			b.WriteString(w.String() + "\n")
 		case *widget.Button:
+			b.WriteString(w.Text + "\n")
+		case *canvas.Text:
 			b.WriteString(w.Text + "\n")
 		}
 		return false

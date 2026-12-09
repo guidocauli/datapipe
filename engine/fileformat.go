@@ -30,6 +30,10 @@
 //	   programmi con l'utente sbagliato.
 //	6  Unione riga per riga (mode: lines, join_sep). Solo valori e campi
 //	   nuovi: una versione precedente prenderebbe solo il primo ramo.
+//
+// I gruppi di nodi (groups: id, name, desc, color, nodes, collapsed) sono
+// solo grafici e non cambiano la versione: una versione precedente li
+// segnala come campo sconosciuto ed esegue la pipeline nello stesso modo.
 package engine
 
 import (
@@ -249,6 +253,15 @@ func UnknownFields(b []byte) []string {
 				id = x.Value
 			}
 			check(n, yamlKeys(reflect.TypeOf(Node{})), "node "+id)
+		}
+	}
+	if groups := mapGet(root, "groups"); groups != nil && groups.Kind == yaml.SequenceNode {
+		for _, g := range groups.Content {
+			id := ""
+			if x := mapGet(g, "id"); x != nil {
+				id = x.Value
+			}
+			check(g, yamlKeys(reflect.TypeOf(Group{})), "group "+id)
 		}
 	}
 	if edges := mapGet(root, "edges"); edges != nil && edges.Kind == yaml.SequenceNode {

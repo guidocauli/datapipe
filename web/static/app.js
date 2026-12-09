@@ -438,6 +438,148 @@ function baseSummary(n) {
   return '';
 }
 
+// ---------------------------------------------------------------- gruppi
+// Gruppi di nodi, solo grafici: cornice attorno ai nodi o riquadro compresso
+// con le porte di confine (porte interne collegate a nodi esterni).
+
+const GPAD = 18, GHEAD = 28, GW = 260;
+const groups = () => S.p.groups || [];
+const groupOf = (id) => groups().find((g) => (g.nodes || []).includes(id));
+function hiddenIn(id) { const g = groupOf(id); return g && g.collapsed ? g : null; }
+
+function groupBounds(g) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const id of g.nodes || []) {
+    const n = nodeById(id);
+    if (!n) continue;
+    x0 = Math.min(x0, n.pos[0]); y0 = Math.min(y0, n.pos[1]);
+    x1 = Math.max(x1, n.pos[0] + W); y1 = Math.max(y1, n.pos[1] + nodeHeight(n));
+  }
+  return x0 === Infinity ? null : [x0, y0, x1, y1];
+}
+
+function groupPorts(g) {
+  const inG = new Set(g.nodes || []), seen = new Set(), ins = [], outs = [];
+  for (const e of S.p.edges) {
+    const fn = refNode(e.from), tn = refNode(e.to);
+    if (inG.has(tn) && !inG.has(fn) && !seen.has('i' + e.to)) { seen.add('i' + e.to); ins.push([tn, refPort(e.to)]); }
+    else if (inG.has(fn) && !inG.has(tn) && !seen.has('o' + e.from)) { seen.add('o' + e.from); outs.push([fn, refPort(e.from)]); }
+  }
+  return [ins, outs];
+}
+
+function groupBox(g) {
+  const b = groupBounds(g);
+  if (!b) return null;
+  const [ins, outs] = groupPorts(g);
+  return { x: b[0], y: b[1], w: GW, h: HEAD + SUM + Math.max(ins.length, outs.length, 1) * PROW + 6, ins, outs };
+}
+
+// posizione di una porta tenendo conto dei gruppi compressi
+function portWorld(n, port, dir) {
+  const g = hiddenIn(n.id);
+  if (!g) return portPos(n, port, dir);
+  const box = groupBox(g);
+  const list = dir === 'in' ? box.ins : box.outs;
+  const i = list.findIndex(([id, p]) => id === n.id && p === port);
+  const y = i < 0 ? box.y + HEAD / 2 : box.y + HEAD + SUM + i * PROW + PROW / 2 + 1.5;
+  return [dir === 'in' ? box.x - 1 : box.x + box.w + 1, y];
+}
+
+function groupLabel(id, port) {
+  const n = nodeById(id);
+  return (n ? (n.label || TYPES[n.type].name) : id) + ' · ' + portLabel(port);
+}
+
+function groupStatus(g) {
+  const st = (g.nodes || []).map((id) => S.results[id] && S.results[id].status);
+  if (st.includes('error') || st.includes('blocked')) return 'error';
+  if (st.includes('running')) return 'running';
+  if (st.includes('waiting')) return 'waiting';
+  if (st.length && st.every((x) => x === 'ok' || x === 'skipped') && st.includes('ok')) return 'ok';
+  return '';
+}
+
+function groupHead(g, w) {
+  return el('div', { class: 'ghead', 'data-group': g.id, style: `background: ${g.color || '#4fd1c5'}38` },
+    el('span', { class: 'gtog', 'data-group': g.id, title: t(g.collapsed ? 'gui.group.expand' : 'gui.group.collapse'), text: g.collapsed ? '▸' : '▾', style: `color: ${g.color || '#4fd1c5'}` }),
+    el('span', { class: 'lbl', text: g.name || g.id, title: g.desc || '' }),
+    el('span', { class: 'st', text: t('gui.group.count', (g.nodes || []).length) }),
+    el('span', { class: 'gsep', 'data-group': g.id, title: t('gui.group.ungroup_tip'), text: '×' }));
+}
+
+// Cornici sotto gli archi; le testate stanno nel livello dei nodi, sopra gli archi.
+function renderGroups(heads) {
+  const box = $('#groups');
+  if (!box) return;
+  box.textContent = '';
+  if (heads) heads.querySelectorAll('.gfhead').forEach((h) => h.remove());
+  for (const g of groups()) {
+    if (g.collapsed) continue;
+    const b = groupBounds(g);
+    if (!b) continue;
+    const c = g.color || '#4fd1c5';
+    box.append(el('div', {
+      class: 'gframe', 'data-group': g.id,
+      style: `left:${b[0] - GPAD}px; top:${b[1] - GPAD - GHEAD}px; width:${b[2] - b[0] + 2 * GPAD}px; height:${b[3] - b[1] + 2 * GPAD + GHEAD}px; border-color:${c}b0; background:${c}12`,
+    }));
+    if (heads) {
+      const h = groupHead(g);
+      h.classList.add('gfhead');
+      h.style.cssText += `;left:${b[0] - GPAD + 1.5}px; top:${b[1] - GPAD - GHEAD + 1.5}px; width:${b[2] - b[0] + 2 * GPAD - 3}px`;
+      heads.append(h);
+    }
+  }
+}
+
+function groupNodeEl(g) {
+  const box = groupBox(g);
+  if (!box) return null;
+  const st = groupStatus(g);
+  const ports = el('div', { class: 'ports' });
+  for (let i = 0; i < Math.max(box.ins.length, box.outs.length, 1); i++) {
+    const row = el('div', { class: 'prow' });
+    if (box.ins[i]) {
+      const [id, p] = box.ins[i];
+      row.append(el('span', { class: 'port in on', 'data-node': id, 'data-port': p, title: t('web.port.in') + id + '.' + p }),
+        el('span', { class: 'pl', text: groupLabel(id, p) }));
+    }
+    if (box.outs[i]) {
+      const [id, p] = box.outs[i];
+      const r = S.results[id];
+      row.append(el('span', { class: 'pr', text: groupLabel(id, p) }),
+        el('span', { class: 'port out' + (r && r.active && r.active[p] ? ' on' : ''), 'data-node': id, 'data-port': p, title: t('web.port.out') + id + '.' + p }));
+    }
+    ports.append(row);
+  }
+  return el('div', { class: `node group st-${st || 'none'}`, 'data-group': g.id, style: `left:${box.x}px; top:${box.y}px; width:${box.w}px` },
+    groupHead(g),
+    el('div', { class: 'sum', title: g.desc || '' }, el('span', { text: g.desc || t('gui.group.count', (g.nodes || []).length) })),
+    ports);
+}
+
+function toggleGroup(id) {
+  const g = groups().find((x) => x.id === id);
+  if (!g) return;
+  g.collapsed = !g.collapsed;
+  markDirty();
+  render();
+}
+
+function ungroup(id) {
+  S.p.groups = groups().filter((g) => g.id !== id);
+  if (!S.p.groups.length) delete S.p.groups;
+  markDirty();
+  render();
+}
+
+function cleanGroups() {
+  if (!S.p.groups) return;
+  for (const g of S.p.groups) g.nodes = (g.nodes || []).filter((id) => nodeById(id));
+  S.p.groups = S.p.groups.filter((g) => g.nodes.length);
+  if (!S.p.groups.length) delete S.p.groups;
+}
+
 function snippet(n) {
   const r = S.results[n.id];
   if (!r) return '';
@@ -454,7 +596,9 @@ function snippet(n) {
 function renderNodes() {
   const box = $('#nodes');
   box.textContent = '';
+  renderGroups(box);
   for (const n of S.p.nodes) {
+    if (hiddenIn(n.id)) continue;
     const tt = TYPES[n.type];
     const r = S.results[n.id];
     const st = r ? r.status : '';
@@ -496,6 +640,9 @@ function renderNodes() {
     ports);
     box.append(div);
   }
+  for (const g of groups()) {
+    if (g.collapsed) { const d = groupNodeEl(g); if (d) box.append(d); }
+  }
   $('#hint').classList.toggle('hidden', S.p.nodes.length > 0);
   // da tastiera il focus resta sul nodo anche quando i nodi si ridisegnano
   if (S.kbFocus) {
@@ -511,9 +658,11 @@ function renderEdges() {
   S.p.edges.forEach((e, i) => {
     const a = nodeById(refNode(e.from)), b = nodeById(refNode(e.to));
     if (!a || !b) return;
-    const [x1, y1] = portPos(a, refPort(e.from), 'out');
-    const [x2, y2] = portPos(b, refPort(e.to), 'in');
-    const d = curve(x1, y1, x2, y2, a);
+    const ga = hiddenIn(a.id);
+    if (ga && ga === hiddenIn(b.id)) return; // arco interno a un gruppo compresso
+    const [x1, y1] = portWorld(a, refPort(e.from), 'out');
+    const [x2, y2] = portWorld(b, refPort(e.to), 'in');
+    const d = curve(x1, y1, x2, y2, ga ? null : a);
     const ra = S.results[a.id];
     const flow = ra && ra.active && ra.active[refPort(e.from)];
     const sel = S.sel && S.sel.kind === 'edge' && S.sel.id === i;
@@ -535,7 +684,7 @@ function renderEdges() {
 }
 
 function render() {
-  renderNodes();
+  renderNodes(); // disegna anche i gruppi
   renderEdges();
 }
 
@@ -1382,6 +1531,7 @@ function duplicateNode(n) {
 function deleteNode(id) {
   S.p.nodes = S.p.nodes.filter((n) => n.id !== id);
   S.p.edges = S.p.edges.filter((e) => refNode(e.from) !== id && refNode(e.to) !== id);
+  cleanGroups();
   delete S.results[id];
   delete S.argsText[id];
   select(null);
@@ -1430,7 +1580,7 @@ function setupCanvas() {
     const port = ev.target.closest('.port');
     if (port && port.classList.contains('out')) {
       const n = nodeById(port.dataset.node);
-      const [x1, y1] = portPos(n, port.dataset.port, 'out');
+      const [x1, y1] = portWorld(n, port.dataset.port, 'out');
       S.drag = { kind: 'connect', from: n.id + '.' + port.dataset.port, x1, y1, to: null };
       ev.preventDefault();
       return;
@@ -1443,7 +1593,7 @@ function setupCanvas() {
         const e = S.p.edges[idx];
         S.p.edges.splice(idx, 1);
         const n = nodeById(refNode(e.from));
-        const [x1, y1] = portPos(n, refPort(e.from), 'out');
+        const [x1, y1] = portWorld(n, refPort(e.from), 'out');
         S.drag = { kind: 'connect', from: e.from, x1, y1, to: toWorld(ev.clientX, ev.clientY), detached: true };
         markDirty();
         renderEdges();
@@ -1454,6 +1604,22 @@ function setupCanvas() {
     }
     const hit = ev.target.closest('path.hit');
     if (hit) { select({ kind: 'edge', id: Number(hit.dataset.edge) }); return; }
+    const gtog = ev.target.closest('.gtog, .gsep');
+    if (gtog) {
+      if (gtog.classList.contains('gtog')) toggleGroup(gtog.dataset.group); else ungroup(gtog.dataset.group);
+      ev.preventDefault();
+      return;
+    }
+    const ghead = ev.target.closest('.ghead');
+    if (ghead) {
+      const g = groups().find((x) => x.id === ghead.dataset.group);
+      if (g) {
+        S.drag = { kind: 'group', sx: ev.clientX, sy: ev.clientY, moved: false,
+          start: (g.nodes || []).map((id) => nodeById(id)).filter(Boolean).map((n) => [n, n.pos[0], n.pos[1]]) };
+        ev.preventDefault();
+      }
+      return;
+    }
     const nodeEl = ev.target.closest('.node');
     if (nodeEl) {
       const id = nodeEl.dataset.id;
@@ -1484,6 +1650,12 @@ function setupCanvas() {
       const div = document.querySelector(`.node[data-id="${CSS.escape(d.id)}"]`);
       if (div) { div.style.left = n.pos[0] + 'px'; div.style.top = n.pos[1] + 'px'; }
       renderEdges();
+      renderGroups($('#nodes'));
+    } else if (d.kind === 'group') {
+      const dx = (ev.clientX - d.sx) / S.view.k, dy = (ev.clientY - d.sy) / S.view.k;
+      for (const [n, ox, oy] of d.start) n.pos = [Math.round(ox + dx), Math.round(oy + dy)];
+      d.moved = true;
+      render();
     } else if (d.kind === 'connect') {
       d.to = toWorld(ev.clientX, ev.clientY);
       document.querySelectorAll('.port.hot').forEach((p) => p.classList.remove('hot'));
@@ -1500,7 +1672,7 @@ function setupCanvas() {
     S.drag = null;
     canvas.classList.remove('panning');
     if (d.kind === 'pan' && !d.moved) select(null);
-    if (d.kind === 'node' && d.moved) markDirty();
+    if ((d.kind === 'node' || d.kind === 'group') && d.moved) markDirty();
     if (d.kind === 'connect') {
       document.querySelectorAll('.port.hot').forEach((p) => p.classList.remove('hot'));
       const tt = document.elementFromPoint(ev.clientX, ev.clientY);

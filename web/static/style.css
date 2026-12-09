@@ -87,6 +87,17 @@ h3 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing
 .zoombox button { padding: 1px 8px; border: none; }
 .zoombox span { color: var(--muted); font-size: 11px; width: 40px; text-align: center; }
 
+#groups { position: absolute; left: 0; top: 0; }
+.gframe { position: absolute; border: 1.5px solid; border-radius: 12px; }
+.ghead { height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 9px; border-radius: 10px 10px 0 0; cursor: move; user-select: none; }
+.ghead.gfhead { position: absolute; box-sizing: border-box; }
+.ghead .gtog { cursor: pointer; font-weight: 700; width: 12px; }
+.ghead .lbl { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+.ghead .st { font-size: 10px; color: var(--muted); white-space: nowrap; }
+.ghead .gsep { cursor: pointer; color: var(--muted); padding: 0 2px; }
+.ghead .gsep:hover { color: var(--err); }
+.node.group .ghead { height: 30px; border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; }
+.node.group .prow .pl, .node.group .prow .pr { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .node { position: absolute; width: 220px; background: var(--panel); border: 1.5px solid #343c4a; border-radius: 9px; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: default; user-select: none; }
 .node.sel { box-shadow: 0 0 0 2px var(--accent), 0 4px 14px rgba(0,0,0,.35); }
 .node .head { height: 30px; display: flex; align-items: center; gap: 7px; padding: 0 9px; border-bottom: 1px solid var(--border); cursor: move; border-radius: 8px 8px 0 0; }

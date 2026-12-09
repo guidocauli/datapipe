@@ -197,7 +197,9 @@ func langOpts() []opt {
 func (a *App) renderInspector() {
 	box := container.NewVBox()
 	n := a.selectedNode()
-	if ids := a.selectedIDs(); len(ids) > 1 {
+	if gr := a.selectedGroup(); gr != nil {
+		a.groupInspector(box, gr)
+	} else if ids := a.selectedIDs(); len(ids) > 1 {
 		a.multiInspector(box, ids)
 	} else if n == nil {
 		a.mproxy = nil

@@ -6,6 +6,11 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+### Added
+- **Inspector**: hidden and shown with F4, the toolbar icon or its close button, and detachable into a separate window; its options are arranged in collapsible sections whose state is remembered.
+- **Multiple editing**: with several nodes selected, the inspector edits the options common to the selection (all the options of the type for nodes of the same type, the shared options for different types); differing values are listed and left empty, a change applies to every selected node and is undone in one step.
+- **Node groups**: *Group* (Ctrl+G) gathers the selected nodes in a frame with name, optional description and colour; a group can be collapsed into a single box exposing its boundary ports ("node · port"), moved, edited in the inspector together with the common options of its nodes, and separated with *Ungroup* (Ctrl+Shift+G). Groups are purely graphical (`groups` section of the file, no change of file format version) and are shown, collapsed, expanded, moved and ungrouped in the browser editor as well.
+
 ## [2026.12.11] — 2026-12-09
 
 ### Added

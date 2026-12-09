@@ -57,6 +57,7 @@ func (a *App) inSelection(id string) bool {
 }
 
 func (a *App) toggleSelect(id string) {
+	a.selGroup = ""
 	if len(a.multi) == 0 {
 		a.multi = map[string]bool{}
 		if a.sel.kind == selNode {
@@ -715,6 +716,8 @@ func (a *App) editorShortcuts() {
 	add(fyne.KeyC, ctrl, a.copySelection)
 	add(fyne.KeyV, ctrl, a.pasteNodes)
 	add(fyne.KeyD, ctrl, a.duplicateSelection)
+	add(fyne.KeyG, ctrl, a.groupSelection)
+	add(fyne.KeyG, ctrl|fyne.KeyModifierShift, a.ungroupSelection)
 	add(fyne.KeyA, ctrl, a.selectAll)
 	add(fyne.KeyF, ctrl, a.findNodeDialog)
 	add(fyne.KeyR, ctrl, a.fullRun)
