@@ -28,7 +28,7 @@ import (
 func (a *App) securityInspector(box *fyne.Container) {
 	set := a.p.Settings
 	box.Add(widget.NewSeparator())
-	box.Add(fieldLabel(i18n.T("gui.security.section")))
+	box.Add(sectionLabel(i18n.T("gui.security.section")))
 	note := i18n.T("gui.security.sandbox_note")
 	if err := engine.SandboxAvailable(); err != nil {
 		note = i18n.T("gui.security.unavailable") + err.Error() + "."

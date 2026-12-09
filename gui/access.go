@@ -47,7 +47,7 @@ func (a *App) applyAccessibility() {
 // accanto alla lingua).
 func (a *App) accessibilitySetting(box *fyne.Container) {
 	box.Add(widget.NewSeparator())
-	box.Add(fieldLabel(i18n.T("gui.access.section")))
+	box.Add(sectionLabel(i18n.T("gui.access.section")))
 	pr := a.app.Preferences()
 	scales := []float64{0.9, 1, 1.15, 1.3, 1.5}
 	var opts []opt

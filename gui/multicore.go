@@ -52,7 +52,7 @@ func parallelOpts() []opt {
 
 // coreFields: core usati dal programma, divisione dell'input, riduzione.
 func (a *App) coreFields(box *fyne.Container, n *engine.Node, dataParallel bool) {
-	box.Add(fieldLabel(i18n.T("gui.cpu.section")))
+	box.Add(sectionLabel(i18n.T("gui.cpu.section")))
 	cpus := field(i18n.T("gui.cpu.program_cores"), numEntry(float64(n.CPUs), "1", func(v float64, _ bool) {
 		n.CPUs = int(v)
 		a.onEdit(true)
@@ -118,7 +118,7 @@ func (a *App) startCoreMeter(lbl *widget.Label) {
 func (a *App) clusterSetting(box *fyne.Container) {
 	set := a.p.Settings
 	box.Add(widget.NewSeparator())
-	box.Add(fieldLabel(i18n.T("gui.cluster.section")))
+	box.Add(sectionLabel(i18n.T("gui.cluster.section")))
 	box.Add(field(i18n.T("gui.cluster.kind"), choice([]opt{{"", i18n.T("gui.cluster.none")}, {engine.ClusterSlurm, "Slurm"}, {engine.ClusterHTCondor, "HTCondor"}}, set.Cluster,
 		func(v string) { set.Cluster = v; a.renderInspector(); a.onEdit(false) }), i18n.T("gui.cluster.kind_help")))
 	if set.Cluster == "" {
@@ -148,7 +148,7 @@ func (a *App) clusterSetting(box *fyne.Container) {
 func (a *App) executorSetting(box *fyne.Container) {
 	set := a.p.Settings
 	box.Add(widget.NewSeparator())
-	box.Add(fieldLabel(i18n.T("gui.executor.section")))
+	box.Add(sectionLabel(i18n.T("gui.executor.section")))
 	box.Add(field(i18n.T("gui.executor.kind"), choice([]opt{{"", "PipeNode Studio"}, {engine.ExecNextflow, "Nextflow"}}, set.Executor,
 		func(v string) { set.Executor = v; a.renderInspector(); a.onEdit(false) }), i18n.T("gui.executor.kind_help")))
 	if set.Executor != engine.ExecNextflow {

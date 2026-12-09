@@ -50,6 +50,7 @@ type menuState struct {
 	undo, redo                    *fyne.MenuItem
 	copy, dup, del                *fyne.MenuItem
 	live, run, resume, stop, errI *fyne.MenuItem
+	insp, inspDetach              *fyne.MenuItem
 	sig                           string
 }
 
@@ -123,7 +124,11 @@ func (a *App) buildMenu() {
 		item("gui.menu.find", theme.SearchIcon(), key(fyne.KeyF, ctrl), a.findNodeDialog),
 	)
 
+	m.insp = item("gui.menu.inspector", iconInspector, key(fyne.KeyF4, 0), a.toggleInspector)
+	m.inspDetach = item("gui.menu.inspector_detach", theme.ViewFullScreenIcon(), nil, a.toggleDetachInspector)
 	view := fyne.NewMenu(i18n.T("gui.menu.view"),
+		m.insp, m.inspDetach,
+		fyne.NewMenuItemSeparator(),
 		item("gui.menu.zoom_in", theme.ZoomInIcon(), nil, func() { a.graph.zoomCenter(1.2) }),
 		item("gui.menu.zoom_out", theme.ZoomOutIcon(), nil, func() { a.graph.zoomCenter(1 / 1.2) }),
 		item("gui.menu.fit", theme.ZoomFitIcon(), nil, func() { a.graph.fit() }),
@@ -204,7 +209,10 @@ func (a *App) syncMenu() {
 	set(m.resume, a.resumeBtn != nil && a.resumeBtn.Visible() && !running)
 	set(m.errI, a.errBtn != nil && a.errBtn.Visible())
 	m.live.Checked = a.live.Checked
-	sig := fmt.Sprint(m.undo.Disabled, m.redo.Disabled, sel, running, m.resume.Disabled, m.errI.Disabled, m.live.Checked)
+	m.insp.Checked = !a.insp.hidden
+	m.inspDetach.Checked = a.insp.detached
+	sig := fmt.Sprint(m.undo.Disabled, m.redo.Disabled, sel, running, m.resume.Disabled, m.errI.Disabled, m.live.Checked,
+		m.insp.Checked, m.inspDetach.Checked)
 	if sig == m.sig {
 		return
 	}
@@ -247,3 +255,6 @@ func (a *App) aboutDialog() {
 		disclaimer)
 	dialog.ShowCustom(i18n.T("gui.menu.about"), i18n.T("common.close"), body, a.win)
 }
+
+// updateInspectorMenu allinea le voci dell'ispettore nel menu Visualizza.
+func (a *App) updateInspectorMenu() { a.syncMenu() }

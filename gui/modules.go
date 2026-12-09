@@ -336,7 +336,7 @@ func paramLine(v engine.Var) string {
 // modulo, storia git e confronto (ispettore della pipeline).
 func (a *App) moduleSection(box *fyne.Container) {
 	box.Add(widget.NewSeparator())
-	box.Add(fieldLabel(i18n.T("gui.module.section")))
+	box.Add(sectionLabel(i18n.T("gui.module.section")))
 	box.Add(row(
 		field(i18n.T("gui.module.version"), entry(a.p.ModVersion, "1.0.0", true, func(s string) { a.p.ModVersion = strings.TrimSpace(s); a.markDirty() }),
 			i18n.T("gui.module.version_help")),

@@ -165,6 +165,7 @@ func (a *App) ioFieldsOpt(n *engine.Node, inputsCount bool) []fyne.CanvasObject 
 		}), "")
 	}
 	return []fyne.CanvasObject{
+		sectionLabel(i18n.T("gui.sec.io")),
 		row(
 			field(i18n.T("gui.field.input"), choice([]opt{{"stdin", "stdin"}, {"file", i18n.T("gui.io.file_in")}, {"none", i18n.T("common.none")}}, n.Input, func(v string) { n.Input = v; a.onEdit(true) }), ""),
 			field(i18n.T("gui.field.output"), choice([]opt{{"stdout", "stdout"}, {"file", i18n.T("gui.io.file_out")}}, n.Output, func(v string) { n.Output = v; a.onEdit(true) }), "")),
@@ -203,7 +204,7 @@ func (a *App) renderInspector() {
 	} else {
 		a.nodeInspector(box, n)
 	}
-	a.inspector.Content = container.NewPadded(box)
+	a.inspector.Content = container.NewPadded(a.sectionize(box))
 	a.inspector.Refresh()
 	a.inspector.ScrollToTop()
 }
@@ -221,6 +222,7 @@ func (a *App) pipelineInspector(box *fyne.Container) {
 	pl.SizeName = theme.SizeNameCaptionText
 	pl.SetToolTip(path)
 	box.Add(pl)
+	box.Add(sectionLabel(i18n.T("gui.sec.general")))
 	box.Add(field(i18n.T("common.name"), entry(a.p.Name, i18n.T("gui.untitled"), false, func(s string) { a.p.Name = s; a.markDirty(); a.updateTitle() }), ""))
 	dir := widget.NewEntry()
 	dir.SetText(a.p.Dir)
@@ -228,13 +230,13 @@ func (a *App) pipelineInspector(box *fyne.Container) {
 	box.Add(field(i18n.T("gui.pipeline.workdir"), dir, i18n.T("gui.pipeline.workdir_help")))
 	a.moduleSection(box)
 	box.Add(widget.NewSeparator())
-	box.Add(fieldLabel(i18n.T("gui.pipeline.preview_section")))
+	box.Add(sectionLabel(i18n.T("gui.pipeline.preview_section")))
 	box.Add(row(
 		field(i18n.T("gui.pipeline.sample_lines"), numEntry(float64(set.SampleLines), "1000", func(v float64, _ bool) { set.SampleLines = int(v); a.onEdit(true) }), ""),
 		field(i18n.T("gui.pipeline.sample_kb"), numEntry(float64(set.SampleKB), "1024", func(v float64, _ bool) { set.SampleKB = int(v); a.onEdit(true) }), ""),
 		field(i18n.T("gui.field.timeout"), numEntry(set.Timeout, "10", func(v float64, _ bool) { set.Timeout = v; a.onEdit(true) }), "")))
 	a.securityInspector(box)
-	box.Add(widget.NewSeparator())
+	box.Add(endSections())
 	box.Add(withInfo(help(i18n.T("gui.inspector.hint_short")), i18n.T("gui.inspector.hint")))
 }
 
@@ -246,6 +248,7 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 		styledText(typeName(n.Type), 15, colText, fyne.TextStyle{Bold: true}))
 	box.Add(head)
 	box.Add(styledText(i18n.T("gui.inspector.id")+n.ID, 11, colMuted, fyne.TextStyle{}))
+	box.Add(sectionLabel(i18n.T("gui.sec.general")))
 	box.Add(field(i18n.T("common.name"), entry(n.Label, typeName(n.Type), false, func(s string) { n.Label = s; a.onEdit(false) }), ""))
 
 	switch n.Type {
@@ -259,6 +262,7 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 		args := a.argsEntry(n)
 		test := tipButton(i18n.T("gui.regex.test"), i18n.T("gui.regex.test_cmd_tip"), func() { a.commandRegexTester(n, args) })
 		box.Add(field(i18n.T("gui.field.args"), container.NewBorder(nil, nil, nil, test, args), i18n.T("gui.cmd.args_help")))
+		box.Add(sectionLabel(i18n.T("gui.sec.exec")))
 		a.execFields(box, n)
 		a.coreFields(box, n, true)
 		for _, o := range a.ioFields(n) {
@@ -272,6 +276,7 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 		box.Add(field(i18n.T("gui.field.code"), codeEntry(n.Code, 14, func(s string) { n.Code = s; a.onEdit(true) }),
 			i18n.T("gui.script.code_help")))
 		box.Add(field(i18n.T("gui.field.args"), a.argsEntry(n), ""))
+		box.Add(sectionLabel(i18n.T("gui.sec.exec")))
 		a.execFields(box, n)
 		a.coreFields(box, n, true)
 		for _, o := range a.ioFields(n) {
@@ -331,15 +336,16 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 		box.Add(field(i18n.T("gui.output.dest"), entry(n.Path, "{dir}/risultato.txt", true, func(s string) { n.Path = s; a.onEdit(true) }),
 			i18n.T("gui.output.dest_help")))
 	}
-	a.retryFields(box, n)
-	a.nodeRunAs(box, n)
 	if c := a.connectField(n); c != nil {
+		box.Add(sectionLabel(i18n.T("gui.sec.links")))
 		box.Add(c)
 	}
+	a.retryFields(box, n)
+	a.nodeRunAs(box, n)
+	box.Add(endSections())
 	if n.Type != engine.TypeOutput {
 		until := tipButton(i18n.T("gui.run.until_button"), i18n.T("gui.run.until_tip"), func() { a.runUntilNode(n.ID) })
 		until.SetIcon(theme.MediaPlayIcon())
-		box.Add(widget.NewSeparator())
 		box.Add(until)
 	}
 	a.extraInspector(box, n)

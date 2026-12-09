@@ -64,7 +64,7 @@ func (a *App) repeatBody(box *fyne.Container, n *engine.Node) {
 // repeatCondition: condizione, verifica, limite dei giri.
 func (a *App) repeatCondition(box *fyne.Container, n *engine.Node, header bool, onEdit func()) {
 	if header {
-		box.Add(fieldLabel(i18n.T("gui.repeat.section")))
+		box.Add(sectionLabel(i18n.T("gui.repeat.section")))
 	}
 	box.Add(field(i18n.T("gui.repeat.check"), choice(checkOpts(), checkOf(n), func(v string) {
 		n.Check = v
@@ -118,7 +118,7 @@ func (a *App) retryFields(box *fyne.Container, n *engine.Node) {
 	if !n.CanRetry() {
 		return
 	}
-	box.Add(fieldLabel(i18n.T("gui.retry.section")))
+	box.Add(sectionLabel(i18n.T("gui.retry.section")))
 	codes := make([]string, len(n.RetryCodes))
 	for i, c := range n.RetryCodes {
 		codes[i] = strconv.Itoa(c)

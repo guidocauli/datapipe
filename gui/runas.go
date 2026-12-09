@@ -58,7 +58,7 @@ func (a *App) runAsFields(box *fyne.Container, ra *engine.RunAs, userPH string, 
 func (a *App) projectRunAs(box *fyne.Container) {
 	set := a.p.Settings
 	box.Add(widget.NewSeparator())
-	box.Add(fieldLabel(i18n.T("gui.runas.section")))
+	box.Add(sectionLabel(i18n.T("gui.runas.section")))
 	ra := set.RunAs
 	if ra == nil {
 		ra = &engine.RunAs{}
@@ -92,7 +92,7 @@ func (a *App) nodeRunAs(box *fyne.Container, n *engine.Node) {
 	if !n.RunsProgram() {
 		return
 	}
-	box.Add(fieldLabel(i18n.T("gui.runas.section")))
+	box.Add(sectionLabel(i18n.T("gui.runas.section")))
 	if e := a.p.EffectiveRunAs(n); e != nil {
 		box.Add(help(fmt.Sprintf(i18n.T("gui.runas.effective"), e.User, e.For(engine.HostOS()).Method)))
 	}

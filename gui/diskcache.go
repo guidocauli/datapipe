@@ -58,7 +58,7 @@ func (a *App) openDiskCache() {
 
 func (a *App) cacheSetting(box *fyne.Container) {
 	box.Add(widget.NewSeparator())
-	box.Add(fieldLabel(i18n.T("gui.cache.section")))
+	box.Add(sectionLabel(i18n.T("gui.cache.section")))
 	on := tipCheck(i18n.T("gui.cache.persist"), i18n.T("gui.cache.help"), nil)
 	on.SetChecked(a.cache.Disk() != nil)
 	if os.Getenv("PNS_NO_DISK_CACHE") != "" {

@@ -333,6 +333,7 @@ func (a *App) tutorialPanel() fyne.CanvasObject {
 func (a *App) startTutorial() {
 	start := func() {
 		a.closeModals()
+		a.showInspector()
 		p := &engine.Pipeline{Version: engine.FormatVersion, Dir: a.cwd, Settings: &engine.Settings{}}
 		a.load(p, "")
 		a.trusted = true

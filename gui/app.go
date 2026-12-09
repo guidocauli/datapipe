@@ -112,6 +112,8 @@ type App struct {
 	wiz     *wizardCtl                    // wizard del nodo aperto
 
 	leftScroll *container.Scroll // palette, modelli e variabili
+	secOpen    map[string]bool   // sezioni dell'ispettore aperte (per titolo)
+	insp       inspectorPane     // posizione dell'ispettore (agganciato, nascosto, finestra)
 }
 
 // Run avvia l'interfaccia nativa; initial è un file .pipe.yaml opzionale.
@@ -247,6 +249,7 @@ func (a *App) build() {
 			iconButton(iconSchedule, "gui.toolbar.schedule", "gui.tip.schedule", a.scheduleDialog),
 			iconButton(theme.HistoryIcon(), "gui.toolbar.history", "gui.tip.history", a.historyDialog),
 			widget.NewSeparator(),
+			iconButton(iconInspector, "gui.toolbar.inspector", "gui.tip.inspector", a.toggleInspector),
 			iconButton(theme.HelpIcon(), "gui.toolbar.manual_name", "gui.tip.manual", a.showManual),
 		), a.toolRight, a.status)
 
@@ -297,8 +300,7 @@ func (a *App) build() {
 
 	center := container.NewVSplit(graphArea, a.frame(zPreview, a.pv.obj))
 	center.Offset = 0.66
-	right := container.NewHSplit(center, a.frame(zInspector, a.inspector))
-	right.Offset = 1 - 0.24*float64(uiScale) // pannelli laterali più larghi con l'interfaccia ingrandita
+	right := a.buildInspectorPane(center)
 	main := container.NewHSplit(left, right)
 	main.Offset = 0.16 * float64(uiScale)
 	a.win.SetContent(withToolTips(container.NewBorder(container.NewVBox(toolbar, widget.NewSeparator()), nil, nil, nil, main), a.win.Canvas()))
@@ -312,6 +314,10 @@ func (a *App) build() {
 	a.win.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
 		if ev.Name == fyne.KeyF1 {
 			a.showManual()
+			return
+		}
+		if ev.Name == fyne.KeyF4 {
+			a.toggleInspector()
 			return
 		}
 		a.graph.TypedKey(ev)

@@ -109,7 +109,7 @@ func (a *App) imagePinFields(box *fyne.Container, n *engine.Node) {
 // reproSetting: fissa le versioni di tutti gli ambienti e le immagini.
 func (a *App) reproSetting(box *fyne.Container) {
 	box.Add(widget.NewSeparator())
-	box.Add(fieldLabel(i18n.T("gui.repro.section")))
+	box.Add(sectionLabel(i18n.T("gui.repro.section")))
 	box.Add(help(i18n.T("gui.repro.help")))
 	box.Add(tipButton(i18n.T("gui.repro.lock_all"), i18n.T("gui.repro.lock_all_help"), func() {
 		var res engine.LockResult

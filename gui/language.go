@@ -30,7 +30,7 @@ func applyLangPref(fa fyne.App) {
 
 func (a *App) languageSetting(box *fyne.Container) {
 	box.Add(widget.NewSeparator())
-	box.Add(fieldLabel(i18n.T("gui.lang.section")))
+	box.Add(sectionLabel(i18n.T("gui.lang.section")))
 	opts := []opt{{"", i18n.T("gui.lang.auto")}, {i18n.Italian, "Italiano"}, {i18n.English, "English"}}
 	cur := a.app.Preferences().String(prefLang)
 	sel := choice(opts, cur, func(v string) {
