@@ -117,7 +117,7 @@ func (p *preview) showViewBlock3(n *engine.Node, r engine.Result) bool {
 			rows = rows[:len(rows)-1] // ultima riga probabilmente tagliata
 		}
 		if len(rows) >= 2 {
-			p.setExtra(newSortTable(rows))
+			p.setExtra(p.a.resultTable(n, rows))
 			return true
 		}
 	case "log":
@@ -284,8 +284,51 @@ type sortTable struct {
 	t    *widget.Table
 }
 
-func newSortTable(all [][]string) fyne.CanvasObject {
-	st := &sortTable{head: all[0], rows: all[1:], col: -1}
+// resultTable è la vista a tabella dell'output di n, con la scelta
+// dell'intestazione e l'esportazione.
+func (a *App) resultTable(n *engine.Node, rows [][]string) fyne.CanvasObject {
+	head := widget.NewCheck(i18n.T("gui.ctx.header"), nil)
+	head.SetChecked(!n.NoHeader)
+	head.OnChanged = func(v bool) {
+		if v == !n.NoHeader {
+			return
+		}
+		n.NoHeader = !v
+		a.markDirty()
+		a.pv.update()
+	}
+	var sub []*fyne.MenuItem
+	for _, f := range engine.TableFormats {
+		f := f
+		sub = append(sub, fyne.NewMenuItem(exportLabel(f), func() { a.exportResult(n.ID, f) }))
+	}
+	var exp *widget.Button
+	exp = widget.NewButtonWithIcon(i18n.T("gui.ctx.export"), iconExport, func() {
+		widget.ShowPopUpMenuAtRelativePosition(fyne.NewMenu("", sub...), a.win.Canvas(), fyne.NewPos(0, exp.Size().Height), exp)
+	})
+	exp.Importance = widget.LowImportance
+	if a.resultPacket(n) == nil {
+		exp.Disable()
+	}
+	return newSortTable(rows, !n.NoHeader, container.NewHBox(head, exp))
+}
+
+// newSortTable: header = la prima riga è l'intestazione (altrimenti le
+// colonne si numerano); tools va nella barra in basso.
+func newSortTable(all [][]string, header bool, tools fyne.CanvasObject) fyne.CanvasObject {
+	st := &sortTable{col: -1}
+	if header {
+		st.head, st.rows = all[0], all[1:]
+	} else {
+		st.rows = all
+		w := 0
+		for _, r := range all {
+			w = max(w, len(r))
+		}
+		for c := 0; c < w; c++ {
+			st.head = append(st.head, strconv.Itoa(c+1))
+		}
+	}
 	cols := len(st.head)
 	for _, r := range st.rows {
 		if len(r) > cols {
@@ -355,7 +398,11 @@ func newSortTable(all [][]string) fyne.CanvasObject {
 	}
 	label := widget.NewLabel(fmt.Sprintf(i18n.T("gui.table.summary"), len(st.rows), cols))
 	label.Importance = widget.LowImportance
-	return container.NewBorder(nil, label, nil, nil, st.t)
+	bottom := fyne.CanvasObject(label)
+	if tools != nil {
+		bottom = container.NewBorder(nil, nil, label, tools)
+	}
+	return container.NewBorder(nil, bottom, nil, nil, st.t)
 }
 
 func (st *sortTable) sortBy(c int) {

@@ -60,6 +60,21 @@ def read_bytes(path):
         return f.read()
 
 
+def merge_sep(s):
+    """Separatore dell'unione riga per riga: \\t, \\n, \\r e \\\\; vuoto = tabulazione."""
+    if s == "":
+        return "\t"
+    out, i = [], 0
+    while i < len(s):
+        if s[i] == "\\" and i + 1 < len(s) and s[i + 1] in "tnr\\":
+            out.append({"t": "\t", "n": "\n", "r": "\r", "\\": "\\"}[s[i + 1]])
+            i += 2
+            continue
+        out.append(s[i])
+        i += 1
+    return "".join(out)
+
+
 def count_lines(path):
     data = read_bytes(path)
     if not data:
@@ -998,7 +1013,21 @@ class Runner:
     def node_merge(self, n, files):
         dst = os.path.join(self.node_tmp(n), "out")
         actives = [(port, files[port]) for port in n["in_ports"] if files.get(port) is not None]
-        if n.get("mode") == "concat":
+        if n.get("mode") == "lines":
+            # riga per riga, nell'ordine delle porte, con il separatore scelto
+            sep = merge_sep(n.get("join_sep") or "").encode()
+            parts = []
+            for _, path in actives:
+                ls = read_bytes(path).split(b"\n")
+                if ls and ls[-1] == b"":
+                    ls.pop()
+                parts.append([l[:-1] if l.endswith(b"\r") else l for l in ls])
+            rows = max([len(p) for p in parts] or [0])
+            with open(dst, "wb") as out:
+                for i in range(rows):
+                    out.write(sep.join(p[i] if i < len(p) else b"" for p in parts) + b"\n")
+            src = PIPELINE["edges"].get(n["id"] + "." + actives[-1][0]) if actives else None
+        elif n.get("mode") == "concat":
             with open(dst, "wb") as out:
                 for _, path in actives:
                     out.write(read_bytes(path))
@@ -1006,7 +1035,7 @@ class Runner:
         else:
             copy_file(actives[0][1], dst)
             src = PIPELINE["edges"].get(n["id"] + "." + actives[0][0])
-        self.rc[n["id"]] = self.rc.get(src.rsplit(".", 1)[0], 0)
+        self.rc[n["id"]] = self.rc.get(src.rsplit(".", 1)[0], 0) if src else 0
         self.set_out(n, "out", dst)
 
     def node_logic(self, n, files):

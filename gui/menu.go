@@ -100,6 +100,8 @@ func (a *App) buildMenu() {
 
 	m.undo = item("gui.menu.undo", theme.ContentUndoIcon(), key(fyne.KeyZ, ctrl), a.textAware(&fyne.ShortcutUndo{}, a.doUndo))
 	m.redo = item("gui.menu.redo", theme.ContentRedoIcon(), key(fyne.KeyY, ctrl), a.textAware(&fyne.ShortcutRedo{}, a.doRedo))
+	cut := item("gui.menu.cut", theme.ContentCutIcon(), key(fyne.KeyX, ctrl),
+		a.textAware(&fyne.ShortcutCut{Clipboard: a.app.Clipboard()}, a.cutSelection))
 	m.copy = item("gui.menu.copy", theme.ContentCopyIcon(), key(fyne.KeyC, ctrl),
 		a.textAware(&fyne.ShortcutCopy{Clipboard: a.app.Clipboard()}, a.copySelection))
 	paste := item("gui.menu.paste", theme.ContentPasteIcon(), key(fyne.KeyV, ctrl),
@@ -109,7 +111,13 @@ func (a *App) buildMenu() {
 	edit := fyne.NewMenu(i18n.T("gui.menu.edit"),
 		m.undo, m.redo,
 		fyne.NewMenuItemSeparator(),
-		m.copy, paste, m.dup, m.del,
+		cut, m.copy, paste,
+		item("gui.ctx.paste_over", theme.ContentPasteIcon(), nil, func() {
+			if n := a.selectedNode(); n != nil {
+				a.pasteOver(n.ID)
+			}
+		}),
+		m.dup, m.del,
 		fyne.NewMenuItemSeparator(),
 		item("gui.menu.select_all", iconSelectAll, key(fyne.KeyA, ctrl), a.textAware(&fyne.ShortcutSelectAll{}, a.selectAll)),
 		item("gui.menu.find", theme.SearchIcon(), key(fyne.KeyF, ctrl), a.findNodeDialog),

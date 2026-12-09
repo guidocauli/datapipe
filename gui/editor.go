@@ -708,6 +708,7 @@ func (a *App) editorShortcuts() {
 	add(fyne.KeyZ, ctrl, a.doUndo)
 	add(fyne.KeyZ, ctrl|fyne.KeyModifierShift, a.doRedo)
 	add(fyne.KeyY, ctrl, a.doRedo)
+	add(fyne.KeyX, ctrl, a.cutSelection)
 	add(fyne.KeyC, ctrl, a.copySelection)
 	add(fyne.KeyV, ctrl, a.pasteNodes)
 	add(fyne.KeyD, ctrl, a.duplicateSelection)

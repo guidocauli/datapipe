@@ -723,6 +723,26 @@ func (g *cwlGen) mergeNode(n *Node, id string) error {
 	if len(srcs) == 0 {
 		return nil
 	}
+	if n.Mode == MergeLines {
+		// riga per riga: awk sui rami attivi, nell'ordine delle porte
+		zip := g.addTool("zip_lines", map[string]interface{}{"class": "CommandLineTool", "label": "merge line by line",
+			"baseCommand": []interface{}{"awk", zipAwk},
+			"requirements": map[string]interface{}{"EnvVarRequirement": map[string]interface{}{
+				"envDef": map[string]interface{}{"PNS_SEP": "$(inputs.sep)"}}},
+			"inputs": map[string]interface{}{
+				"sep":   "string",
+				"parts": map[string]interface{}{"type": "File[]", "inputBinding": map[string]interface{}{"position": 1}}},
+			"stdout": "out.txt", "outputs": map[string]interface{}{"out": "stdout"}})
+		in := map[string]interface{}{"source": srcs, "linkMerge": "merge_flattened", "pickValue": "all_non_null"}
+		step := map[string]interface{}{"__id": id, "run": zip, "out": []interface{}{"out"},
+			"in": map[string]interface{}{"parts": in, "sep": map[string]interface{}{"default": MergeSep(n.JoinSep)}}}
+		if allNil {
+			step["when"] = "$(inputs.parts.length > 0)"
+		}
+		g.steps = append(g.steps, step)
+		g.srcs[n.ID+".out"] = cwlSrc{src: id + "/out", maybeNil: allNil}
+		return nil
+	}
 	pick := "all_non_null"
 	if n.Mode != "concat" {
 		pick = "first_non_null"

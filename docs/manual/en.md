@@ -68,7 +68,7 @@ Unsaved changes are copied automatically every 20 seconds (every 5 seconds in th
 
 - **Menu bar**: all the functions, grouped, with icons and keyboard shortcuts.
   - **File**: New pipeline (Ctrl+N), Open… (Ctrl+O), Open example… (Ctrl+Shift+E), Save (Ctrl+S), Save as… (Ctrl+Shift+S), Import shell command…, Export… (Ctrl+E), Quit (Ctrl+Q).
-  - **Edit**: Undo (Ctrl+Z), Redo (Ctrl+Y), Copy, Paste, Duplicate (Ctrl+D), Delete, Select all (Ctrl+A), Find node… (Ctrl+F). With the cursor in a text field, copy, paste, undo and select all act on the text.
+  - **Edit**: Undo (Ctrl+Z), Redo (Ctrl+Y), Cut (Ctrl+X), Copy, Paste, Paste over, Duplicate (Ctrl+D), Delete, Select all (Ctrl+A), Find node… (Ctrl+F). With the cursor in a text field, copy, paste, undo and select all act on the text.
   - **View**: zoom in and out, Fit to window.
   - **Pipeline**: Add node (submenu with all the types), Add variable, Check, Go to error, Pipeline settings.
   - **Run**: Live preview, Full run (Ctrl+R), Resume run, Stop (Ctrl+.), Run profile…, Run history…, Schedule….
@@ -78,7 +78,9 @@ Unsaved changes are copied automatically every 20 seconds (every 5 seconds in th
   Items that cannot be used at the moment (Undo without changes, Copy without selected nodes, Stop without a running run) are disabled.
 - **Toolbar**: icons for New, Open, Save, Save as, undo/redo, **Live**, **Full run** (▶), **Stop**, Import, Check, Export, Schedule, History and this manual (?). Hover over an icon to see the name of the command and what it does.
 - **Left panel**: the node palette (each type has its own icon and colour, also used in the canvas and the inspector), the node **templates** (ready-made commands, searchable) and the pipeline **variables**.
-- **Canvas**: the nodes and their connections. Drag the background to move the view, use the mouse wheel to zoom and the icons at the bottom right to zoom and fit the view.
+- **Canvas**: the nodes and their connections. Drag the background to move the view, use the mouse wheel to zoom and the icons at the bottom right to zoom and fit the view. Right-clicking a node opens the **context menu**: Cut, Copy, Paste, **Paste over**, Duplicate, Delete, **First row as header** and **Export the result** (TXT, CSV, TSV, ODS, XLSX); on the background, Paste at the clicked point and Select all.
+
+  **Paste over** replaces the settings of the node with those of the single node in the clipboard, if it has the same type, after a confirmation: the identifier, position and connections of the node stay the same (only connections to ports that no longer exist are dropped), and Ctrl+Z undoes the operation. **Duplicate** instead creates a copy next to the original.
 - **Inspector** (right): the settings of the selected node; with no node selected, the settings of the pipeline. The **i** icons next to the fields show a description when the pointer is placed over them.
 - **Preview** (bottom): the output of the selected node, with the tabs Output, Text, Errors, Compare and Details.
 - **Dialogs** and wizards: they can be moved by dragging their background, title or labels; part of them always stays inside the main window.
@@ -93,7 +95,7 @@ The status line at the top right reports the result of the last run; the core me
 | **Command** | Runs a program with its arguments, without a shell. |
 | **Script** | Runs inline code: bash, sh, python, PowerShell, node, perl, ruby or another interpreter. |
 | **Condition** | Sends the data to the *true* or the *false* branch. |
-| **Merge** | Joins branches: the first active one, or all of them concatenated. |
+| **Merge** | Joins branches: the first active one, all of them concatenated, or the corresponding lines side by side with a separator. |
 | **Logic gate** | Combines streams as sets: union, intersection, exclusion, exclusive, at least K inputs, by key. |
 | **For each** | Runs a command, a script or a sub-pipeline for each line, block or file. |
 | **Repeat** | Runs a command, a script or a sub-pipeline several times on its own data, until a condition is met (for example convergence). |
@@ -174,7 +176,7 @@ When a node fails, the preview explains the **probable cause** in a box above th
 ### Preview tabs
 
 
-- **Output**: the output, with table view for CSV/TSV, tree view for JSON and colours for logs.
+- **Output**: the output, with table view for CSV/TSV, tree view for JSON and colours for logs. Below the table, **First row as header** sets whether the first row names the columns or is data (the columns are then numbered); the choice is saved with the node and also applies to export. **Export the result** saves the complete output of the node as TXT (the text as it is), CSV, TSV, ODS (LibreOffice) or XLSX (Excel): the output is split into columns if it is CSV or TSV, or if all lines have the same number of space-separated fields, otherwise each line becomes one cell; in spreadsheets numbers stay numbers (those with leading zeros stay text) and the header is bold and frozen. The result of the last execution is exported: the sample in the preview, the complete data after the full run.
 - **Text**: the plain output.
 - **Errors**: the standard error of the program.
 - **Compare**: the differences from the previous output, or from a pinned reference (**Pin**).
@@ -210,7 +212,7 @@ A **Condition** node tests its input and passes it unchanged to the *true* or th
 - **empty input**;
 - **command**: a program that reads the input; exit code 0 means true.
 
-A **Merge** node joins the branches again: *first active branch* behaves like if/else, *concatenate* joins all the active branches in order.
+A **Merge** node joins the branches again: *first active branch* behaves like if/else, *concatenate* joins all the active branches in order, *line by line* puts the corresponding lines of the active branches side by side. In line-by-line mode line N of the output is made of lines N of the inputs, in port order (`in1`, `in2`…), separated by the chosen **Separator**, also several characters long (`\t` tab, `\n` newline, `\\` backslash; empty = tab); shorter inputs contribute empty fields, as with `paste`. For example, with the inputs `a`/`b` and `1`/`2` and the separator ` = ` the result is `a = 1` and `b = 2`.
 
 ## For each and sub-pipelines
 
@@ -505,7 +507,7 @@ How the nodes are translated:
 | Input | workflow input (dataset); pasted text is saved in `data/` to be uploaded |
 | Command, Script | `grep`, `sed`, `awk`, `head`, `tail`, `tac` become the *Text processing* tools; `sort`, `uniq`, `wc`, `cut`, `tr` become `awk` programs; one-line bash scripts with pipes become a chain of steps |
 | Condition (lines, empty, regex) | a boolean computed from the data that enables the steps of the branch (`when`, Galaxy 23.0 or later) |
-| Merge | *first active branch* → `pick_value`; *concatenate* → `tp_cat` |
+| Merge | *first active branch* → `pick_value`; *concatenate* → `tp_cat`; *line by line* cannot be converted |
 | For each (files) | list collection input, steps mapped over the collection, then `tp_cat` |
 | Sub-pipeline | subworkflow |
 | Output (or the final nodes) | workflow outputs |
@@ -945,7 +947,8 @@ On a cluster, *Items per job* runs several samples in a single job.
 | --- | --- |
 | Ctrl+S / Ctrl+O | Save / Open |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo, Redo |
-| Ctrl+C, Ctrl+V, Ctrl+D | Copy, paste, duplicate nodes |
+| Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D | Cut, copy, paste, duplicate nodes |
+| Right click on a node or the background | Context menu |
 | Ctrl+A | Select all nodes |
 | Shift+click, Shift+drag | Add to the selection, select an area |
 | Del | Delete the selected node or edge |

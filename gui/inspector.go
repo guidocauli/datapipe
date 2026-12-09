@@ -306,8 +306,12 @@ func (a *App) nodeInspector(box *fyne.Container, n *engine.Node) {
 			box.Add(field(i18n.T("gui.field.args"), a.argsEntry(n), i18n.T("gui.cond.command_help")))
 		}
 	case engine.TypeMerge:
-		box.Add(field(i18n.T("gui.merge.mode"), choice([]opt{{"first", i18n.T("gui.merge.first")}, {"concat", i18n.T("gui.merge.concat")}}, n.Mode,
-			func(v string) { n.Mode = v; a.onEdit(true) }), ""))
+		box.Add(field(i18n.T("gui.merge.mode"), choice(mergeModes(), n.Mode,
+			func(v string) { n.Mode = v; a.renderInspector(); a.onEdit(true) }), i18n.T("gui.merge.mode_help")))
+		if n.Mode == engine.MergeLines {
+			box.Add(field(i18n.T("gui.merge.sep"), entry(n.JoinSep, `\t`, true, func(s string) { n.JoinSep = s; a.onEdit(true) }),
+				i18n.T("gui.merge.sep_help")))
+		}
 		box.Add(field(i18n.T("gui.field.inputs"), numEntry(float64(n.Inputs), "2", func(v float64, _ bool) {
 			k := int(v)
 			if k > 8 {

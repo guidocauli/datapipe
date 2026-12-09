@@ -687,6 +687,9 @@ func (r *Runner) exec(ctx context.Context, n *Node, ins []inPkt, active []inPkt,
 		return r.execLogic(n, ins, sample)
 	case TypeMerge:
 		res := Result{}
+		if n.Mode == MergeLines {
+			return r.execMergeLines(n, active, sample)
+		}
 		if n.Mode != "concat" {
 			ip := active[0]
 			res.Message = i18n.T("eng.msg.branch") + ip.port

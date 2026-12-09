@@ -12,6 +12,7 @@ import (
 
 	"fmt"
 	"image/color"
+	"strconv"
 	"strings"
 	"time"
 
@@ -175,6 +176,9 @@ func baseSummary(n *engine.Node) string {
 			return i18n.T("gui.node.test") + strings.TrimSpace(n.Program+" "+engine.JoinArgs(n.Args))
 		}
 	case "merge":
+		if n.Mode == engine.MergeLines {
+			return fmt.Sprintf(i18n.T("gui.merge.lines_sum"), strconv.Quote(engine.MergeSep(n.JoinSep)))
+		}
 		if n.Mode == "concat" {
 			return i18n.T("gui.merge.concat")
 		}
@@ -309,3 +313,8 @@ func setDialogDir(d locSetter, dir string) {
 }
 
 var _ locSetter = (*dialog.FileDialog)(nil)
+
+// mergeModes sono le modalità dell'Unione.
+func mergeModes() []opt {
+	return []opt{{"first", i18n.T("gui.merge.first")}, {"concat", i18n.T("gui.merge.concat")}, {engine.MergeLines, i18n.T("gui.merge.lines")}}
+}

@@ -68,7 +68,7 @@ Le modifiche non salvate vengono copiate automaticamente ogni 20 secondi (nell'e
 
 - **Barra dei menu**: raccoglie tutte le funzioni, raggruppate per categoria, con icone e scorciatoie da tastiera.
   - **File**: Nuova pipeline (Ctrl+N), Apri… (Ctrl+O), Apri esempio… (Ctrl+Maiusc+E), Salva (Ctrl+S), Salva con nome… (Ctrl+Maiusc+S), Importa comando di shell…, Export… (Ctrl+E), Esci (Ctrl+Q).
-  - **Modifica**: Annulla (Ctrl+Z), Ripeti (Ctrl+Y), Copia, Incolla, Duplica (Ctrl+D), Elimina, Seleziona tutto (Ctrl+A), Trova nodo… (Ctrl+F). Quando il cursore si trova in un campo di testo, i comandi copia, incolla, annulla e seleziona tutto operano sul testo.
+  - **Modifica**: Annulla (Ctrl+Z), Ripeti (Ctrl+Y), Taglia (Ctrl+X), Copia, Incolla, Incolla sovrascrivendo, Duplica (Ctrl+D), Elimina, Seleziona tutto (Ctrl+A), Trova nodo… (Ctrl+F). Quando il cursore si trova in un campo di testo, i comandi copia, incolla, annulla e seleziona tutto operano sul testo.
   - **Visualizza**: zoom avanti e indietro, Adatta alla finestra.
   - **Pipeline**: Aggiungi nodo (sottomenu con tutti i tipi), Aggiungi variabile, Controlla, Vai all'errore, Impostazioni della pipeline.
   - **Esegui**: Anteprima live, Run completo (Ctrl+R), Riprendi run, Stop (Ctrl+.), Profilo del run…, Storico dei run…, Pianifica….
@@ -78,7 +78,9 @@ Le modifiche non salvate vengono copiate automaticamente ogni 20 secondi (nell'e
   Le voci non utilizzabili nello stato corrente (Annulla in assenza di modifiche, Copia senza nodi selezionati, Stop senza run in corso) sono disattivate.
 - **Barra degli strumenti**: icone per Nuova, Apri, Salva, Salva come, annulla/ripeti, **Live**, **Run completo** (▶), **Stop**, Importa, Controlla, Export, Pianifica, Storico e il presente manuale (?). Il passaggio del mouse su un'icona mostra il nome del comando e la relativa descrizione.
 - **Pannello sinistro**: contiene la palette dei nodi (ogni tipo ha un'icona e un colore propri, ripresi nel canvas e nell'ispettore), i **modelli** di nodo (comandi predefiniti, con funzione di ricerca) e le **variabili** della pipeline.
-- **Canvas**: contiene i nodi e i collegamenti. Il trascinamento dello sfondo sposta la vista, la rotella del mouse regola lo zoom e le icone in basso a destra consentono zoom e adattamento alla finestra.
+- **Canvas**: contiene i nodi e i collegamenti. Il trascinamento dello sfondo sposta la vista, la rotella del mouse regola lo zoom e le icone in basso a destra consentono zoom e adattamento alla finestra. Il clic destro su un nodo apre il **menu contestuale**: Taglia, Copia, Incolla, **Incolla sovrascrivendo**, Duplica, Elimina, **Prima riga come intestazione** e **Esporta il risultato** (TXT, CSV, TSV, ODS, XLSX); sullo sfondo, Incolla nel punto del clic e Seleziona tutto.
+
+  **Incolla sovrascrivendo** sostituisce le impostazioni del nodo con quelle dell'unico nodo negli appunti, purché dello stesso tipo, dopo una richiesta di conferma: identificativo, posizione e collegamenti del nodo restano invariati (cadono solo i collegamenti verso porte che non esistono più), e l'operazione si annulla con Ctrl+Z. **Duplica** crea invece una copia accanto all'originale.
 - **Ispettore** (a destra): mostra le impostazioni del nodo selezionato o, in assenza di selezione, quelle della pipeline. Le icone **i** accanto ai campi ne visualizzano la descrizione al passaggio del mouse.
 - **Anteprima** (in basso): mostra l'output del nodo selezionato, con le schede Output, Testo, Errori, Confronto e Dettagli.
 - **Finestre di dialogo** e wizard: si spostano trascinandone lo sfondo, il titolo o le etichette; restano comunque in parte visibili all'interno della finestra principale.
@@ -93,7 +95,7 @@ La riga di stato in alto a destra riporta l'esito dell'ultima esecuzione; l'indi
 | **Comando** | Esegue un programma con i relativi argomenti, senza shell. |
 | **Script** | Esegue codice definito nel nodo: bash, sh, python, PowerShell, node, perl, ruby o un altro interprete. |
 | **Condizione** | Inoltra i dati al ramo *vero* o al ramo *falso*. |
-| **Unione** | Ricongiunge i rami: il primo ramo attivo, oppure tutti i rami concatenati. |
+| **Unione** | Ricongiunge i rami: il primo ramo attivo, tutti i rami concatenati, oppure le righe corrispondenti affiancate con un separatore. |
 | **Porta logica** | Combina i flussi come insiemi: unione, intersezione, esclusione, differenza simmetrica, presenza in almeno K ingressi, in base a una chiave. |
 | **Per ogni** | Esegue un comando, uno script o una sotto-pipeline per ciascuna riga, blocco o file. |
 | **Ripeti** | Esegue più volte un comando, uno script o una sotto-pipeline sui propri dati, fino al verificarsi di una condizione (ad esempio la convergenza). |
@@ -171,7 +173,7 @@ Lo **stato dei nodi** è indicato nella relativa intestazione: *ok*, *errore*, *
 
 ### Schede dell'anteprima
 
-- **Output**: l'output, con visualizzazione tabellare per CSV/TSV, ad albero per JSON e colorata per i log.
+- **Output**: l'output, con visualizzazione tabellare per CSV/TSV, ad albero per JSON e colorata per i log. Sotto la tabella, **Prima riga come intestazione** stabilisce se la prima riga dà il nome alle colonne o è un dato (le colonne sono allora numerate); la scelta si salva con il nodo e vale anche per l'esportazione. **Esporta il risultato** salva l'output completo del nodo in TXT (il testo così com'è), CSV, TSV, ODS (LibreOffice) o XLSX (Excel): l'output viene diviso in colonne se è CSV o TSV, se le righe hanno lo stesso numero di campi separati da spazi, altrimenti ogni riga diventa una cella; nei fogli di calcolo i numeri restano numeri (quelli con zeri iniziali restano testo) e l'intestazione è in grassetto e bloccata. Si esporta il risultato dell'ultima esecuzione: il campione nell'anteprima, i dati completi dopo il run completo.
 - **Testo**: l'output in forma testuale.
 - **Errori**: lo standard error del programma.
 - **Confronto**: le differenze rispetto all'output precedente o a un riferimento fissato (**Fissa**).
@@ -207,7 +209,7 @@ Un nodo **Condizione** verifica il proprio input e lo inoltra invariato all'usci
 - **input vuoto**;
 - **comando**: un programma che legge l'input; il codice di uscita 0 corrisponde a vero.
 
-Un nodo **Unione** ricongiunge i rami: la modalità *primo ramo attivo* equivale a un costrutto if/else, la modalità *concatena* unisce in ordine tutti i rami attivi.
+Un nodo **Unione** ricongiunge i rami: la modalità *primo ramo attivo* equivale a un costrutto if/else, la modalità *concatena* unisce in ordine tutti i rami attivi, la modalità *riga per riga* affianca le righe corrispondenti dei rami attivi. Nella modalità riga per riga la riga N dell'uscita è formata dalle righe N degli ingressi, nell'ordine delle porte (`in1`, `in2`…), separate dal **Separatore** scelto, anche di più caratteri (`\t` tabulazione, `\n` a capo, `\\` barra rovesciata; vuoto = tabulazione); gli ingressi più corti contribuiscono campi vuoti, come con `paste`. Ad esempio, con gli ingressi `a`/`b` e `1`/`2` e il separatore ` = ` si ottiene `a = 1` e `b = 2`.
 
 ## Per ogni e sotto-pipeline
 
@@ -502,7 +504,7 @@ Traduzione dei nodi:
 | Input | input del workflow (dataset); il testo inserito nel nodo viene salvato in `data/` per il caricamento |
 | Comando, Script | `grep`, `sed`, `awk`, `head`, `tail`, `tac` diventano i tool *Text processing*; `sort`, `uniq`, `wc`, `cut`, `tr` diventano programmi `awk`; gli script bash di una riga composti da pipe diventano una catena di passi |
 | Condizione (righe, vuoto, regex) | un valore booleano calcolato dai dati che abilita i passi del ramo (`when`, Galaxy 23.0 o successivo) |
-| Unione | *primo ramo attivo* → `pick_value`; *concatena* → `tp_cat` |
+| Unione | *primo ramo attivo* → `pick_value`; *concatena* → `tp_cat`; *riga per riga* non è convertibile |
 | Per ogni (file) | input collection di tipo list, passi mappati sulla collection, quindi `tp_cat` |
 | Sotto-pipeline | sottoworkflow |
 | Output (o i nodi finali) | output del workflow |
@@ -942,7 +944,8 @@ Su un cluster, *Elementi per job* consente di eseguire più campioni in un solo 
 | --- | --- |
 | Ctrl+S / Ctrl+O | Salva / Apri |
 | Ctrl+Z, Ctrl+Maiusc+Z o Ctrl+Y | Annulla, Ripeti |
-| Ctrl+C, Ctrl+V, Ctrl+D | Copia, incolla, duplica i nodi |
+| Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D | Taglia, copia, incolla, duplica i nodi |
+| Clic destro su un nodo o sullo sfondo | Menu contestuale |
 | Ctrl+A | Seleziona tutti i nodi |
 | Maiusc+clic, Maiusc+trascinamento | Aggiunge alla selezione, seleziona un'area |
 | Canc | Elimina il nodo o l'arco selezionato |

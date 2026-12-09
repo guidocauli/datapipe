@@ -7,6 +7,10 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 ## [Unreleased]
 
 ### Added
+- **Context menu of the nodes** (right click): Cut, Copy, Paste, **Paste over**, Duplicate, Delete, *First row as header* and *Export the result*; on the canvas background, Paste at the clicked point and Select all. *Paste over* replaces the settings of a node with those of the copied node of the same type, after a confirmation, keeping identifier, position and connections (undoable). Cut (Ctrl+X) and Paste over are also in the *Edit* menu.
+- **Merge line by line**: the Merge node joins the corresponding lines of the active branches, in port order, with a separator of any length (`\t`, `\n` and `\\` escapes; like `paste`), also in the bash, Python and CWL exports. File format 6.
+- **Table view header**: the table view of a result can use the first row as column header or as data (numbered columns); the choice is saved with the node.
+- **Export of node results** as TXT, CSV, TSV, ODS (OpenDocument) and XLSX (Excel), from the context menu and the table view; spreadsheets keep numbers as numbers and have a bold, frozen header. ODS and XLSX are written without external libraries.
 - **Download page on the website**: the *Download* button and menu item open a page of the site that lists the files of the latest GitHub release by operating system (Windows, macOS, Linux, source code and manuals), with direct download links, sizes and the visitor's system first. The list is built with the site and refreshed in the browser from the GitHub API; the site is rebuilt at the end of every release.
 
 ## [2026.12.10] — 2026-12-08

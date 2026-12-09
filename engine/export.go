@@ -379,6 +379,20 @@ func exportBashPlan(p *Pipeline, version string, native bool) (string, []nodeBlo
 
 			case TypeMerge:
 				f := "$T/" + id + ".out"
+				if n.Mode == MergeLines {
+					// riga per riga: i rami attivi, nell'ordine delle porte
+					w("%sZIP_%s=()\n", indent, id)
+					for _, port := range n.InPorts() {
+						if src, ok := edgeTo[n.ID+"."+port]; ok {
+							sn, sp := splitRef(src)
+							w("%s[ \"$%s\" = 1 ] && ZIP_%s+=(\"%s\")\n", indent, portVar(sn, sp), id, files[src])
+						}
+					}
+					w("%sPNS_SEP=%s LC_ALL=C awk %s \"${ZIP_%s[@]}\" > \"%s\" || fail %s\n", indent, shq(MergeSep(n.JoinSep)), shq(zipAwk), id, f, shq(n.ID))
+					w("%s%s=1\n", indent, portVar(n.ID, "out"))
+					files[n.ID+".out"] = f
+					break
+				}
 				w("%s: > \"%s\"\n", indent, f)
 				first := true
 				for _, port := range n.InPorts() {

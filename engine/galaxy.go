@@ -411,6 +411,10 @@ func (c *gxConv) workflow(p *Pipeline, label string) (*gxWorkflow, error) {
 				c.note(n, "unsupported", i18n.T("galaxy.note.upstream"))
 				continue
 			}
+			if n.Mode == MergeLines {
+				c.note(n, "unsupported", i18n.T("galaxy.note.zip"))
+				continue
+			}
 			lbl := wf.unique(n.Name())
 			if n.Mode == "concat" {
 				for _, r := range ins {

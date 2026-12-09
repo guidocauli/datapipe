@@ -428,7 +428,7 @@ function baseSummary(n) {
         case 'command': return t('gui.node.test') + [n.program, joinArgs(n.args)].join(' ');
       }
       return '';
-    case 'merge': return n.mode === 'concat' ? t('gui.merge.concat') : t('gui.node.first_branch');
+    case 'merge': return n.mode === 'lines' ? t('gui.merge.lines') : n.mode === 'concat' ? t('gui.merge.concat') : t('gui.node.first_branch');
     case 'output': return '→ ' + (n.path || '?');
     case 'foreach': return t('web.node.foreach') + ({ files: t('eng.prov.file') + (n.glob || ''), blocks: t('eng.prov.block'), samplesheet: t('eng.prov.sample'), groups: t('eng.prov.group') }[n.split] || t('eng.prov.line')) + ': ' +
       (n.body === 'pipeline' ? n.pipeline : n.body === 'script' ? n.lang + t('gui.node.script_suffix') : [n.program, joinArgs(n.args)].join(' '));
@@ -972,7 +972,10 @@ function renderInspector() {
       break;
     }
     case 'merge':
-      box.append(field(t('gui.merge.mode'), selectInput(n, 'mode', [['first', t('gui.merge.first')], ['concat', t('gui.merge.concat')]])),
+      box.append(field(t('gui.merge.mode'), selectInput(n, 'mode', [['first', t('gui.merge.first')], ['concat', t('gui.merge.concat')], ['lines', t('gui.merge.lines')]],
+        { onChange: () => { renderInspector(); onEdit(n); } }), t('gui.merge.mode_help')));
+      if (n.mode === 'lines') box.append(field(t('gui.merge.sep'), textInput(n, 'join_sep', { placeholder: '\\t' }), t('gui.merge.sep_help')));
+      box.append(
         field(t('gui.field.inputs'), numInput(n, 'inputs', { min: 2, max: 8, step: 1, placeholder: '2', onChange: () => { pruneEdges(); onEdit(n); } })));
       break;
     case 'foreach':

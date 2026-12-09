@@ -465,8 +465,10 @@ func (a *App) wizCondition(n *engine.Node) []wizStep {
 func (a *App) wizMerge(n *engine.Node) []wizStep {
 	return []wizStep{{title: i18n.T("gui.merge.mode"), build: func(func()) []fyne.CanvasObject {
 		return []fyne.CanvasObject{
-			radioChoice([]opt{{"first", i18n.T("gui.merge.first")}, {"concat", i18n.T("gui.merge.concat")}},
-				map[string]string{"first": i18n.T("gui.wizard.merge_first"), "concat": i18n.T("gui.wizard.merge_concat")}, n.Mode, func(v string) { n.Mode = v }),
+			radioChoice(mergeModes(),
+				map[string]string{"first": i18n.T("gui.wizard.merge_first"), "concat": i18n.T("gui.wizard.merge_concat"), engine.MergeLines: i18n.T("gui.wizard.merge_lines")},
+				n.Mode, func(v string) { n.Mode = v }),
+			field(i18n.T("gui.merge.sep"), entry(n.JoinSep, `\t`, true, func(s string) { n.JoinSep = s }), i18n.T("gui.merge.sep_help")),
 			field(i18n.T("gui.field.inputs"), numEntry(float64(n.Inputs), "2", func(v float64, _ bool) { n.Inputs = clampInt(int(v), 2, 8) }), ""),
 			help(i18n.T("gui.wizard.merge_logic_hint")),
 		}

@@ -167,7 +167,14 @@ type Node struct {
 	Value   string `yaml:"value,omitempty" json:"value,omitempty"`
 
 	// merge
-	Mode string `yaml:"mode,omitempty" json:"mode,omitempty"` // first | concat
+	Mode string `yaml:"mode,omitempty" json:"mode,omitempty"` // first | concat | lines
+	// JoinSep: separatore tra i rami nell'unione riga per riga (sequenze
+	// \t, \n e \\ ammesse; vuoto = tabulazione).
+	JoinSep string `yaml:"join_sep,omitempty" json:"join_sep,omitempty"`
+
+	// NoHeader: nella vista a tabella e nell'esportazione la prima riga è un
+	// dato, non l'intestazione delle colonne (solo visualizzazione).
+	NoHeader bool `yaml:"no_header,omitempty" json:"no_header,omitempty"`
 
 	// logic: operazione e chiave di confronto dei record (righe)
 	LogicOp    string `yaml:"logic_op,omitempty" json:"logic_op,omitempty"`     // union | intersect | diff | xor | atleast
