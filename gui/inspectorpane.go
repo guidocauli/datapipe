@@ -22,7 +22,7 @@ const (
 )
 
 type inspectorPane struct {
-	holder   *fyne.Container  // area centrale: canvas e anteprima, con o senza ispettore
+	holder   *fyne.Container   // area centrale: canvas e anteprima, con o senza ispettore
 	center   fyne.CanvasObject // canvas e anteprima
 	split    *container.Split  // canvas | ispettore
 	pane     fyne.CanvasObject // ispettore con la sua barra

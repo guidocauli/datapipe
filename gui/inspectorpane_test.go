@@ -85,7 +85,10 @@ func TestGUIInspectorSections(t *testing.T) {
 	sectionBody := func(title string) fyne.CanvasObject {
 		box := a.inspector.Content.(*fyne.Container).Objects[0].(*fyne.Container)
 		for i, o := range box.Objects {
-			if findIn(o, func(x fyne.CanvasObject) bool { b, ok := x.(*widget.Button); return ok && b.Text == strings.ToUpper(title) }) != nil {
+			if findIn(o, func(x fyne.CanvasObject) bool {
+				b, ok := x.(*widget.Button)
+				return ok && b.Text == strings.ToUpper(title)
+			}) != nil {
 				return box.Objects[i+1]
 			}
 		}
