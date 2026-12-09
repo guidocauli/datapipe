@@ -1,6 +1,6 @@
 # PipeNode Studio
 
-**PipeNode Studio 2026.12.11 — Guido Cauli <guido.cauli@gmail.com>**
+**PipeNode Studio 2026.12.12 — Guido Cauli <guido.cauli@gmail.com>**
 
 *[Leggi in italiano](README.it.md)* · [Documentation](https://guidocauli.github.io/pipenode-studio/en/manual/) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
@@ -28,9 +28,9 @@ The interface is available in **English** and **Italian**, with a user manual bu
 
 | System | File | How |
 | --- | --- | --- |
-| Debian, Ubuntu | `pipenode_2026.12.11-1_amd64.deb` (or `arm64`) | `sudo apt install ./pipenode_2026.12.11-1_amd64.deb` |
-| RHEL, AlmaLinux, Fedora | `pipenode-2026.12.11-1.x86_64.rpm` (or `aarch64`) | `sudo dnf install ./pipenode-2026.12.11-1.x86_64.rpm` |
-| Arch Linux | `pipenode-2026.12.11-1-x86_64.pkg.tar.zst` (or `aarch64`) | `sudo pacman -U pipenode-2026.12.11-1-x86_64.pkg.tar.zst` |
+| Debian, Ubuntu | `pipenode_2026.12.12-1_amd64.deb` (or `arm64`) | `sudo apt install ./pipenode_2026.12.12-1_amd64.deb` |
+| RHEL, AlmaLinux, Fedora | `pipenode-2026.12.12-1.x86_64.rpm` (or `aarch64`) | `sudo dnf install ./pipenode-2026.12.12-1.x86_64.rpm` |
+| Arch Linux | `pipenode-2026.12.12-1-x86_64.pkg.tar.zst` (or `aarch64`) | `sudo pacman -U pipenode-2026.12.12-1-x86_64.pkg.tar.zst` |
 | Any Linux | `pipenode-linux.tar.gz` | unpack, then `./install.sh` (for the user, in `~/.local`) or `sudo ./install.sh --system` (in `/usr/local`); `--uninstall` removes it |
 | Windows | `pipenode-windows-setup.exe` | run the installer; a desktop shortcut, the PATH entry and "Open with" for `.yaml` files are optional; uninstallation is performed from Settings → Apps |
 | macOS | `pipenode-macos.pkg` | run the installer, which installs PipeNode Studio in Applications and examples and manuals in `Library/PipeNodeStudio`, for all users or for the current user only (`~/Applications`, `~/Library/PipeNodeStudio`); on first start, select right click → Open (the application is not notarised) |
@@ -40,7 +40,7 @@ Every installer adds PipeNode Studio to the applications menu with its icon.
 
 The examples are installed with every package (`/usr/share/doc/pipenode/examples` on Linux, `C:\Program Files\PipeNodeStudio\examples` on Windows with a Start menu shortcut, `Library/PipeNodeStudio/examples` and inside the app on macOS) and are also built into the program: **File → Open example…** (or `pipenode examples`) copies them to `~/PipeNodeStudio/examples`, where they can be run and their changes saved. On Linux the `.desktop` entry also registers `.pipe.yaml` files, so they open in PipeNode Studio with a double click.
 
-Portable packages, to run without installing: `pipenode-linux.tar.gz`, `pipenode-windows.zip`, `pipenode-macos.zip` (CLI and browser editor) and `pipenode-macos-app.zip` (the app), one folder per architecture. `pipenode-2026.12.11-bin.tar.gz` contains all the packages, `pipenode-2026.12.11-src.tar.gz` the source code.
+Portable packages, to run without installing: `pipenode-linux.tar.gz`, `pipenode-windows.zip`, `pipenode-macos.zip` (CLI and browser editor) and `pipenode-macos-app.zip` (the app), one folder per architecture. `pipenode-2026.12.12-bin.tar.gz` contains all the packages, `pipenode-2026.12.12-src.tar.gz` the source code.
 
 ## Getting started
 
@@ -59,7 +59,9 @@ All the functions of the native interface are in the menu bar (File, Edit, View,
 - Nodes for any program, inline scripts (bash, sh, python, PowerShell, node, perl, ruby or any interpreter), conditions, merges, *For each* (lines, blocks, files, samplesheet rows, groups of lines with the same key), *Repeat* (loop with a condition) and sub-pipelines.
 - **Repeat**: the body (command, script or sub-pipeline) runs on its own data until a condition, checked before or after each iteration: data unchanged (convergence), regular expression, number of lines, exit code or command; with a mandatory iteration limit.
 - Import of a shell one-liner (`cat log | grep -i error | sort | uniq -c`) as a chain of nodes; 40 built-in node templates plus user-defined templates.
-- Undo/redo, autosave with recovery after a crash, multiple selection, alignment, copy/paste of node groups between pipelines, node search.
+- Undo/redo, autosave with recovery after a crash, multiple selection with editing of the common options, alignment, copy/paste of nodes between pipelines, node search.
+- **Node groups**: named, coloured frames around nodes, collapsible into a single box with the boundary ports; purely graphical.
+- Inspector with collapsible sections, hidden with F4 or detached into a separate window.
 - Program autocompletion from the PATH, with the resolved path and the version on request.
 - Input from a file, pasted text, the **output of a command** with its options or a **stream** (character device, FIFO), with limits of lines, bytes and seconds.
 - **Logic gates** on streams: union, intersection, exclusion, exclusive, at least K inputs, comparing whole lines, one or more fields or the part found by a regular expression.
@@ -271,7 +273,7 @@ Three more workflows use it:
 Manually, without the workflows:
 
 ```sh
-git tag v2026.12.11 && git push origin v2026.12.11
+git tag v2026.12.12 && git push origin v2026.12.12
 ```
 
 ## Known limitations

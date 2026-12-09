@@ -6,6 +6,8 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+## [2026.12.12] — 2026-12-09
+
 ### Added
 - **Inspector**: hidden and shown with F4, the toolbar icon or its close button, and detachable into a separate window; its options are arranged in collapsible sections whose state is remembered.
 - **Multiple editing**: with several nodes selected, the inspector edits the options common to the selection (all the options of the type for nodes of the same type, the shared options for different types); differing values are listed and left empty, a change applies to every selected node and is undone in one step.

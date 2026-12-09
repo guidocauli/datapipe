@@ -84,7 +84,7 @@ Unsaved changes are copied automatically every 20 seconds (every 5 seconds in th
 - **Inspector** (right): the settings of the selected node; with no node selected, the settings of the pipeline. The **i** icons next to the fields show a description when the pointer is placed over them. The options are arranged in collapsible sections (General, Execution, Multiple cores, Inputs and outputs, Connections, Retries on error, Run as…): clicking a title opens or closes the section, and the state of the sections is kept from one node to the next and between sessions. F4, the toolbar icon or the close button hide and show the inspector; the detach button moves it into a separate window, which reattaches it when closed.
 
   **Multiple editing**: with several nodes selected (Shift+click, Shift+drag on the background, Ctrl+A) the inspector shows only the options common to the selection. Nodes of the same type offer all the options of the type except the name; nodes of different types offer the shared options (execution, multiple cores, inputs and outputs for Command and Script, retries, Run as). The fields whose values differ between the nodes are listed at the top and are left empty; a change applies to every selected node and a single Ctrl+Z undoes it. The fields left unchanged keep the value of each node.
-- **Node groups**: Group (Ctrl+G, Edit menu or context menu) gathers the selected nodes into a group, drawn as a coloured frame with a name. A node belongs to one group only and groups are not nested. Clicking the header selects the group: the inspector shows its name, optional description and colour, followed by the options common to the nodes of the group. Dragging the header moves the group. The triangle, a double click on the header or the **Collapse** button reduce the group to a single box that exposes its **boundary ports**, i.e. the internal ports connected to external nodes, labelled "node · port"; internal connections are not drawn and boundary ports are connected like the ports of a node. **Ungroup** (Ctrl+Shift+G) removes the group and leaves the nodes unchanged. Groups are purely graphical: the file stores them in the `groups` section (id, name, desc, color, nodes, collapsed), while execution, cache and exports ignore them. The browser editor shows groups and can collapse, expand, move and ungroup them.
+- **Node groups**: see the section *Node groups*.
 - **Preview** (bottom): the output of the selected node, with the tabs Output, Text, Errors, Compare and Details.
 - **Dialogs** and wizards: they can be moved by dragging their background, title or labels; part of them always stays inside the main window.
 
@@ -139,6 +139,14 @@ The program is looked up in the PATH or given as a path; the field suggests the 
 - **Side effects**: the node writes, deletes or uses the network. It never runs in the live preview, only in the full run.
 - **Nondeterministic**: the result changes from one run to the next (dates, random numbers, network). The node is never cached.
 - **Needs the full input**: the node gives meaningful results only on the whole input (`sort`, `wc`, `tail`). On a sample its preview is marked as *partial*.
+
+### Node groups
+
+Group (Ctrl+G, Edit menu or context menu) gathers the selected nodes into a group, drawn as a coloured frame with a name. A node belongs to one group only and groups are not nested. Clicking the header selects the group: the inspector shows its name, optional description and colour, followed by the options common to the nodes of the group. Dragging the header moves the group.
+
+The triangle, a double click on the header or the **Collapse** button reduce the group to a single box that exposes its **boundary ports**, i.e. the internal ports connected to external nodes, labelled "node · port"; internal connections are not drawn and boundary ports are connected like the ports of a node. **Ungroup** (Ctrl+Shift+G) removes the group and leaves the nodes unchanged.
+
+Groups are purely graphical: the file stores them in the `groups` section (id, name, desc, color, nodes, collapsed), while execution, cache and exports ignore them, and the file format version does not change. The browser editor shows groups and can collapse, expand, move and ungroup them.
 
 ## Placeholders and variables
 

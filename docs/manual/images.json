@@ -79,6 +79,11 @@
    "after": "### Esegui come: utente e privilegi elevati",
    "image": "runas",
    "caption": "Un nodo Comando eseguito come root con `sudo -n`: utente, metodo e opzioni per ciascun sistema operativo."
+  },
+  {
+   "after": "### Gruppi di nodi",
+   "image": "groups",
+   "caption": "Un gruppo di due nodi selezionato: cornice colorata nel canvas; nell'ispettore nome, descrizione, colore e opzioni comuni dei nodi."
   }
  ],
  "en": [
@@ -161,6 +166,11 @@
    "after": "### Run as: user and elevated privileges",
    "image": "runas",
    "caption": "A Command node run as root with `sudo -n`: user, method and options for each operating system."
+  },
+  {
+   "after": "### Node groups",
+   "image": "groups",
+   "caption": "A selected group of two nodes: coloured frame in the canvas; in the inspector name, description, colour and the options common to the nodes."
   }
  ]
 }

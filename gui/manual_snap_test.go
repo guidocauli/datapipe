@@ -6,6 +6,7 @@ package gui
 import (
 	"image/png"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -140,6 +141,31 @@ func TestManualScreenshots(t *testing.T) {
 				n.RunAs = nil
 				break
 			}
+		}
+
+		// gruppo di nodi: due nodi vicini dello stesso tipo, cornice e ispettore del gruppo
+		open(files[lang][0])
+		var pair []string
+		best := math.MaxFloat64
+		for i, f := range a.p.Nodes {
+			for _, g := range a.p.Nodes[i+1:] {
+				if f.Type != g.Type || (f.Type != engine.TypeCommand && f.Type != engine.TypeScript) {
+					continue
+				}
+				if d := math.Hypot(f.Pos[0]-g.Pos[0], f.Pos[1]-g.Pos[1]); d < best {
+					best, pair = d, []string{f.ID, g.ID}
+				}
+			}
+		}
+		if pair != nil {
+			a.selectMany(pair)
+			a.groupSelection()
+			a.p.Groups[0].Name = map[string]string{i18n.Italian: "Analisi del traffico", i18n.English: "Traffic analysis"}[lang]
+			a.selectGroup(a.p.Groups[0].ID)
+			a.setStatus("")
+			a.graph.fit()
+			shot("groups")
+			a.p.Groups = nil
 		}
 
 		// tutorial: il pannello del passo dentro il wizard del nodo Input
