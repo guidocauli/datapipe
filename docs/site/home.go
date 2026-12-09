@@ -122,8 +122,8 @@ func homeHTML(L lang, chs []chapter, imgs []image, readme string) template.HTML 
 	// presentazione
 	b.WriteString(`<section class="hero"><h1>PipeNode Studio</h1>`)
 	fmt.Fprintf(&b, `<p class="tagline">%s</p><p>%s</p>`, esc(h.Tagline), inline(h.Intro))
-	fmt.Fprintf(&b, `<p class="cta"><a class="btn primary" href="%s/releases/latest">%s</a><a class="btn" href="manual/index.html">%s</a><a class="btn" href="#bio">%s</a></p>`,
-		repo, esc(h.Download), esc(h.Manual), esc(h.BioLink))
+	fmt.Fprintf(&b, `<p class="cta"><a class="btn primary" href="download.html">%s</a><a class="btn" href="manual/index.html">%s</a><a class="btn" href="#bio">%s</a></p>`,
+		esc(h.Download), esc(h.Manual), esc(h.BioLink))
 	fmt.Fprintf(&b, `<figure class="shot"><a href="../img/%[1]s-main.png"><img src="../img/%[1]s-main.png" alt="%[2]s"></a><figcaption>%[2]s</figcaption></figure></section>`,
 		L.Code, esc(caption("main")))
 

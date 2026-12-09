@@ -172,3 +172,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "$TAG" out/pipenode-macos.dmg out/pipenode-macos.pkg out/pipenode-macos-app.zip --clobber
+
+  # il sito (pagina Download) con i file della nuova release
+  site:
+    needs: [linux-windows, macos]
+    if: ${{ always() && needs.linux-windows.result == 'success' && (inputs.tag || startsWith(github.ref, 'refs/tags/')) }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - name: Avvio di pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "${{ github.repository }}" --ref main

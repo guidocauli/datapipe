@@ -6,6 +6,9 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+### Added
+- **Download page on the website**: the *Download* button and menu item open a page of the site that lists the files of the latest GitHub release by operating system (Windows, macOS, Linux, source code and manuals), with direct download links, sizes and the visitor's system first. The list is built with the site and refreshed in the browser from the GitHub API; the site is rebuilt at the end of every release.
+
 ## [2026.12.10] — 2026-12-08
 
 ### Added

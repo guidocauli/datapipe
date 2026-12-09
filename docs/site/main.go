@@ -78,8 +78,13 @@ type page struct {
 	Version   string
 	IsManual  bool
 	IsHome    bool
+	IsDl      bool // pagina Download
 	SearchURL string
 }
+
+// releaseJSON: JSON dell'ultima release (API di GitHub) per l'elenco
+// statico della pagina Download; vuoto = solo l'elenco caricato dal browser.
+var releaseJSON string
 
 var md = goldmark.New(
 	goldmark.WithExtensions(extension.Table, extension.Strikethrough),
@@ -182,6 +187,7 @@ func main() {
 	out := flag.String("o", "_site", "cartella del sito")
 	root := flag.String("root", ".", "radice del repository")
 	version := flag.String("version", "", "versione mostrata (default da main.go)")
+	flag.StringVar(&releaseJSON, "release", "", "JSON dell'ultima release (API di GitHub) per la pagina Download")
 	flag.Parse()
 	build(*out, *root, *version)
 	fmt.Println("sito scritto in", *out)
@@ -223,8 +229,10 @@ func build(outDir, rootDir, ver string) {
 	if b, err := os.ReadFile(filepath.Join(*root, "assets", "icon", "pipenode.svg")); err == nil {
 		os.WriteFile(filepath.Join(*out, "icon.svg"), b, 0o644)
 	}
-	os.WriteFile(filepath.Join(*out, "style.css"), []byte(css+lightboxCSS), 0o644)
+	os.WriteFile(filepath.Join(*out, "style.css"), []byte(css+lightboxCSS+downloadCSS), 0o644)
 	os.WriteFile(filepath.Join(*out, "lightbox.js"), []byte(lightboxJS), 0o644)
+	os.WriteFile(filepath.Join(*out, "download.js"), []byte(downloadJS), 0o644)
+	rel := loadRelease(releaseJSON)
 	os.WriteFile(filepath.Join(*out, "search.js"), []byte(searchJS), 0o644)
 	os.WriteFile(filepath.Join(*out, ".nojekyll"), nil, 0o644)
 
@@ -269,6 +277,16 @@ func build(outDir, rootDir, ver string) {
 		home.Body = homeHTML(L, chs, images[L.Code], string(readmeHTML(filepath.Join(*root, L.Readme))))
 		home.IsHome = true
 		write(L.Code+"/index.html", &home)
+		// Download: i file dell'ultima release per sistema operativo
+		dl := base
+		dl.Title, dl.Root, dl.Current, dl.IsDl = dlText[L.Code]["title"]+" — PipeNode Studio", "../", -1, true
+		dl.OtherURL = "../" + other.Code + "/download.html"
+		install := ""
+		if len(chs) > 1 {
+			install = "manual/" + chs[1].Slug + ".html" // secondo capitolo: Installazione
+		}
+		dl.Body = downloadHTML(L.Code, rel, install)
+		write(L.Code+"/download.html", &dl)
 		// indice del manuale
 		toc := base
 		toc.Title, toc.Root, toc.Current, toc.IsManual = title, "../../", -1, true
@@ -331,7 +349,7 @@ const pageTpl = `<!doctype html>
   <a class="brand" href="{{.Root}}{{.L.Code}}/index.html"><img src="{{.Root}}icon.svg" alt=""> PipeNode Studio</a>
   <nav>
     <a href="{{.Root}}{{.L.Code}}/manual/index.html"{{if .IsManual}} class="on"{{end}}>{{.L.Manual}}</a>
-    <a href="https://github.com/guidocauli/pipenode-studio/releases">{{.L.Download}}</a>
+    <a href="{{.Root}}{{.L.Code}}/download.html"{{if .IsDl}} class="on"{{end}}>{{.L.Download}}</a>
     <a href="https://github.com/guidocauli/pipenode-studio/blob/main/CHANGELOG.md">{{.L.Changelog}}</a>
     <a href="https://github.com/guidocauli/pipenode-studio">{{.L.Source}}</a>
     <a class="lang" href="{{.OtherURL}}">{{.Other.Name}}</a>

@@ -20,6 +20,7 @@ on:
         default: true
 permissions:
   contents: write
+  actions: write # release.yml avvia la ricostruzione del sito
 concurrency:
   group: prepare-release
   cancel-in-progress: false

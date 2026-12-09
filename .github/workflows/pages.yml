@@ -2,7 +2,9 @@
 #
 # Sito della documentazione (GitHub Pages): manuale in italiano e inglese,
 # un capitolo per pagina, con ricerca. Si rigenera quando cambiano il
-# manuale, le immagini o i README. Richiede Pages attivo con sorgente
+# manuale, le immagini o i README, e al termine di ogni release (avviato da
+# release.yml) per aggiornare la pagina Download, che comunque si aggiorna
+# anche nel browser dall'API di GitHub. Richiede Pages attivo con sorgente
 # "GitHub Actions" (Settings → Pages).
 name: pages
 on:
@@ -26,8 +28,12 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: Ultima release (pagina Download)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api repos/${{ github.repository }}/releases/latest > latest.json || echo '{}' > latest.json
       - name: Sito
-        run: go run ./docs/site -o _site
+        run: go run ./docs/site -o _site -release latest.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
